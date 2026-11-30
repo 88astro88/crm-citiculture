@@ -4,6 +4,13 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 
 **Che cos'è.** Il CRM interno di Citiculture, destinato a sostituire Mokapen. Oggi è una pagina statica (`CRM.html`, doppio clic) con i dati importati in `crm_dati.js` e tutte le modifiche salvate nel browser. Aree: Deal, Azioni, Contatti, Aziende. Il passaggio a Python + Supabase è progettato, non costruito.
 
+## 0. Dove si lavora (dal 30/11/2026, decisione di Paolo)
+
+- **Il programma vive in git**: `C:\dev\crm`, repository privato `github.com/88astro88/crm-citiculture`, ramo `main`. Tutte le modifiche si fanno qui, con commit. La cartella su OneDrive (`99. SVILUPPO\99 APPLICATIVI\CRM`) **non si modifica più**: resta come archivio e per l'uso offline finché serve.
+- **Il CRM si usa dal web**: `https://crm-citiculture.citiculture.workers.dev` (Cloudflare Workers, sotto il cancello Cloudflare Access: codice via email agli indirizzi `@citiculture.com`; poi l'accesso del CRM con Supabase).
+- **Pubblicare = mandare su GitHub**: ogni `git push` su `main` fa ripubblicare il sito da Cloudflare (`python3 strumenti/prepara_sito.py` prepara `sito/` con i soli file della versione online; `wrangler.jsonc`). Prima di mandare: le prove della parte toccata, offline e online (`GUIDA_PROVE.md` §6, §10).
+- **Con git le copie `strumenti/<file>_vNN.bak` non servono più** (§4.3): la copia di sicurezza è la storia di git. Database: migrazioni numerate in `strumenti/supabase/migrazioni/`, prima su `prova`, poi su `public`.
+
 ## 1. Da leggere sempre, prima di toccare qualcosa
 
 1. **`LISTA_LAVORI_CRM.md`**: lo stato dei lavori. È l'unico posto dove le cose da fare e i numeri sono aggiornati. Numeri = richieste di Paolo, lettere = punti di Claude, ~~barrato~~ = fatto.

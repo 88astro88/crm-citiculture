@@ -44,3 +44,9 @@ Per la sessione di Claude Code che riprende il lavoro. Si legge dopo `CLAUDE.md`
 - **Per aprirla ai colleghi**: account in Supabase (Authentication › Users › Add user, Auto Confirm) con le email che Paolo mette anche nella finestra Utenti del CRM; poi la pagina sul web (decisione di Paolo: dal 1/12).
 - **Da decidere con Paolo**: «Dai questa data» futura su azioni completate (Da sistemare); nascondere la gestione delle pipeline ai non superamministratori; storico dei ripristini nel cestino.
 - **Attenzione**: annullare la chiave segreta incollata in chat il 30/11, se non è già fatto.
+
+## 8. Stato al 30/11/2026, notte — git e web
+- **Git**: `C:\dev\crm`, repository privato `88astro88/crm-citiculture` (ramo `main`). `.gitignore` tiene fuori segreti, dati esportati, esiti, copie, immagini, `sito/`.
+- **Web**: Cloudflare Workers (file statici della cartella `sito/`, preparata a ogni invio da `strumenti/prepara_sito.py`; `wrangler.jsonc`). Indirizzo `https://crm-citiculture.citiculture.workers.dev`. Cancello **Cloudflare Access** (piano Zero Trust Free; team `citiculture.cloudflareaccess.com`; metodo One-time PIN; regola: email che finiscono in `@citiculture.com`; indirizzi esterni da aggiungere a mano nella regola). Verificato da Paolo: codice via email, poi accesso al CRM, dati visibili.
+- **Nel sito** solo la versione online: niente `crm_dati.js`, documenti, prove, strumenti; intestazioni `_headers` (niente cache vecchie, niente motori di ricerca, niente cornici altrui).
+- **Restano**: indirizzo del sito come «Site URL» in Supabase (Authentication › URL Configuration); account dei colleghi; passaggio dall'offline all'online (eventuali modifiche fatte offline dopo l'esportazione delle 8:18 del 30/11); copie notturne del database (proposta: GitHub Actions in un secondo repository privato); chiave segreta da annullare.

@@ -479,7 +479,7 @@ button.ev.az2-no span { text-decoration: line-through; }
 .az2-top { position: sticky; top: 0; z-index: 3; background: var(--c-bg); padding-bottom: var(--s-2); }
 .az2-top .az2-bar { margin-bottom: var(--s-2); } .az2-top .az2-hd { position: static; padding-bottom: 0; }
 .az2-colh, .az2-attesa .az2-colh, .az2-fatta .az2-colh { border-top: 0; }
-.az2-c { min-height: 36px; border-radius: var(--r-m); transition: background .1s; }
+.az2-c { min-height: 44px; border-radius: var(--r-m); transition: background .1s; background: var(--c-panel); border: 1px solid var(--c-line); padding: var(--s-2); }   /* 30/11 (Paolo): ogni cella è una «corsia» con fondo e bordo, così le colonne si distinguono anche nei giorni vuoti */
 .az2-c.sopra { background: var(--c-accent-soft); outline: 1px dashed var(--c-accent); }
 .az2-agv .az-r[draggable="true"] { cursor: grab; } .az-r.trasc { opacity: .45; }
 

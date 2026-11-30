@@ -418,3 +418,4 @@ Voci della lista lavori tra parentesi. Tutte ricontrollate sul codice il 29/11.
 - Sera, dopo le risposte di Paolo: AV (gestione pipeline solo al superamministratore, interruttore `PIPE_TUTTI`), AU («Dai questa data» futura sposta solo le DA FARE, con spiegazione), AW verificato (ripristini del cestino visibili solo fino al ricaricamento; restano nel registro). Prove OK offline e online.
 - Sera: AW fatto, ripristini del cestino ricostruiti dal registro (migrazione 007 su `prova` e `public`, `db.js`). Prove OK.
 - Notte: git (`C:\dev\crm`, repository privato su GitHub) e sito su Cloudflare con cancello Access; da ora si lavora solo nel repository (`CLAUDE.md` §0).
+- 30/11 notte (richiesta di Paolo): Agenda, colonne «Da gestire» e «Gestite» ben distinte anche nei giorni vuoti: ogni cella ha fondo e bordo propri (`crm.css`, regola `.az2-c`). Prove dell'Agenda e `temi` OK, dichiarazioni morte 0.

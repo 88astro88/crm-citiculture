@@ -53,6 +53,10 @@ try:
         if SCHEMA != "public":   # in public i permessi di base li dà Supabase; in uno schema nuovo vanno dati (RLS resta il filtro)
             c.execute_simple("grant usage on schema {s} to authenticated; grant select, insert, update, delete on all tables in schema {s} to authenticated; "
                              "grant usage, select on all sequences in schema {s} to authenticated; grant execute on all functions in schema {s} to authenticated;".format(s=SCHEMA))
+        # funzioni che chiama SOLO la funzione dei server (chiave di servizio), mai la pagina
+        c.execute_simple("do $$ begin if to_regprocedure('crm_accesso_impostato(text, uuid, uuid, boolean)') is not null then "
+                         "revoke execute on function crm_accesso_impostato(text, uuid, uuid, boolean) from public, anon, authenticated; "
+                         "grant execute on function crm_accesso_impostato(text, uuid, uuid, boolean) to service_role; end if; end $$;")
     tab = c.run("select tablename, rowsecurity from pg_tables where schemaname = :s order by 1", s=SCHEMA)
     righe += ["", "Tabelle nello schema " + SCHEMA + ": " + str(len(tab)),
               "Senza protezione RLS: " + (", ".join(t[0] for t in tab if not t[1]) or "nessuna")]

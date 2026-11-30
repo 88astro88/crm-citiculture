@@ -55,7 +55,9 @@ def fine():
 
 
 # ---------- A: la pagina di oggi ----------
-esp = sorted(glob.glob(os.path.join(QUI, "import", "crm_esportazione_*.json")))[-1]
+_esp = sorted(glob.glob(os.path.join(QUI, "import", "crm_esportazione_*.json")))
+if not _esp: sys.exit("Manca il file esportato dal browser (import/crm_esportazione_*.json): non è in git perché contiene dati personali. La prova confronta la pagina offline con quella online; dopo il passaggio al web usare esegui_online.py.")
+esp = _esp[-1]
 E = json.load(open(esp, encoding="utf-8"))["dati"]
 init = "if (!sessionStorage.getItem('_caricato')) { const D = %s; for (const k in D) localStorage.setItem(k, typeof D[k] === 'string' ? D[k] : JSON.stringify(D[k])); sessionStorage.setItem('_caricato', '1'); }" % json.dumps(E, ensure_ascii=False)
 

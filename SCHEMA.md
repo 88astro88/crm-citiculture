@@ -158,3 +158,5 @@ Le tabelle vere sono nelle migrazioni `strumenti/supabase/migrazioni/001…004` 
 Migrazioni `005_accesso_lettura.sql` (accesso con Supabase Auth, regole di lettura come `vede()`, registro che sa chi scrive dall'accesso, `crm_deal_altri`) e `006_scrittura.sql` (`crm_salva`, regole di scrittura, contatori `crm_seq_deal|azione|azienda|contatto` per i codici, `crm_vede_deal_riga`, `crm_ultima_altrui`, completate e ricevute mai in un giorno futuro in ora di Roma). Applicate a `prova` e a `public`. Descrizione in `ARCHITETTURA.md` §15.1.
 
 Aggiunta 30/11/2026 (sera): migrazione `007_cestino_ripristini.sql`, funzione `crm_cestino_ripristini()` (ripristini del cestino ricostruiti dal registro, filtrati per visibilità). Applicata a `prova` e `public`.
+
+Aggiunta 30/11/2026 (notte): migrazione `008_accessi.sql`, funzione `crm_accesso_impostato(email, auth_id, da, creato)` (solo chiave di servizio: la chiama la funzione dei server `crm-accessi`). Applicata a `prova` e `public`.

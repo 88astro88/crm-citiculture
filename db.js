@@ -38,7 +38,7 @@ function sessione() { return leggiJ(KA); }
 function salvaSessione(s) { try { LS.setItem(KA, JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (s.expires_in || 3600)), email: (s.user && s.user.email) || "" })); } catch (e) {} }
 function auth(tipo, corpo, token) {
   var h = { "apikey": CFG.chiavePubblica, "Content-Type": "application/json" }; if (token) h.Authorization = "Bearer " + token;
-  return fetch(CFG.url + "/auth/v1/" + tipo, { method: tipo === "logout" || tipo.indexOf("token") === 0 ? "POST" : "PUT", headers: h, body: JSON.stringify(corpo || {}) })
+  return fetch(CFG.url + "/auth/v1/" + tipo, { method: tipo === "user" ? "PUT" : "POST", headers: h, body: JSON.stringify(corpo || {}) })
     .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) {} if (!r.ok) { var err = new Error(j.error_description || j.msg || j.message || ("errore " + r.status)); err.stato = r.status; throw err; } return j; }); });
 }
 function entra(email, pw) { return auth("token?grant_type=password", { email: email, password: pw }).then(function (s) { salvaSessione(s); return s; }); }
@@ -72,6 +72,19 @@ function tutta(tab, ordine) {   // una tabella intera, a pagine di 1000 righe (l
   return pagina(0);
 }
 function rpc(nome, arg) { return rest("rpc/" + nome, { metodo: "POST", corpo: arg || {} }); }
+/* 30/11: funzioni che girano sui server di Supabase (Edge Functions), con l'accesso di chi è entrato */
+function funzione(nome, corpo) {
+  return rinnova().then(function (s) {
+    return fetch(CFG.url + "/functions/v1/" + nome, { method: "POST", headers: { "apikey": CFG.chiavePubblica, "Authorization": "Bearer " + s.access_token, "Content-Type": "application/json" }, body: JSON.stringify(corpo || {}) });
+  }).then(function (r) { return r.text().then(function (t) { var j = {}; try { j = t ? JSON.parse(t) : {}; } catch (e) {} if (!r.ok || j.errore) { var e = new Error(j.errore || j.message || ("errore " + r.status)); e.stato = r.status; throw e; } return j; }); });
+}
+/* 30/11 (Paolo): il superamministratore crea l'accesso di un utente o gli dà una password nuova (funzione «crm-accessi»).
+   Prima si aspetta la fine dei salvataggi: l'utente appena creato nella finestra Utenti deve essere già nel database. */
+function impostaAccesso(email, pw) {
+  return new Promise(function (ok, ko) {
+    var n = 0; (function aspetta() { if (SV.bloccato) return ko(new Error("salvataggio bloccato: ricarica la pagina")); if (!inSospeso()) return ok(); if (++n > 150) return ko(new Error("salvataggio troppo lento: riprova")); setTimeout(aspetta, 100); })();
+  }).then(function () { return funzione("crm-accessi", { azione: "imposta_accesso", email: email, password: pw, schema: SCHEMA }); });
+}
 var TABELLE = { utente: "id", utente_visibilita: "utente_id,responsabile_id", pipeline_categoria: "ordine,id", pipeline: "ordine,id", pipeline_stato: "pipeline_id,ordine",
   deal: "id", deal_collaboratore: "deal_id,utente_id", deal_azienda: "deal_id,ordine", deal_contatto: "deal_id,ordine", deal_etichetta: "deal_id,nome",
   azienda: "id", contatto: "id", azienda_contatto: "azienda_id,contatto_id", recapito: "id", indirizzo: "id", valutazione: "id",
@@ -571,12 +584,52 @@ function login(msg) {
   vista("<p>Accedi con l'email e la password del CRM" + (SCHEMA !== "public" ? " · <b>database di prova (" + esc(SCHEMA) + ")</b>" : "") + ".</p>" +
     '<form id="dbF" autocomplete="on"><label>Email<input name="email" type="email" required autocomplete="username" value="' + esc((s && s.email) || "") + '"></label>' +
     '<label>Password<input name="pw" type="password" required autocomplete="current-password"></label><button type="submit">Entra</button>' +
+    '<button type="button" class="alt" id="dbDim">Password dimenticata?</button>' +
     (msg ? '<p class="err">' + esc(msg) + "</p>" : "") + "</form>");
+  $("#dbDim").onclick = function () { recupero($("#dbF").email.value.trim()); };
   var f = $("#dbF"); (f.email.value ? f.pw : f.email).focus();
   f.onsubmit = function (e) {
     e.preventDefault(); var b = f.querySelector("button"); b.disabled = true; b.textContent = "Accesso…";
     entra(f.email.value.trim(), f.pw.value).then(avvia, function (er) {
       login(er.stato === 400 ? "Email o password sbagliate." : "Accesso non riuscito: " + er.message);
+    });
+  };
+}
+
+/* ---------- password dimenticata (30/11, decisione di Paolo: email automatica) ----------
+   Supabase manda un'email con un CODICE (non un link: un link passerebbe dal cancello di Cloudflare e perderebbe i dati);
+   l'utente scrive il codice e la password nuova qui. Servono la posta aziendale configurata in Supabase (SMTP) e il modello
+   dell'email «Reset password» con il codice ({{ .Token }}). */
+function recupero(email, fase, msg) {
+  var errH = msg ? '<p class="err">' + esc(msg) + "</p>" : "";
+  if (fase !== "codice") {
+    vista("<p>Scrivi la tua email: ti mandiamo un codice per scegliere una password nuova.</p>" +
+      '<form id="dbR"><label>Email<input name="email" type="email" required autocomplete="username" value="' + esc(email || "") + '"></label>' +
+      '<button type="submit">Mandami il codice</button><button type="button" class="alt" id="dbInd">Torna all\'accesso</button>' + errH + "</form>");
+    var r = $("#dbR"); r.email.focus(); $("#dbInd").onclick = function () { login(); };
+    r.onsubmit = function (e) {
+      e.preventDefault(); var em = r.email.value.trim(), b = r.querySelector("button"); b.disabled = true; b.textContent = "Invio…";
+      auth("recover", { email: em }).then(function () { recupero(em, "codice"); }, function (er) {
+        recupero(em, "", er.stato === 429 ? "Troppe richieste: riprova tra qualche minuto." : "Invio non riuscito: " + er.message);
+      });
+    };
+    return;
+  }
+  vista("<p>Ti abbiamo scritto a <b>" + esc(email) + "</b> (guarda anche nella posta indesiderata). Scrivi il codice e la password nuova.</p>" +
+    '<form id="dbC"><label>Codice<input name="codice" inputmode="numeric" autocomplete="one-time-code" required maxlength="10"></label>' +
+    '<label>Nuova password<input name="pw" type="password" required autocomplete="new-password" minlength="6"></label>' +
+    '<label>Ripeti la nuova<input name="pw2" type="password" required autocomplete="new-password" minlength="6"></label>' +
+    '<button type="submit">Salva ed entra</button><button type="button" class="alt" id="dbInd">Torna all\'accesso</button>' + errH + "</form>");
+  var f = $("#dbC"); f.codice.focus(); $("#dbInd").onclick = function () { login(); };
+  f.onsubmit = function (e) {
+    e.preventDefault();
+    if (f.pw.value.length < 6) return recupero(email, "codice", "La password ha almeno 6 caratteri.");
+    if (f.pw.value !== f.pw2.value) return recupero(email, "codice", "Le due password non coincidono.");
+    var b = f.querySelector("button"); b.disabled = true; b.textContent = "Salvataggio…"; var pw = f.pw.value;
+    auth("verify", { type: "recovery", email: email, token: f.codice.value.trim() }).then(function (s) {
+      salvaSessione(s); return auth("user", { password: pw }, s.access_token);
+    }).then(function () { avvia(); }, function (er) {
+      recupero(email, "codice", er.stato === 400 || er.stato === 401 || er.stato === 403 ? "Codice sbagliato o scaduto: controlla o chiedine un altro." : "Non riuscito: " + er.message);
     });
   };
 }
@@ -620,7 +673,7 @@ function avvia() {
   });
 }
 
-window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, schema: SCHEMA, versione: VERSIONE, solaLettura: false, _costruisci: costruisci,
+window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: false, _costruisci: costruisci,
   /* per le prove: stato del salvataggio e salvataggio immediato */
   salvataggio: function () { return { salvati: salvati, inSospeso: inSospeso(), bloccato: SV.bloccato, inCorso: SV.inCorso }; },
   salvaOra: function () { clearTimeout(SV.timer); SV.timer = 0; salva(); }, _codici: function () { return Object.assign({}, CODICI); }, _righe: function () { return righe(); }, _differenze: function () { return differenze(BASE, righe()); } };

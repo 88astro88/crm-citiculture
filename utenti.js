@@ -253,7 +253,9 @@ function disegnaUt() {
       U.filter(function (u) { return u.id !== x.id; }).map(function (u) { return '<label class="ut-ck"><input type="checkbox" data-vede="' + esc(u.sigla) + '"' + ((x.vede || []).indexOf(u.sigla) >= 0 ? " checked" : "") + dis + "> i deal di " + esc(u.nome) + "</label>"; }).join("") +
       '<label class="ut-ck"><input type="checkbox" name="nonAss"' + (x.nonAss ? " checked" : "") + dis + "> i deal non assegnati (senza pipeline)</label></div>") + "</fieldset>" +
     '<div class="due"><label>Fuso orario<input name="fuso" value="' + esc(x.fuso || "Europe/Rome") + '"' + dis + ' list="utFusi"></label><label>Fascia oraria di lavoro<input name="fascia" value="' + esc(x.fascia || "") + '"' + dis + ' placeholder="09:00-18:00" maxlength="11"></label></div>' +
-    (ed ? '<label>' + (x.pw ? "Nuova password (lasciala vuota per non cambiarla)" : "Password (l'utente non ne ha ancora una)") + '<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 4 caratteri"></label>' : "") +
+    (ed ? (window.CRM_DB   /* 30/11: online la password è l'accesso al CRM (Supabase): la si crea o la si cambia, non si legge */
+      ? '<label>Password di accesso al CRM (scrivila per creare l\'accesso o dargliene una nuova; vuota = nessun cambio)<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 6 caratteri"></label>'
+      : '<label>' + (x.pw ? "Nuova password (lasciala vuota per non cambiarla)" : "Password (l'utente non ne ha ancora una)") + '<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 4 caratteri"></label>') : "") +
     '<datalist id="utFusi"><option>Europe/Rome</option><option>Europe/London</option><option>Europe/Paris</option><option>Europe/Madrid</option><option>America/New_York</option><option>Asia/Dubai</option></datalist>' +
     '<p class="sosp-err" id="utErr" role="alert" hidden></p>' +
     (ed ? '<div class="buttons"><span class="spacer"></span>' + (UT.bozza ? '<button type="button" id="utAnn">Annulla</button>' : "") + '<button type="submit" class="primary">Salva</button></div>' : "") + "</form>";
@@ -273,15 +275,22 @@ if (utD) {
     var v = { nome: nome, sigla: sig, email: E.email.value.trim(), fuso: E.fuso.value.trim() || "Europe/Rome", fascia: E.fascia.value.trim(),
       vede: [].map.call(f.querySelectorAll("[data-vede]:checked"), function (c) { return c.dataset.vede; }), nonAss: !!(E.nonAss && E.nonAss.checked) };
     if (x.id !== cur && E.ruolo) v.ruolo = E.ruolo.value;
-    var pwN = E.pwN ? E.pwN.value : ""; if (pwN && pwN.length < 4) { err.textContent = "La password ha almeno 4 caratteri."; err.hidden = false; return; }
+    var pwN = E.pwN ? E.pwN.value : "", online = !!window.CRM_DB;
+    if (pwN && pwN.length < (online ? 6 : 4)) { err.textContent = "La password ha almeno " + (online ? 6 : 4) + " caratteri."; err.hidden = false; return; }
+    if (pwN && online && !v.email) { err.textContent = "Per l'accesso al CRM serve l'email."; err.hidden = false; return; }
     if (x.id !== cur) v.attivo = E.attivo.checked;
     var fine = function (pw) {
       if (pw) v.pw = pw;
       if (UT.bozza) { var nu = Object.assign({}, x, v, { id: "U-" + sig + "-" + Date.now().toString(36).slice(-4), creato: ora(), creato_da: cur }); U.push(nu); UT.sel = nu.id; UT.bozza = null; }
       else Object.assign(x, v);
       salvaU(); disegnaUt(); toast("Utente salvato. Le regole di visibilità valgono dal suo prossimo accesso.");
+      if (pwN && online) {   /* 30/11: online l'accesso lo crea (o aggiorna) la funzione dei server «crm-accessi» */
+        CRM_DB.impostaAccesso(v.email, pwN).then(function (r) {
+          toast((r && r.creato ? "Accesso al CRM creato per " : "Password nuova impostata per ") + v.email + ": comunicala tu all'interessato.", null, 10000);
+        }, function (x2) { toast("Accesso NON impostato: " + ((x2 && x2.message) || x2), null, 12000); });
+      }
     };
-    if (pwN) nuovaPw(pwN).then(fine); else fine(null);
+    if (pwN && !online) nuovaPw(pwN).then(fine); else fine(null);
   });
   utD.tryClose = function () { utD.close(); };
 }

@@ -1,0 +1,76 @@
+import sys; sys.path.insert(0, __import__("os").path.dirname(__file__)); import chkshim
+import sys, json, pathlib
+from playwright.sync_api import sync_playwright
+B = pathlib.Path(sys.argv[1]); OUT = B/"verifica"; url=(B/"CRM.html").as_uri()
+src = open('/tmp/t/verifica.py').read(); CONTRAST = src.split('CONTRAST = """')[1].split('"""')[0].replace(chr(92)*2, chr(92))
+def run(p,tema,w=1400):
+    br=p.chromium.launch(); ctx=br.new_context(viewport={"width":w,"height":850},color_scheme=tema)
+    pg=ctx.new_page(); errs=[]; pg.on("pageerror",lambda e:errs.append(str(e))); pg.on("console",lambda m:errs.append(m.text) if m.type=="error" else None)
+    pg.goto(url); pg.wait_for_selector("#bCalendario"); pg.wait_for_timeout(500)
+    o={"tema":tema,"w":w}
+    # calendario
+    pg.click("#bCalendario"); pg.wait_for_selector(".cal-grid"); pg.wait_for_timeout(500)
+    o["cal"]={"titolo":pg.inner_text(".cal-bar .tit"),"celle":pg.locator(".giorno").count(),"eventi":pg.locator("button.ev").count(),"conta":pg.inner_text("#conta"),"oggi":pg.locator(".giorno.oggi").count()}
+    # il mese con le scadenze: vai indietro fino a trovarne
+    for i in range(8):
+        if pg.locator("button.ev").count()>0: break
+        pg.click('[data-cal="prev"]'); pg.wait_for_timeout(200)
+    o["cal_con_eventi"]={"titolo":pg.inner_text(".cal-bar .tit"),"eventi":pg.locator("button.ev").count()}
+    pg.screenshot(path=str(OUT/f"calendario_mese_{tema}.png")); o["contrasto_cal"]=pg.evaluate(CONTRAST)
+    # clic su un evento -> scheda agganciata
+    if pg.locator("button.ev").count():
+        pg.locator("button.ev").first.click(); pg.wait_for_timeout(500)
+        o["scheda_da_evento"]=pg.evaluate("({aperta:document.querySelector('#sch').open,sel:document.querySelectorAll('button.ev.sel').length,freccia:document.querySelector('.freccia').classList.contains('on')})")
+        pg.screenshot(path=str(OUT/f"calendario_scheda_{tema}.png")); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    # settimana + campo
+    pg.click('[data-cal="settimana"]'); pg.wait_for_timeout(300); o["settimana"]={"titolo":pg.inner_text(".cal-bar .tit"),"celle":pg.locator(".giorno").count()}
+    pg.screenshot(path=str(OUT/f"calendario_settimana_{tema}.png"))
+    pg.click('[data-cal="mese"]'); pg.click('[data-cal="oggi"]'); pg.select_option("#calCampo","agg"); pg.wait_for_timeout(300)
+    o["campo_agg"]={"titolo":pg.inner_text(".cal-bar .tit"),"eventi":pg.locator("button.ev").count()}
+    pg.select_option("#calCampo","scad")
+    # filtri validi anche qui
+    o["filtri_visibili"]=pg.evaluate("[document.querySelector('#csta').hidden,document.querySelector('#cesi').hidden,document.querySelector('#cpip .riep').textContent,document.querySelector('#navCol').hidden]")
+    # persistenza vista
+    pg.reload(); pg.wait_for_selector(".cal-grid"); o["vista_persiste"]=pg.evaluate("document.querySelector('#vCalendario').hidden===false")
+    # NUOVO DEAL dalla barra (calendario) -> data
+    pg.click("#nuovo"); pg.wait_for_selector("#nuovoD[open]"); pg.wait_for_timeout(400)
+    o["form"]={"campi":pg.evaluate("[...document.querySelectorAll('#nuovoF [name]')].map(e=>e.name)"),"focus":pg.evaluate("document.activeElement.name"),"pip":pg.input_value('[name=pip]'),"stato":pg.input_value('[name=stato]')}
+    pg.screenshot(path=str(OUT/f"nuovo_deal_{tema}.png")); o["contrasto_form"]=pg.evaluate(CONTRAST)
+    # titolo vuoto
+    pg.click('#nuovoF button[type=submit]'); pg.wait_for_timeout(300); o["titolo_vuoto"]=pg.evaluate("[document.querySelector('#nuovoD').open, document.querySelector('[name=titolo]').validationMessage]")
+    # modifiche non salvate: scrivi + Esc -> barra; Esc di nuovo -> scossa
+    pg.fill('[name=titolo]',"Prova Alfa"); pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    o["esc_con_modifiche"]={"ancora_aperta":pg.evaluate("document.querySelector('#nuovoD').open"),"barra":pg.evaluate("!document.querySelector('#nuovoBar').hidden")}
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(200); o["scossa"]=pg.evaluate("document.querySelector('#nuovoBar').classList.contains('nudge')")
+    pg.screenshot(path=str(OUT/f"nuovo_deal_barra_{tema}.png"))
+    pg.click("#nBarCont"); pg.wait_for_timeout(200)
+    # crea con scadenza oggi, azienda, resp
+    pg.fill('[name=az]',"Alfa S.p.A.; Alfa Srl"); pg.fill('[name=ct]',"Mario Rossi"); pg.select_option('[name=resp]',"Paolo Astrua")
+    from datetime import date
+    pg.fill('[name=scad]',date.today().isoformat()); pg.click('#nuovoF button[type=submit]'); pg.wait_for_timeout(700)
+    o["creato_da_calendario"]={"toast":pg.inner_text(".toast")[:60],"dialog_chiuso":pg.evaluate("!document.querySelector('#nuovoD').open"),"scheda_aperta":pg.evaluate("document.querySelector('#sch').open"),
+        "evento_nel_calendario":pg.locator('button.ev[data-id^="NUOVO"]').count(),"dati":pg.inner_text("#dati"),"barra":pg.inner_text("#barT"),"storage":pg.evaluate("JSON.parse(localStorage.getItem('crm_nuovi')).map(d=>[d.id,d.titolo,d.az,d.pl,d.stato,d.scad,d.azioni.length])")}
+    pg.screenshot(path=str(OUT/f"nuovo_creato_{tema}.png"))
+    # persiste dopo ricarica; compare in elenco e pipeline
+    pg.keyboard.press("Escape"); pg.reload(); pg.wait_for_selector(".cal-grid"); pg.wait_for_timeout(400)
+    o["dopo_reload"]={"dati":pg.inner_text("#dati"),"evento":pg.locator('button.ev[data-id^="NUOVO"]').count()}
+    pg.click("#bElenco"); pg.wait_for_timeout(400); o["in_elenco"]=pg.locator('tr[data-id^="NUOVO"]').count()
+    pg.click("#bPipeline"); pg.wait_for_timeout(500); pg.select_option("#amb","PIACENZA"); pg.wait_for_timeout(1200); o["in_pipeline"]=pg.locator('.card[data-id^="NUOVO"]').count()
+    # annulla (undo) dalla toast: ricrea da colonna con +
+    pg.click('.col[data-s="Triage in corso"] [data-nuovo-stato]'); pg.wait_for_selector("#nuovoD[open]"); pg.wait_for_timeout(300)
+    o["da_colonna"]={"stato":pg.input_value('[name=stato]'),"pip":pg.input_value('[name=pip]')}
+    pg.fill('[name=titolo]',"Prova Beta"); pg.keyboard.press("Enter"); pg.wait_for_timeout(300)
+    o["enter_invia"]=pg.evaluate("!document.querySelector('#nuovoD').open"); pg.wait_for_timeout(500)
+    o["beta_in_colonna"]=pg.evaluate("[...document.querySelectorAll('.col[data-s=\"Triage in corso\"] .card')].some(c=>c.innerText.includes('Prova Beta'))")
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(300)
+    pg.keyboard.press("Control+z"); pg.wait_for_timeout(500)
+    o["undo"]={"beta_sparito":pg.evaluate("![...document.querySelectorAll('.card')].some(c=>c.innerText.includes('Prova Beta'))"),"nuovi":pg.evaluate("JSON.parse(localStorage.getItem('crm_nuovi')).map(d=>d.titolo)")}
+    # scorciatoia n e Annulla senza chiedere
+    pg.mouse.click(700,600); pg.keyboard.press("n"); pg.wait_for_timeout(400); o["tasto_n"]=pg.evaluate("document.querySelector('#nuovoD').open")
+    pg.fill('[name=titolo]',"x"); pg.click("#nuovoAnn"); pg.wait_for_timeout(300); o["annulla_senza_chiedere"]=pg.evaluate("!document.querySelector('#nuovoD').open")
+    # barra strumenti: niente sovrapposizione
+    pg.wait_for_timeout(300)
+    rects=pg.evaluate("['#menuToggle','.cerca','#tacche','#stile','#navInizio','#navSx','#navDx','#nuovo'].map(s=>{const e=document.querySelector(s);if(!e||e.offsetParent===null)return null;const r=e.getBoundingClientRect();return [s,Math.round(r.left),Math.round(r.right),Math.round(r.top)]})")
+    vis=[r for r in rects if r]; o["toolbar"]={"righe":len({r[3]//10 for r in vis}),"ordinati_senza_sovrapposizione":all(vis[i][2]<=vis[i+1][1]+1 for i in range(len(vis)-1)),"ultimo_right":vis[-1][2],"cerca_larghezza":[r for r in vis if r[0]=='.cerca'][0][2]-[r for r in vis if r[0]=='.cerca'][0][1]}
+    pg.screenshot(path=str(OUT/f"toolbar_nuovo_{tema}.png")); o["errori"]=errs; br.close(); return o
+with sync_playwright() as p: print(json.dumps([run(p,"light"),run(p,"dark"),run(p,"light",1200)],indent=1,ensure_ascii=False))

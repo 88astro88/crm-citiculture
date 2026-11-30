@@ -1,0 +1,24 @@
+# CRM Citiculture — cosa NON va su git (30/11/2026, PASSAGGIO_CONSEGNE_SUPABASE.md §4)
+# Segreti: mai su git
+connessione.txt
+*.env
+.env*
+# Dati esportati dal browser e preparati per il database (dati personali)
+strumenti/supabase/import/*.json
+# Esiti delle prove e dei comandi
+esito_*.txt
+strumenti/supabase/esiti_online/
+# Copie di sicurezza e archivi (con git non servono più)
+*.bak
+strumenti/archivio/
+strumenti/doc_prima_*/
+strumenti/prove_prima_utenti/
+_to_delete/
+# Immagini delle prove, file generati
+verifica/
+strumenti/shot/
+*.png
+*.xlsx
+__pycache__/
+node_modules/
+# La cartella del sito si rigenera con strumenti/prepara_sito.py (la pubblica Cloudflare dal ramo main)

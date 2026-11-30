@@ -1,0 +1,37 @@
+/* ==========================================================================
+   crm-colori.css — COLORI CON UN SIGNIFICATO NEL CRM (unico posto)
+   Ordine di caricamento: stile/stile-paolo.css (base e temi) → crm-colori.css → crm.css (componenti).
+   Regola: in crm.css niente colori scritti a mano per stati, etichette e tipi; si usano queste variabili.
+   Se un colore cambia, si cambia qui, una volta, per tutti i temi (:root = Chiaro, Sabbia e Salvia; [data-theme="dark"] = Scuro).
+   Documento: STILI.md.
+   ========================================================================== */
+:root {
+  /* etichette delle azioni (Agenda, tessere, scheda) */
+  --crm-et-ritardo: #e0962a;        /* IN RITARDO, AZIONE FERMA */
+  --crm-et-manca: var(--c-danger);  /* MANCA FOLLOW-UP */
+  --crm-et-risposta: #8c7cf0;       /* ATTENDE RISPOSTA, filtro «Senza risposta» */
+  /* etichette del deal */
+  --crm-et-deal: #b4530a;           /* DEAL SCADUTO, DEAL FERMO */
+  --crm-vinto: var(--c-ok);         /* VINTO */
+  --crm-perso: var(--c-danger);     /* PERSO */
+  --crm-standby: var(--c-sosp);     /* STANDBY (le righe violette usano --c-sosp / --c-sosp-bg) */
+  /* tipi e segni particolari */
+  --crm-revisione: #7c3aed;         /* Revisione (azione di sistema, tipo forz) */
+  --crm-data-presunta: #E0A100;     /* DATA PRESUNTA */
+  --c-aperta: #2F7BD9;              /* azione aperta (DA FARE) nel calendario */
+  --c-fut: #1aa6a0;                 /* azioni future */
+  /* intestazioni delle colonne della pipeline */
+  --crm-col-pros-fondo: #CDD1D7; --crm-col-pros-testo: #000;
+  --crm-col-vinto-fondo: #2EE66B; --crm-col-vinto-testo: #000;
+  --crm-col-perso-fondo: #FF2D2D; --crm-col-perso-testo: #fff;
+  /* varie */
+  --crm-su-pericolo: #FFFFFF;       /* testo sopra il rosso pieno (finestre ed eliminazioni) */
+  --crm-pomello: #fff;              /* pallino degli interruttori */
+}
+[data-theme="dark"] {
+  --crm-et-deal: #f59e4b;
+  --crm-revisione: #a78bfa;
+  --c-aperta: #78B0F5;
+  --crm-col-pros-fondo: #3B4048; --crm-col-pros-testo: #F2F4F7;
+  --crm-su-pericolo: #1B0D0E;
+}

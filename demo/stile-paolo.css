@@ -1,0 +1,364 @@
+/* =====================================================================
+   STILE PAOLO — foglio di stile portabile (estetica funzionale)
+   Nato dal Calendario unificato (novembre 2026), ripulito da tutto ciò
+   che riguarda il calendario: si copia così com'è in un'altra app.
+
+   REGOLA D'ORO: nelle regole non si scrivono mai colori, spaziature,
+   dimensioni di testo o tempi a mano. Tutto passa dai TOKEN.
+   Eccezioni ammesse: linee da 1 px, colori di marchio di servizi esterni.
+
+   Tema: <html data-theme="light|dark">, impostato PRIMA del disegno
+   (vedi stile-paolo.js → applyTheme) per non avere lampi del tema sbagliato.
+   ===================================================================== */
+
+/* ============================================================== TOKEN */
+:root {
+  /* spaziatura: scala su base 4 px — solo questi valori */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-6: 24px; --s-8: 32px;
+
+  /* tipografia: UNA famiglia, 5 dimensioni, 3 pesi. Interfaccia compatta da desktop. */
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --fs-xs: 11px; --fs-s: 12px; --fs-m: 13px; --fs-l: 15px; --fs-xl: 20px;
+  --fw-r: 400; --fw-m: 500; --fw-sb: 600;
+  --lh: 1.4;
+
+  /* raggi */
+  --r-s: 6px; --r-m: 8px; --r-l: 12px; --r-pill: 999px;
+
+  /* movimento: brevi, solo opacità e posizione, una sola curva */
+  --t-fast: 140ms;   /* hover, pressione, interruttori */
+  --t-med: 180ms;    /* comparsa di finestre, avvisi, spostamenti */
+  --t-view: 240ms;   /* cambio di schermata o di vista */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+
+  /* misure dei controlli (multipli di 4) */
+  --h-ctl: 32px; --h-ctl-s: 24px; --h-row: 28px; --h-item: 36px;
+  --side-w: 280px;
+}
+
+/* ---------------------------------------------------- tema chiaro (accento blu) */
+:root, [data-theme="light"] {
+  color-scheme: light;
+  --c-bg: #FFFFFF;            /* fondo dell'area di lavoro */
+  --c-panel: #F6F7F9;         /* pannelli laterali, intestazioni */
+  --c-elev: #FFFFFF;          /* superfici elevate: finestre, menu, popover */
+  --c-sunken: #EEF0F3;        /* incavi: tracce, segmenti, segnaposto */
+  --c-line: #E7E9ED;          /* bordi e separatori */
+  --c-line-strong: #D5D9E0;   /* bordi dei controlli */
+  --c-text: #16181D;          /* testo primario */
+  --c-text-2: #5B6270;        /* testo secondario (≥ 4,5:1 anche sul pannello) */
+  --c-text-3: #8B93A1;        /* SOLO icone e decorazioni, mai testo da leggere */
+  --c-hover: #EEF0F3;
+  --c-press: #E4E7EC;
+  --c-accent: #2B66F5;
+  --c-accent-text: #1F55E0;   /* accento usato come testo (contrasto ≥ 4,5:1) */
+  --c-on-accent: #FFFFFF;
+  --c-accent-soft: #E9F0FF;   /* fondo di elementi attivi/selezionati */
+  --c-accent-line: #BFD2FF;
+  --c-danger: #C9302C;  --c-danger-soft: #FDEEEE;
+  --c-warn: #9A6200;    --c-warn-soft: #FFF6E0;
+  --c-ok: #2B8A3E;
+  --c-backdrop: rgba(17, 20, 26, .28);
+  --shadow-1: 0 1px 2px rgba(17, 20, 26, .06), 0 1px 3px rgba(17, 20, 26, .08);
+  --shadow-2: 0 12px 32px rgba(17, 20, 26, .16), 0 2px 6px rgba(17, 20, 26, .08);
+  --tint: 15%; --tint-hover: 22%;   /* riempimento tenue degli elementi colorati */
+  --focus: 0 0 0 2px var(--c-bg), 0 0 0 4px var(--c-accent);
+}
+
+/* ---------------------------------------------------- tema scuro (accento arancione)
+   NON è il chiaro invertito: niente nero né bianco puri; la profondità si fa con
+   superfici più chiare (bg < panel < elev), non con le ombre; grigi leggermente
+   caldi, nessun blu nei fondi; accento arancione come il tema di Windows di Paolo. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --c-bg: #141312;
+  --c-panel: #1C1A19;
+  --c-elev: #252321;
+  --c-sunken: #2E2B29;
+  --c-line: #2E2B29;
+  --c-line-strong: #3D3936;
+  --c-text: #EFECEA;
+  --c-text-2: #A9A39E;
+  --c-text-3: #6F6A66;
+  --c-hover: #2E2B29;
+  --c-press: #383431;
+  --c-accent: #F0896B;
+  --c-accent-text: #F6A68E;
+  --c-on-accent: #1E120E;
+  --c-accent-soft: #3A2620;
+  --c-accent-line: #6A3F31;
+  --c-danger: #FF7B7B;  --c-danger-soft: #3A1E21;
+  --c-warn: #F0B44C;    --c-warn-soft: #33290F;
+  --c-ok: #4CC38A;
+  --c-backdrop: rgba(0, 0, 0, .5);
+  --shadow-1: none;
+  --shadow-2: 0 16px 40px rgba(0, 0, 0, .55);
+  --tint: 30%; --tint-hover: 38%;
+}
+
+/* ============================================================== BASE */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* "hidden" vince anche su grid/flex */
+html { background: var(--c-bg); }
+body {
+  margin: 0; font-family: var(--font); font-size: var(--fs-m); line-height: var(--lh);
+  font-weight: var(--fw-r); background: var(--c-bg); color: var(--c-text);
+  -webkit-font-smoothing: antialiased;
+}
+.tnum, time, td.num { font-variant-numeric: tabular-nums; }   /* cifre che non ballano */
+:focus { outline: none; }
+:focus-visible { box-shadow: var(--focus); border-radius: var(--r-s); }   /* focus sempre visibile da tastiera */
+::selection { background: var(--c-accent-soft); }
+
+/* icone: UN solo set, a tratto 1,5 px, colore dal testo (niente emoji nell'interfaccia) */
+svg.ic { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.5;
+         stroke-linecap: round; stroke-linejoin: round; vertical-align: middle; }
+svg.ic.sm { width: 14px; height: 14px; }
+
+h1 { font-size: var(--fs-l); font-weight: var(--fw-sb); margin: 0; }
+h2 { /* intestazione di sezione: piccola, maiuscola, spaziata, attenuata */
+  font-size: var(--fs-xs); font-weight: var(--fw-sb); text-transform: uppercase; letter-spacing: .06em;
+  color: var(--c-text-2); margin: var(--s-6) 0 var(--s-2); }
+h3 { font-size: var(--fs-l); font-weight: var(--fw-sb); margin: 0; }
+.title-xl { font-size: var(--fs-xl); font-weight: var(--fw-sb); letter-spacing: -.01em; }
+.hint { color: var(--c-text-2); font-size: var(--fs-s); }
+.ok { color: var(--c-ok); }
+code, kbd, .kbd { font: inherit; font-size: var(--fs-xs); }
+code { background: var(--c-sunken); padding: 0 var(--s-1); border-radius: var(--s-1); }
+kbd, .kbd { color: var(--c-text-2); border: 1px solid var(--c-line-strong); border-radius: var(--s-1);
+            padding: 0 var(--s-1); min-width: 20px; text-align: center; background: var(--c-panel); display: inline-block; }
+
+/* ============================================================== CONTROLLI */
+/* ---- pulsanti: neutro (default), primary (UNO per schermata), ghost, icon, danger, small */
+button {
+  font: inherit; font-size: var(--fs-m); font-weight: var(--fw-m); color: var(--c-text);
+  background: var(--c-elev); border: 1px solid var(--c-line-strong); border-radius: var(--r-m);
+  padding: var(--s-1) var(--s-3); min-height: var(--h-ctl); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s-2);
+  transition: background var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease),
+              color var(--t-fast) var(--ease), transform var(--t-fast) var(--ease);
+}
+button:hover { background: var(--c-hover); }
+button:active { background: var(--c-press); transform: translateY(.5px); }   /* "clic" percepibile */
+button.primary { background: var(--c-accent); border-color: var(--c-accent); color: var(--c-on-accent); }
+button.primary:hover { background: color-mix(in srgb, var(--c-accent) 88%, var(--c-text)); }
+button.danger { color: var(--c-danger); }
+button.danger:hover { background: var(--c-danger-soft); }
+button.ghost { border-color: transparent; background: transparent; }
+button.ghost:hover { background: var(--c-hover); }
+button.icon { width: var(--h-ctl); height: var(--h-ctl); padding: 0; border-color: transparent; background: transparent; color: var(--c-text-2); }
+button.icon:hover { background: var(--c-hover); color: var(--c-text); }
+button.small { min-height: var(--h-ctl-s); padding: 0 var(--s-2); font-size: var(--fs-s); border-radius: var(--r-s); }
+button:disabled { opacity: .5; cursor: default; background: var(--c-elev); transform: none; }
+.full { width: 100%; }
+
+/* ---- campi: etichetta sopra, piccola e attenuata */
+label { display: grid; gap: var(--s-1); font-size: var(--fs-s); color: var(--c-text-2); }
+input[type=text], input[type=email], input[type=search], input[type=number], input[type=date],
+input[type=time], input[type=password], select, textarea {
+  font: inherit; font-size: var(--fs-m); color: var(--c-text); background: var(--c-bg);
+  padding: var(--s-1) var(--s-2); min-height: var(--h-ctl); width: 100%;
+  border: 1px solid var(--c-line-strong); border-radius: var(--r-m);
+  transition: border-color var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease);
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible {
+  border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-soft); }   /* alone morbido, non bordo spesso */
+input:disabled, select:disabled, textarea:disabled { color: var(--c-text-2); background: var(--c-panel); }
+input:user-invalid { border-color: var(--c-danger); box-shadow: 0 0 0 3px var(--c-danger-soft); }
+textarea { min-height: 72px; resize: vertical; padding: var(--s-2); }
+input[type=checkbox], input[type=radio] { accent-color: var(--c-accent); width: 14px; height: 14px; margin: 0; cursor: pointer; }
+
+/* ---- interruttore (on/off immediato, senza "Salva") */
+.toggle { appearance: none; width: 28px; height: 16px; border-radius: var(--r-pill); background: var(--c-line-strong);
+          position: relative; cursor: pointer; transition: background var(--t-fast) var(--ease); margin: 0; flex: none; }
+.toggle::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+                 background: var(--c-elev); box-shadow: var(--shadow-1); transition: transform var(--t-fast) var(--ease); }
+[data-theme="dark"] .toggle::after { background: var(--c-text); }
+.toggle:checked { background: var(--c-accent); }
+.toggle:checked::after { transform: translateX(12px); }
+
+/* ---- controllo a segmenti (scelte esclusive brevi: tema, vista, filtro) */
+.seg { display: inline-flex; background: var(--c-sunken); border-radius: var(--r-m); padding: 2px; gap: 2px; }
+.seg button { min-height: var(--h-ctl-s); border: none; background: transparent; color: var(--c-text-2);
+              padding: 0 var(--s-2); border-radius: var(--r-s); font-size: var(--fs-s); }
+.seg button:hover { color: var(--c-text); background: transparent; }
+.seg button.on { background: var(--c-elev); color: var(--c-text); box-shadow: var(--shadow-1); }
+
+/* ---- pillole / filtri rapidi (chip) */
+.chips { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.chip { min-height: var(--h-ctl-s); padding: 0 var(--s-2); border-radius: var(--r-pill); font-size: var(--fs-s);
+        background: transparent; border: 1px solid var(--c-line-strong); color: var(--c-text-2); }
+.chip:hover { color: var(--c-text); background: var(--c-hover); }
+.chip.on { background: var(--c-accent-soft); border-color: var(--c-accent-line); color: var(--c-accent-text); }
+.chip.add { border-style: dashed; }
+
+/* ============================================================== STRUTTURA */
+.layout { display: grid; grid-template-columns: var(--side-w) 1fr; height: 100vh;
+          transition: grid-template-columns var(--t-med) var(--ease); }
+.layout > aside { background: var(--c-panel); border-right: 1px solid var(--c-line); padding: var(--s-4); overflow-y: auto;
+                  display: flex; flex-direction: column; }
+.layout > main { padding: var(--s-3) var(--s-4) var(--s-4); overflow: auto; min-width: 0; background: var(--c-bg); }
+.side-foot { margin-top: auto; padding-top: var(--s-4); display: grid; gap: var(--s-2); }   /* tema e impostazioni in fondo */
+.toolbar { display: flex; align-items: center; gap: var(--s-2); margin-bottom: var(--s-3); min-height: var(--h-ctl); }
+.toolbar .grow { flex: 1; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-2); }
+.stack { display: grid; gap: var(--s-3); }
+
+/* riga di elenco: compatta, hover tenue, testo troncato con i puntini */
+.item { display: flex; align-items: center; gap: var(--s-2); min-height: var(--h-row); padding: 0 var(--s-1);
+        border-radius: var(--r-s); cursor: pointer; transition: background var(--t-fast) var(--ease); }
+.item:hover { background: var(--c-hover); }
+.item .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.item .act { visibility: hidden; }   /* azioni secondarie: compaiono al passaggio, senza spostare nulla */
+.item:hover .act, .item:focus-within .act { visibility: visible; }
+.item.off .name { opacity: .45; }
+.item.changed { background: var(--c-warn-soft); }   /* modificato ma non ancora salvato */
+.item.changed .name::after { content: " •"; color: var(--c-warn); }
+
+/* blocco colorato: riempimento tenue + barra laterale piena di 3 px + testo ad alto contrasto.
+   Uso: <div class="block" style="--c: #8E5CF7">…</div>. Leggibile con QUALSIASI colore. */
+.block { --c: var(--c-accent);
+  background: color-mix(in srgb, var(--c) var(--tint), var(--c-bg)); border-left: 3px solid var(--c);
+  border-radius: var(--r-s); padding: 2px var(--s-1) 2px var(--s-2); color: var(--c-text);
+  transition: background var(--t-fast) var(--ease), box-shadow var(--t-fast) var(--ease), opacity var(--t-med) var(--ease); }
+.block:hover { background: color-mix(in srgb, var(--c) var(--tint-hover), var(--c-bg)); }
+.block.past { opacity: .55; }                                             /* passato / archiviato: attenuato */
+.block.selected { box-shadow: 0 0 0 2px var(--c-accent), var(--shadow-2); }   /* aperto/selezionato: contorno + rialzo */
+.block.pending { background-image: repeating-linear-gradient(135deg, transparent 0 6px,
+                 color-mix(in srgb, var(--c) 12%, transparent) 6px 12px); }   /* in attesa di salvataggio: righine */
+.block.error { box-shadow: inset 0 0 0 1.5px var(--c-danger); }
+.block.deleting { opacity: .4; text-decoration: line-through; }
+
+/* ---- indicatori di stato: pallini piccoli, colore pieno SOLO quando serve attenzione */
+.dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c-ok); opacity: .75;
+       transition: background var(--t-med) var(--ease), opacity var(--t-med) var(--ease); }
+.dot[data-state="warn"] { background: var(--c-warn); opacity: 1; }
+.dot[data-state="down"] { background: var(--c-danger); opacity: 1; box-shadow: 0 0 0 3px var(--c-danger-soft); }
+.swatch { width: 12px; height: 12px; border-radius: var(--s-1); flex: none; border: none; padding: 0; min-height: 0; cursor: pointer;
+          transition: transform var(--t-fast) var(--ease); }
+.swatch:hover { transform: scale(1.2); }   /* micro-risposta: "sono cliccabile" */
+
+/* ============================================================== STATI: caricamento, vuoto, errore */
+/* segnaposto con la STESSA forma del contenuto: nessun salto quando arriva */
+.skel { display: grid; gap: var(--s-2); }
+.skel i { display: block; height: 12px; border-radius: var(--s-1); background: var(--c-sunken);
+          animation: pulse 1.2s var(--ease) infinite alternate; }
+.skel i:nth-child(2n) { width: 70%; }
+.skel i:nth-child(3n) { width: 85%; }
+@keyframes pulse { from { opacity: .55; } to { opacity: 1; } }
+
+/* barra di caricamento sottile, sovrapposta (non sposta niente). Compare SOLO oltre 500 ms
+   (classe is-loading messa da stile-paolo.js → delayedLoading); "Carico…" solo oltre 1 s e solo se vuoto. */
+.loadable { position: relative; }
+.loadable::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c-accent);
+                    transform: scaleX(0); transform-origin: left; opacity: 0; pointer-events: none; z-index: 10; border-radius: 0 2px 2px 0; }
+.loadable.is-loading::before { opacity: 1; animation: load 1.2s var(--ease) infinite; }
+@keyframes load { 0% { transform: scaleX(0); opacity: 1; } 70% { transform: scaleX(.8); opacity: 1; } 100% { transform: scaleX(1); opacity: 0; } }
+.loadable::after { content: "Carico…"; position: absolute; left: 50%; top: 30%; transform: translateX(-50%);
+                   padding: var(--s-1) var(--s-3); border-radius: var(--r-pill); background: var(--c-elev); color: var(--c-text-2);
+                   font-size: var(--fs-s); box-shadow: var(--shadow-2); opacity: 0; pointer-events: none; z-index: 10;
+                   transition: opacity var(--t-fast) var(--ease); }
+.loadable.is-waiting::after { opacity: 1; }
+
+/* stato vuoto: tratteggiato, spiega cosa fare, con il pulsante per farlo */
+.empty { padding: var(--s-4); border: 1px dashed var(--c-line-strong); border-radius: var(--r-m); display: grid; gap: var(--s-2);
+         font-size: var(--fs-m); color: var(--c-text-2); }
+.empty b { color: var(--c-text); font-weight: var(--fw-sb); }
+
+/* avvisi in linea: problema + spiegazione + PULSANTI che risolvono (mai solo testo) */
+.alert { font-size: var(--fs-m); padding: var(--s-2) var(--s-3); border-radius: var(--r-m); display: grid; gap: var(--s-1); }
+.alert.danger { background: var(--c-danger-soft); }
+.alert.warn, .note { background: var(--c-warn-soft); }
+.alert.info { background: var(--c-accent-soft); border: 1px solid var(--c-accent-line); }
+.alert .alert-title { display: flex; align-items: center; gap: var(--s-2); font-weight: var(--fw-sb); }
+.alert small { color: var(--c-text-2); font-size: var(--fs-s); }
+.alert .acts { display: flex; gap: var(--s-1); flex-wrap: wrap; margin-top: var(--s-1); }
+.note { font-size: var(--fs-m); border-radius: var(--r-m); padding: var(--s-2) var(--s-3); }
+
+/* procedura guidata: passi numerati + pulsante per ogni passo + stato */
+.proc { border: 1px solid var(--c-accent-line); background: var(--c-accent-soft); border-radius: var(--r-m); padding: var(--s-3); display: grid; gap: var(--s-2); }
+.proc ol { margin: 0; padding-left: var(--s-6); display: grid; gap: var(--s-1); }
+
+/* ============================================================== FINESTRE, MENU, AVVISI */
+/* finestra NON modale (dialog.show()), trascinabile dall'intestazione */
+dialog {
+  position: fixed; margin: 0; z-index: 50; border: 1px solid var(--c-line); border-radius: var(--r-l); padding: 0;
+  width: min(460px, 94vw); max-height: calc(100vh - 24px); overflow: auto;
+  background: var(--c-elev); color: var(--c-text); box-shadow: var(--shadow-2);
+}
+dialog.center { top: 50%; left: 50%; transform: translate(-50%, -50%); }
+dialog.appear { animation: popIn var(--t-med) var(--ease); }   /* solo all'apertura vera, NON quando la si sposta */
+@keyframes popIn { from { opacity: 0; transform: translateY(4px) scale(.99); } to { opacity: 1; transform: none; } }
+dialog.center.appear { animation: popInC var(--t-med) var(--ease); }
+@keyframes popInC { from { opacity: 0; transform: translate(-50%, calc(-50% + 4px)) scale(.99); } to { opacity: 1; transform: translate(-50%, -50%); } }
+dialog::backdrop { background: var(--c-backdrop); }
+dialog form, .dlg-body { padding: 0 var(--s-4) var(--s-4); display: grid; gap: var(--s-3); }
+.dlg-head { display: flex; align-items: center; gap: var(--s-2); margin: 0 0 var(--s-1); padding: var(--s-3) var(--s-4);
+            border-bottom: 1px solid var(--c-line); cursor: move; user-select: none; background: var(--c-panel);
+            border-radius: var(--r-l) var(--r-l) 0 0; }
+.dlg-head h3 { flex: 1; }
+dialog.dragging { opacity: .92; }   /* mentre la trascini si "solleva" */
+.buttons { display: flex; gap: var(--s-2); justify-content: flex-end; margin-top: var(--s-1); }
+.buttons .spacer { flex: 1; }   /* Elimina a sinistra, Annulla/Salva a destra */
+
+/* barra "modifiche non salvate": compare quando provi a chiudere con modifiche, e SCUOTE se insisti */
+.savebar { background: var(--c-accent-soft); border: 1px solid var(--c-accent-line); border-radius: var(--r-m); padding: var(--s-3); display: grid; gap: var(--s-2); }
+.savebar-sticky { position: sticky; bottom: 0; display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4);
+                  background: var(--c-panel); border-top: 1px solid var(--c-line); color: var(--c-text-2); }
+.savebar-sticky.dirty { background: var(--c-accent-soft); border-top-color: var(--c-accent-line); color: var(--c-text); font-weight: var(--fw-sb); }
+@keyframes nudge { 0%,100% { transform: translateX(0) } 25% { transform: translateX(-4px) } 75% { transform: translateX(4px) } }
+.nudge { animation: nudge var(--t-med) var(--ease) 2; }   /* l'effetto "aptico" dell'interfaccia: "guarda qui" */
+
+/* menu del tasto destro (e menu "…"): titolo piccolo, voci con icona, separatori, voce pericolosa in rosso */
+.ctx { position: fixed; z-index: 60; min-width: 232px; background: var(--c-elev); border: 1px solid var(--c-line);
+       border-radius: var(--r-l); padding: var(--s-1); box-shadow: var(--shadow-2); display: grid; animation: popIn var(--t-fast) var(--ease); }
+.ctx .ctx-title { font-size: var(--fs-xs); color: var(--c-text-2); padding: var(--s-1) var(--s-2) var(--s-2);
+                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 280px; }
+.ctx button { border: none; background: none; justify-content: flex-start; min-height: var(--h-ctl); padding: 0 var(--s-2);
+              border-radius: var(--r-s); font-weight: var(--fw-r); }
+.ctx button:hover, .ctx button:focus-visible { background: var(--c-hover); }
+.ctx button .ic { color: var(--c-text-2); }
+.ctx button .ctx-hint { margin-left: auto; color: var(--c-text-2); font-size: var(--fs-xs); padding-left: var(--s-4); }
+.ctx button.danger, .ctx button.danger .ic { color: var(--c-danger); }
+.ctx button.danger:hover { background: var(--c-danger-soft); }
+.ctx .ctx-sep { height: 1px; background: var(--c-line); margin: var(--s-1) 2px; }
+
+/* avviso a comparsa in basso, scuro su chiaro (inverte il tema), con "Annulla" */
+.toast { position: fixed; left: 50%; bottom: var(--s-6); transform: translate(-50%, 8px); opacity: 0; pointer-events: none; z-index: 70;
+         display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); border-radius: var(--r-l);
+         background: var(--c-text); color: var(--c-bg); font-size: var(--fs-m); box-shadow: var(--shadow-2); max-width: min(560px, 92vw);
+         transition: opacity var(--t-med) var(--ease), transform var(--t-med) var(--ease); }
+.toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.toast span { flex: 1; }
+.toast button { background: transparent; color: var(--c-bg); border-color: color-mix(in srgb, var(--c-bg) 35%, transparent); min-height: 28px; }
+.toast button:hover { background: color-mix(in srgb, var(--c-bg) 14%, transparent); }
+.toast kbd { background: transparent; color: inherit; border-color: color-mix(in srgb, var(--c-bg) 35%, transparent); opacity: .8; }
+
+/* palette dei comandi (Ctrl+K): ricerca grande, gruppi, scorciatoie a destra, piede con i tasti */
+.palette { top: 12vh; left: 50%; transform: translateX(-50%); width: min(560px, 94vw); }
+.palette .pal-in { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--c-line); }
+.palette .pal-in input { border: none; padding: 0; font-size: var(--fs-l); background: transparent; }
+.palette .pal-in input:focus-visible { box-shadow: none; }
+.pal-list { max-height: 52vh; overflow-y: auto; padding: var(--s-1); }
+.pal-group { font-size: var(--fs-xs); color: var(--c-text-2); padding: var(--s-2) var(--s-3) var(--s-1); text-transform: uppercase; letter-spacing: .06em; font-weight: var(--fw-sb); }
+.pal-item { display: flex; align-items: center; gap: var(--s-3); min-height: var(--h-item); padding: 0 var(--s-3); border-radius: var(--r-m); cursor: pointer; }
+.pal-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pal-item.on { background: var(--c-accent-soft); }
+.pal-foot { display: flex; gap: var(--s-3); padding: var(--s-2) var(--s-4); border-top: 1px solid var(--c-line);
+            font-size: var(--fs-xs); color: var(--c-text-2); background: var(--c-panel); }
+
+/* comparsa di una schermata/vista nuova */
+.swap-in { animation: viewIn var(--t-view) var(--ease); }
+@keyframes viewIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+
+/* ============================================================== ADATTAMENTO E MOVIMENTO */
+@media (max-width: 900px) { :root { --side-w: 240px; } }
+@media (max-width: 720px) {
+  .layout { grid-template-columns: 1fr; grid-template-rows: auto 1fr; height: auto; min-height: 100vh; }
+  .layout > aside { border-right: none; border-bottom: 1px solid var(--c-line); max-height: 45vh; }
+}
+/* "Riduci animazioni" di Windows: il movimento sparisce, le informazioni restano */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+  .loadable.is-loading::before { animation: none !important; transform: scaleX(1); opacity: .8; }   /* barra ferma ma visibile */
+}

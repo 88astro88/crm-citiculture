@@ -1,0 +1,39 @@
+
+/* ---- aree Contatti e Aziende (23/11) ---- */
+.layout > main[hidden] { display: none; }
+body.anag .layout > aside > :not(.title-xl):not(.side-foot):not(#anagSide) { display: none !important; }
+#anagSide[hidden] { display: none; }
+#anagSide { display: grid; gap: var(--s-3); }
+#anagSide .chk-l { display: grid; gap: var(--s-1); }
+.sc { display: inline-block; min-width: 22px; text-align: center; padding: 0 var(--s-1); border-radius: var(--r-s); font-size: var(--fs-s); font-variant-numeric: tabular-nums; color: var(--c-text-2); background: var(--c-sunken); }
+.sc.s1, .sc.s2 { background: color-mix(in srgb, var(--c-danger) 16%, transparent); color: var(--c-danger); }
+.sc.s3 { background: color-mix(in srgb, var(--c-warn) 18%, transparent); color: var(--c-warn); }
+.sc.s4, .sc.s5 { background: color-mix(in srgb, var(--c-ok) 18%, transparent); color: var(--c-ok); }
+.can { display: inline-flex; gap: var(--s-1); align-items: center; color: var(--c-text-2); font-size: var(--fs-s); }
+#anagD { width: min(620px, 94vw); max-height: 90vh; overflow: auto; }
+.anag-sec { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--c-line); }
+.anag-sec:first-child { border-top: none; padding-top: 0; }
+.anag-sec h4 { font-size: var(--fs-m); display: flex; gap: var(--s-2); align-items: baseline; flex-wrap: wrap; }
+.anag-sec h4 .hint { font-weight: normal; }
+.anag-sec h4 .n { background: var(--c-sunken); border-radius: var(--r-pill); padding: 0 var(--s-2); font-size: var(--fs-s); }
+.val-r { display: flex; justify-content: space-between; align-items: center; gap: var(--s-3); }
+.pts { display: flex; gap: var(--s-1); }
+.pt { width: 34px; min-height: 0; height: 30px; padding: 0; border: 1px solid var(--c-line-strong); border-radius: var(--r-s); background: transparent; color: var(--c-text-2); font-variant-numeric: tabular-nums; cursor: pointer; }
+.pt:hover { background: var(--c-hover); color: var(--c-text); }
+.pt.on { font-weight: var(--fw-sb); color: var(--c-text); }
+.pt.on.s1, .pt.on.s2 { background: color-mix(in srgb, var(--c-danger) 22%, transparent); border-color: var(--c-danger); }
+.pt.on.s3 { background: color-mix(in srgb, var(--c-warn) 24%, transparent); border-color: var(--c-warn); }
+.pt.on.s4, .pt.on.s5 { background: color-mix(in srgb, var(--c-ok) 24%, transparent); border-color: var(--c-ok); }
+.tre { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: var(--s-3); }
+.rec-r { display: grid; grid-template-columns: 170px 1fr auto auto; gap: var(--s-2); align-items: center; }
+.leg-r { display: grid; grid-template-columns: minmax(80px, 1.2fr) 1.2fr auto auto 120px 120px auto; gap: var(--s-2); align-items: center; }
+.leg-r .lk { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.add-r { display: grid; grid-template-columns: 1fr auto; gap: var(--s-2); }
+.prog-r { display: grid; grid-template-columns: 1fr 120px 1.2fr auto; gap: var(--s-2); align-items: center; }
+.rap-r { display: grid; grid-template-columns: 34px 1fr 1fr 1fr; gap: var(--s-2); align-items: center; }
+.cons { display: flex; gap: var(--s-4); flex-wrap: wrap; }
+.deal-r { display: flex; justify-content: space-between; gap: var(--s-2); text-align: left; padding: var(--s-1) var(--s-2); min-height: 0; border: 1px solid var(--c-line); background: transparent; border-radius: var(--r-s); }
+.deal-r .t { font-weight: var(--fw-sb); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deal-r:hover { background: var(--c-hover); }
+.anag-conf { border: 1px solid var(--c-danger); background: var(--c-danger-soft); border-radius: var(--r-m); padding: var(--s-3); display: grid; gap: var(--s-2); }
+.anag-conf[hidden] { display: none; }

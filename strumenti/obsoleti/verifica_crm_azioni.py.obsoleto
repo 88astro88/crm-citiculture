@@ -1,0 +1,72 @@
+import datetime; OGGI = datetime.date.today().isoformat()
+import sys, json
+from playwright.sync_api import sync_playwright
+root = sys.argv[1]; R = {}; ERR = []
+def tipo(pg, k, d="out"):
+    if not pg.query_selector("#azPL [data-f=tipo]"): pg.click("#azAdd")
+    if d: pg.click("#azPL [data-dirsw=%s]" % d)
+    pg.click("#azTB"); pg.click("#azTL2 [data-tv=%s]" % k)
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width":1500,"height":820})
+
+    _oc = pg.click   # lo storico del pannello è a scomparsa (chiuso all'apertura): lo apro prima di cliccare sulle sue righe
+    def _click(sel, **k):
+        if isinstance(sel, str) and (sel.startswith("#azP ") or sel.startswith("#azPR")) and ("az-r" in sel or "data-azr" in sel or "[data-az-act" in sel or "[data-az-id" in sel):
+            pg.evaluate("(function(){var b=document.querySelector('#azSto'); if(b && b.getAttribute('aria-expanded')==='false') b.click();})()")
+        return _oc(sel, **k)
+    pg.click = _click
+    pg.on("pageerror", lambda e: ERR.append(str(e))); pg.on("console", lambda m: ERR.append(m.text) if m.type=="error" else None)
+    pg.goto("file://"+root+"/CRM.html"); pg.wait_for_timeout(700)
+    R["rail"] = pg.evaluate("!!document.querySelector('#rAzioni svg')")
+    R["fasi"] = pg.evaluate("(function(){var c={};CRM_AZ.tutte().forEach(function(a){var f=CRM_AZ.fase(a);c[f]=(c[f]||0)+1});return c})()")
+    did = pg.evaluate("CRM_API.deals().filter(function(d){return d.titolo==='BasicNet'})[0].id")
+    pg.evaluate("CRM_API.schedaDeal('%s')" % did); pg.wait_for_selector("#sch[open]"); pg.wait_for_timeout(500)
+    R["scheda_entro_schermo"] = pg.evaluate("(function(){var r=document.querySelector('#sch').getBoundingClientRect();return [Math.round(r.top),Math.round(r.bottom),innerHeight, r.bottom<=innerHeight]})()")
+    R["preview"] = pg.evaluate("[document.querySelectorAll('#sch .az-m').length, !!document.querySelector('#sch .az-head .az-big'), document.querySelectorAll('#sch .az-quick, #sch [data-az-tutte]').length]")
+    R["sticky_head"] = pg.evaluate("(function(){var d=document.querySelector('#sch');d.scrollTop=300;var h=d.querySelector('.dlg-head').getBoundingClientRect(),r=d.getBoundingClientRect();return [d.scrollHeight>d.clientHeight, Math.abs(h.top-r.top)<3]})()")
+    pg.evaluate("document.querySelector('#sch').scrollTop=0")
+    pg.click("#sch .az-head .az-big"); pg.wait_for_selector("#azP[open]"); pg.wait_for_timeout(300)
+    R["pannello_sopra"] = pg.evaluate("(function(){var r=document.querySelector('#azP').getBoundingClientRect(),x=r.left+r.width/2,y=r.top+60,e=document.elementFromPoint(x,y);return [!!e.closest('#azP'), Math.round(r.bottom)<=innerHeight]})()")
+    R["storico_righe"] = pg.evaluate("document.querySelectorAll('#azPR .azp-row').length")
+    pg.click("#azAdd"); R["contatti_modi"] = pg.evaluate("[].map.call(document.querySelectorAll('#azPL [data-ctm]'),function(b){return b.textContent+(b.classList.contains('on')?'*':'')})"); pg.click("#azPL [data-ctm=deal]"); R["ct_deal_chk"] = pg.evaluate("document.querySelectorAll('#azCtL input[type=checkbox]').length"); pg.click("#azPL [data-ctm=az]"); R["ct_az_chk"] = pg.evaluate("document.querySelectorAll('#azCtL input[type=checkbox]').length"); pg.click("#azPL [data-ctm=new]"); pg.wait_for_selector("#ncD[open]"); R["ct_new_popup"] = True; pg.click("#ncAnn"); pg.click("#azPL [data-ctm=ult]"); R["ct_ult"] = pg.evaluate("document.querySelector('#azCtL').textContent"); pg.click("#azAdd"); R["add_fulmine"] = pg.evaluate("!!document.querySelector('#azAdd svg')")
+    R["form_chiuso_all_inizio"] = pg.evaluate("!document.querySelector('#azPL [data-f=tipo]') && !!document.querySelector('#azAdd')")
+    pg.click("#azAdd")
+    R["switch"] = pg.evaluate("[document.querySelectorAll('#azPL [data-dirsw]').length, document.querySelector('#azPL [data-dirsw=out]').classList.contains('on')]")
+    # data obbligatoria
+    pg.fill("#azPL [data-f=quando]", ""); pg.fill("#azPL [data-f=testo]", "x"); pg.click("#azSalva"); pg.wait_for_timeout(100)
+    R["data_obbligatoria"] = pg.evaluate("document.querySelector('#azErr').textContent")
+    pg.click("#azTB"); R["lista_tipi"] = pg.evaluate("[document.querySelectorAll('#azTL2 .az-lo').length, document.querySelectorAll('#azTL2 .az-lo svg').length, !document.querySelector('#azTL2 [data-tv=altro]')]"); pg.keyboard.press("Escape"); R["niente_campo_direzione"] = pg.evaluate("!document.querySelector('#azPL select[data-f=dir]') && !!document.querySelector('#azPL input[data-f=dir]')"); R["dlg_ancora_aperto"] = pg.evaluate("document.querySelector('#azP').open")
+    # email passata -> alert retroattivo
+    tipo(pg, "email"); pg.fill("#azPL [data-f=quando]", "2026-11-10T10:00"); pg.fill("#azPL [data-f=testo]", "Mandata presentazione"); pg.click("#azSalva"); pg.wait_for_timeout(200)
+    R["alert_retro"] = pg.evaluate("!document.querySelector('#azRetro').hidden")
+    pg.click("#azRetroSi"); pg.wait_for_timeout(300)
+    R["retro_registrata"] = pg.evaluate("CRM_AZ.perDeal('%s').filter(function(a){return a.retro&&a.retroIl}).length" % did)
+    R["retro_visibile"] = pg.evaluate("!!document.querySelector('#azPR .az-retro')")
+    R["email_in_attesa"] = pg.evaluate("document.querySelectorAll('#azPR .az-b.es.attesa').length")
+    pg.click("#azPR [data-az-act=risposta]"); pg.fill("#rsF [name=testo]", "ok"); pg.click("#rsF button[type=submit]"); pg.wait_for_timeout(300)
+    R["entrata_creata"] = pg.evaluate("CRM_AZ.perDeal('%s').filter(function(a){return a.deriv==='risp'&&!a.ann}).length" % did)
+    # task futura
+    tipo(pg, "tel"); pg.fill("#azPL [data-f=quando]", "2027-02-10T10:30"); pg.fill("#azPL [data-f=testo]", "Richiamare"); pg.click("#azSalva"); pg.wait_for_timeout(300)
+    R["da_fare_futura"] = pg.evaluate("CRM_AZ.perDeal('%s').filter(function(a){return CRM_AZ.fase(a)==='pianificata'&&a.tipo==='tel'}).length" % did)
+    R["divisore_adesso"] = pg.evaluate("!!document.querySelector('#azPR .azp-now')")
+    # nota senza testo bloccata
+    tipo(pg, "nota", ""); pg.fill("#azPL [data-f=testo]", ""); pg.click("#azSalva"); pg.wait_for_timeout(100)
+    R["nota_bloccata"] = pg.evaluate("!document.querySelector('#azErr').hidden")
+    pg.fill("#azPL [data-f=testo]", "Aspettiamo da loro"); pg.click("#azSalva"); pg.wait_for_timeout(300)
+    tipo(pg, "li_inm"); pg.fill("#azPL [data-f=quando]", OGGI + "T08:00"); pg.fill("#azPL [data-f=testo]", "inmail"); pg.click("#azSalva"); pg.wait_for_timeout(200)
+    for t,d in [("tel","out"),("tel","in"),("li_dm","out"),("li_dm","in"),("ig_dm","out"),("ig_dm","in"),("li_per","out"),("meeting",""),("evento","")]:
+        tipo(pg, t, d)
+        pg.fill("#azPL [data-f=quando]", OGGI + "T09:00"); pg.fill("#azPL [data-f=testo]", t+d); pg.click("#azSalva"); pg.wait_for_timeout(120)
+    pg.screenshot(path="/tmp/pan.png")
+    pg.click("#azPX")
+    R["preview_dopo"] = pg.evaluate("document.querySelectorAll('#sch .az-m').length")
+    # area: nuova azione senza deal -> chiede deal
+    pg.keyboard.press("Escape"); pg.click("#rAzioni"); pg.wait_for_timeout(300)
+    pg.click("#azNuovo"); pg.wait_for_selector("#azP[open]"); pg.fill("#azPL [data-f=testo]", "x"); pg.click("#azSalva"); pg.wait_for_timeout(100)
+    R["senza_deal_bloccata"] = pg.evaluate("document.querySelector('#azErr').textContent")
+    pg.click("#azPX")
+    R["area"] = pg.evaluate("[!document.querySelector('#mAz').hidden, document.querySelectorAll('#vAz .az-r').length]")
+    pg.click("#rDeal"); pg.wait_for_timeout(300); pg.click("#bCalendario"); pg.wait_for_timeout(400); R["cal_eventi"] = pg.evaluate("document.querySelectorAll('#vCalendario .ev').length")
+    pg.reload(); pg.wait_for_timeout(600)
+    R["persist"] = pg.evaluate("CRM_AZ.perDeal('%s').filter(function(a){return !a.imp}).length" % did)
+    R["ERR"] = ERR; print(json.dumps(R, ensure_ascii=False, indent=1)); b.close()

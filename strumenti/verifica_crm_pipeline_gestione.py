@@ -1,0 +1,61 @@
+# Verifica: gestione pipeline (crea, duplica un deal in un'altra pipeline, chiusura con motivo e cifra, rinomina, elimina, ricaricamento).
+# Riscritta il 28/11 (la vecchia cercava #amb nella vista sbagliata). Uso: python verifica_crm_pipeline_gestione.py <cartella CRM>
+import pathlib, sys, json
+from playwright.sync_api import sync_playwright
+p = (pathlib.Path(sys.argv[1]) / "CRM.html").resolve()
+OK = []; ERR = []
+def chk(n, v): OK.append((n, bool(v))); print(("ok   " if v else "FALLITO ") + n, flush=True)
+def clic(pg, s): pg.eval_on_selector(s, "e=>e.click()")
+def chiudi(pg): pg.evaluate("document.querySelectorAll('dialog[open]').forEach(function(d){d.close()})"); pg.wait_for_timeout(150)
+with sync_playwright() as pw:
+    b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 1400, "height": 900})
+    pg.on("pageerror", lambda e: ERR.append(str(e))); pg.on("console", lambda m: m.type == "error" and ERR.append(m.text))
+    pg.goto(p.as_uri() + "?utente=PA"); pg.wait_for_timeout(600)
+    def pips(): return pg.evaluate("CRM_API.pipeline ? CRM_API.pipeline() : []")
+    # 1 crea
+    pg.click("#bPipeline"); pg.wait_for_timeout(300)
+    n0 = pg.eval_on_selector_all("#amb option", "e=>e.length")
+    pg.click("#gestPip"); pg.wait_for_timeout(200); pg.click("#pipNuova"); pg.fill("#pnNome", "Prova"); pg.click("#pipSalva"); pg.wait_for_timeout(200); chiudi(pg)
+    opts = pg.eval_on_selector_all("#amb option", "e=>e.map(x=>x.textContent)")
+    chk("1 pipeline «Prova» creata e nel selettore", "Prova" in opts and len(opts) == n0 + 1)
+    # 2 duplica un deal di PIACENZA in Prova
+    pg.select_option("#amb", "PIACENZA"); pg.wait_for_timeout(250)
+    c_pia = pg.inner_text("#conta")
+    pg.click("#bElenco"); pg.wait_for_timeout(250); pg.click("#vElenco tbody tr[data-id]"); pg.wait_for_selector("#sch[open]"); pg.wait_for_timeout(250)
+    did = pg.evaluate("document.querySelector('#sch [data-sp=duplica]') ? 1 : 0")
+    chk("2 la scheda mostra «Duplica…» e «Nello stato»", did == 1 and "Nello stato" in pg.inner_text("#schB"))
+    pg.click("[data-sp=duplica]"); pg.wait_for_selector("#spF"); pg.select_option("#spF select[name=dest]", "Prova"); pg.eval_on_selector("#spF", "f=>f.requestSubmit()"); pg.wait_for_timeout(350)
+    chiudi(pg)
+    pg.click("#bPipeline"); pg.wait_for_timeout(250); pg.select_option("#amb", "Prova"); pg.wait_for_timeout(300)
+    c_prova = pg.inner_text("#conta")
+    chk("3 la copia compare in «Prova» (1 deal)", c_prova.strip().startswith("1 deal"))
+    # 4 chiusura: porta la copia a Vinto dalla scheda, con motivo e cifra obbligatori
+    pg.click("#bElenco"); pg.wait_for_timeout(250)
+    pg.evaluate("document.querySelector('#fScope') && 0")
+    pid = pg.evaluate("(function(){var d=CRM_API.deals().filter(function(x){return x.pl&&x.pl[0]==='Prova'})[0];return d&&d.id})()")
+    chk("4 esiste il deal copia in «Prova»", bool(pid))
+    pg.evaluate("CRM_API.schedaDeal(%s)" % json.dumps(pid)); pg.wait_for_selector("#sch[open]"); pg.wait_for_timeout(250)
+    opz = pg.eval_on_selector_all("#schB select option", "e=>e.map(x=>x.textContent)")
+    chk("5 il selettore di stato offre «Vinto» e «Perso»", any("Vinto" in o for o in opz) and any("Perso" in o for o in opz))
+    pg.select_option("#schB select >> nth=0", "Vinto"); pg.wait_for_timeout(300)
+    chk("6 «Vinto» apre la finestra di chiusura", pg.eval_on_selector("#chiuD", "e=>e.open"))
+    pg.eval_on_selector("#chiuF", "f=>f.requestSubmit()"); pg.wait_for_timeout(150)
+    chk("7 senza motivo né cifra non si chiude (errore mostrato)", pg.eval_on_selector("#chiuD", "e=>e.open") and len(pg.inner_text("#chiuErr").strip()) > 0)
+    pg.fill("#chiuF textarea", "Ordine firmato"); pg.fill("#chiuF input[name=cifra]", "1500"); pg.eval_on_selector("#chiuF", "f=>f.requestSubmit()"); pg.wait_for_timeout(350)
+    blk = pg.inner_text("#schB .chiu-blk") if pg.query_selector("#schB .chiu-blk") else ""
+    chk("8 chiuso: blocco con motivo e cifra nella scheda", "Ordine firmato" in blk and "1500" in blk.replace(".", "").replace(" ", ""))
+    chiudi(pg)
+    # 9 rinomina ed elimina
+    pg.click("#bPipeline"); pg.wait_for_timeout(250); pg.click("#gestPip"); pg.wait_for_timeout(200)
+    pg.click("#pipD .pip-nome >> text=Prova"); pg.fill("#pnNome", "Prova2"); pg.click("#pipSalva"); pg.wait_for_timeout(250); chiudi(pg)
+    opts = pg.eval_on_selector_all("#amb option", "e=>e.map(x=>x.textContent)")
+    chk("9 rinominata in «Prova2»", "Prova2" in opts and "Prova" not in opts)
+    pg.click("#gestPip"); pg.wait_for_timeout(200); pg.click("#pipD .pip-nome >> text=Prova2"); pg.click("#pipEli"); pg.click("#pipEliSi"); pg.wait_for_timeout(350); chiudi(pg)
+    opts = pg.eval_on_selector_all("#amb option", "e=>e.map(x=>x.textContent)")
+    chk("10 eliminata: sparisce dal selettore", "Prova2" not in opts and len(opts) == n0)
+    chk("11 il deal copia sparisce con la pipeline", pg.evaluate("CRM_API.deals().filter(function(x){return x.pl&&(x.pl[0]==='Prova'||x.pl[0]==='Prova2')}).length") == 0)
+    pg.reload(); pg.wait_for_timeout(600); pg.click("#bPipeline"); pg.wait_for_timeout(250)
+    chk("12 dopo il ricaricamento la pipeline non è tornata", "Prova2" not in pg.eval_on_selector_all("#amb option", "e=>e.map(x=>x.textContent)"))
+    chk("nessun errore in console", not ERR)
+    b.close()
+f = [n for n, v in OK if not v]; print("FALLITI:", f); print(len(OK), "controlli | errori:", ERR[:3])

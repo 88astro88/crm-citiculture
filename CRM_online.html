@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<!-- GENERATO da strumenti/supabase/genera_online.py a partire da CRM.html: non modificare a mano -->
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRM Citiculture</title>
+<script>
+(function(){ var m=null; try{ m = localStorage.getItem("tema"); }catch(e){}
+  if(["light","sabbia","salvia","dark"].indexOf(m)<0) m = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  document.documentElement.dataset.theme = m; })();
+</script>
+<link rel="stylesheet" href="stile/stile-paolo.css">
+<link rel="stylesheet" href="crm-colori.css">
+<link rel="stylesheet" href="crm.css">
+</head>
+<body>
+<div class="layout">
+    <nav class="rail" aria-label="Aree del CRM">
+      <button type="button" class="rail-b" id="rVivaio" aria-label="Vivaio" aria-disabled="true" title="Vivaio (in arrivo)"></button>
+      <button type="button" class="rail-b on" id="rDeal" aria-label="Deal" aria-current="page" title="Deal"></button>
+      <button type="button" class="rail-b" id="rAzioni" aria-label="Azioni" title="Azioni: agenda, settimana, mese"></button>
+      <button type="button" class="rail-b" id="rContatti" aria-label="Contatti" title="Contatti"></button>
+      <button type="button" class="rail-b" id="rAziende" aria-label="Aziende" title="Aziende"></button>
+      <button type="button" class="rail-b rail-ces" id="rCest" aria-label="Cestino" title="Cestino"></button>
+      <button type="button" class="rail-b rail-io" id="rIo" aria-label="Chi sta usando il CRM"></button>
+      <button type="button" class="rail-b rail-imp" id="rImpost" aria-label="Impostazioni" aria-disabled="true" title="Impostazioni (in arrivo: i contenuti saranno solo per l'amministratore)"></button>
+    </nav>
+  <aside>
+    <div class="title-xl" id="titolo">CRM Citiculture</div>
+    <p id="dati" hidden></p>
+    <div id="anagSide" hidden></div>
+    <div id="azSide2" hidden></div>
+    <div class="seg" id="vista" role="group" aria-label="Vista">
+      <button data-v="elenco" class="on" id="bElenco"></button>
+      <button data-v="pipeline" id="bPipeline"></button>
+      <button data-v="bacheca" id="bBacheca"></button>
+    </div>
+    <div id="grp" hidden>
+      <h2>Visualizza per</h2>
+      <div class="stack">
+        <label><span id="lg1">Raggruppa per</span><select id="g1"></select></label>
+        <label><span id="lg2">Poi per</span><select id="g2"></select></label>
+      </div>
+    </div>
+    <h2>Filtri</h2>
+    <div class="stack">
+      <div id="chkList"></div>
+      <button id="azz" class="ghost">Azzera filtri</button>
+    </div>
+    <div class="side-foot">
+      <h2>Tema</h2>
+      <div class="seg" id="tema" role="group" aria-label="Tema">
+        <button data-t="light">Chiaro</button><button data-t="sabbia">Sabbia</button><button data-t="salvia">Salvia</button><button data-t="dark">Scuro</button>
+      </div>
+    </div>
+  </aside>
+  <main>
+    <div class="toolbar">
+      <button class="icon" id="menuToggle" aria-label="Nascondi il menu" aria-expanded="true" title="Nascondi o mostra il menu (M)"></button>
+      <select id="amb" aria-label="Pipeline" title="Lavora in una sola pipeline"></select>
+      <button class="icon" id="gestPip" aria-label="Gestisci le pipeline" title="Gestisci le pipeline"></button>
+      <div class="cerca">
+        <input type="search" id="fQ" placeholder="Cerca deal, azienda, contatto, testo…" aria-label="Cerca">
+        <span class="barra" aria-hidden="true"></span>
+        <label class="fper"><span>Cerca per</span><select id="fScope" aria-label="Cerca per" autocomplete="off"><option value="tutto">Tutto</option><option value="deal">Deal</option><option value="azienda">Azienda</option><option value="contatto">Contatto</option><option value="etichetta">Etichetta</option></select></label>
+        <span class="barra" aria-hidden="true"></span>
+        <span class="res" id="conta" aria-live="polite"></span>
+      </div>
+      <div class="tacche" id="tacche" hidden></div>
+      <div class="nav-col" id="navCol" hidden>
+        <button class="stile-btn" id="stile" aria-haspopup="menu" aria-expanded="false" title="Indicatore di posizione tra le colonne">Stile</button>
+        <button class="primary pill" id="navInizio" title="Torna alla prima colonna">Inizio</button>
+        <button class="primary round" id="navSx" aria-label="Colonna precedente" title="Colonna precedente"><svg class="ic tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 5L7 12l9 7z"/></svg></button>
+        <button class="primary round" id="navDx" aria-label="Colonna successiva" title="Colonna successiva"><svg class="ic tri" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l9 7-9 7z"/></svg></button>
+      </div>
+      <button class="primary" id="nuovo" title="Nuovo deal (N)"></button>
+    </div>
+    <div class="nastro" id="nastro" hidden></div>
+    <section class="vista" id="vElenco"></section>
+    <section class="vista" id="vPipeline" hidden></section>
+    <section class="vista" id="vBacheca" hidden></section>
+    <div class="savebar-sticky dirty" id="bar" hidden>
+      <span id="barT" class="grow"></span>
+      <button class="small" id="azzMod">Azzera spostamenti</button>
+    </div>
+  </main>
+  <main id="mAz2" hidden>
+    <div class="toolbar">
+      <button class="icon" id="menuToggle4" aria-label="Nascondi il menu" title="Nascondi o mostra il menu (M)"></button>
+      <div class="cerca">
+        <input type="search" id="az2Q" placeholder="Cerca in tutto…" aria-label="Cerca" autocomplete="off">
+        <span class="barra" aria-hidden="true"></span>
+        <label class="fper"><span>Cerca per</span><select id="az2Scope" aria-label="Cerca per" autocomplete="off"><option value="tutto">Tutto</option><option value="deal">Deal</option><option value="azienda">Azienda</option><option value="contatto">Contatto</option><option value="testo">Testo</option><option value="cat">Categoria</option><option value="pip">Pipeline</option></select></label>
+        <span class="barra" aria-hidden="true"></span>
+        <span class="res" id="az2Conta" aria-live="polite"></span>
+      </div>
+      <div class="seg" role="group" aria-label="Vista"><button id="bAz2A"></button><button id="bAz2S"></button><button id="bAz2M" class="on"></button></div>
+      <span class="grow"></span>
+      <button class="primary" id="az2Nuovo"></button>
+    </div>
+    <section class="vista" id="vAz2"></section>
+  </main>
+  <main id="mAnag" hidden>
+    <div class="toolbar">
+      <button class="icon" id="menuToggle2" aria-label="Nascondi il menu" title="Nascondi o mostra il menu (M)"></button>
+      <div class="cerca">
+        <input type="search" id="aQ" placeholder="Cerca…" aria-label="Cerca" autocomplete="off">
+        <span class="barra" aria-hidden="true"></span>
+        <span class="res" id="aConta" aria-live="polite"></span>
+      </div>
+      <span class="grow"></span>
+      <button class="primary" id="aNuovo"></button>
+    </div>
+    <section class="vista" id="vAnag"></section>
+  </main>
+</div>
+<dialog id="anagD" aria-label="Scheda">
+  <div class="dlg-head"><h3 id="anagT"></h3><button class="icon" id="anagX" aria-label="Chiudi"></button></div>
+  <div class="dlg-body" id="anagB"></div>
+</dialog>
+<dialog id="sch" aria-label="Scheda deal">
+  <div class="dlg-head"><h3 id="schT"></h3><button class="icon" id="schX" aria-label="Chiudi"></button></div>
+  <div class="dlg-body" id="schB"></div>
+  <div class="sch-bar" id="schBar"></div>
+</dialog>
+<dialog id="nuovoD" aria-label="Nuovo deal">
+  <div class="dlg-head"><h3>Nuovo deal</h3><button class="icon" id="nuovoX" aria-label="Chiudi"></button></div>
+  <form id="nuovoF" class="dlg-body" autocomplete="off">
+    <label>Titolo<input type="text" name="titolo" placeholder="Per esempio: Nome azienda – progetto"></label>
+    <div class="due"><label>Pipeline<select name="pip"></select></label><label>Stato<select name="stato"></select></label></div>
+    <div class="due"><label>Azienda<input type="text" name="az" placeholder="Più nomi separati da ;"></label><label>Contatto<input type="text" name="ct" placeholder="Più nomi separati da ;"></label></div>
+    <div class="due"><label>Responsabile<select name="resp"></select></label></div>
+    <div class="due"><label>Scadenza<input type="date" name="scad"></label><label>Origine<input type="text" name="origine"></label></div>
+    <label>Note<textarea name="desc" rows="3"></textarea></label>
+    <div class="savebar" id="nuovoBar" hidden>
+      <span>Hai scritto qualcosa e il deal non è stato creato.</span>
+      <div class="buttons"><button type="button" id="nBarNo">Non creare</button><button type="button" id="nBarCont">Continua a modificare</button><button type="button" class="primary" id="nBarSi">Crea deal</button></div>
+    </div>
+    <div class="buttons"><span class="spacer"></span><button type="button" id="nuovoAnn">Annulla</button><button type="submit" class="primary">Crea deal</button></div>
+  </form>
+</dialog>
+<dialog id="chiuD" aria-label="Chiusura del deal">
+  <div class="dlg-head"><h3 id="chiuT"></h3><button class="icon" id="chiuX" aria-label="Chiudi"></button></div>
+  <form id="chiuF" class="dlg-body" autocomplete="off">
+    <p id="chiuDeal" class="desc"></p>
+    <p id="chiuRiapri" hidden>Il deal torna aperto. Il motivo registrato viene tolto.</p>
+    <div id="chiuDati">
+      <label><span id="chiuMl">Perché?</span><textarea name="motivo" rows="3" maxlength="300"></textarea></label>
+      <p class="hint" id="chiuN">0/300</p>
+      <label id="chiuCifraL">Cifra (€)<input type="number" name="cifra" min="0" step="any" inputmode="decimal"></label>
+    </div>
+    <p class="sosp-err" id="chiuErr" role="alert" hidden></p>
+    <div class="buttons"><span class="spacer"></span><button type="button" id="chiuAnn">Annulla</button><button type="submit" class="primary" id="chiuOk">Conferma</button></div>
+  </form>
+</dialog>
+<dialog id="spD" aria-label="Sposta o duplica">
+  <div class="dlg-head"><h3 id="spT"></h3><button class="icon" id="spX" aria-label="Chiudi"></button></div>
+  <form id="spF" class="dlg-body" autocomplete="off"></form>
+</dialog>
+<dialog id="pipD" aria-label="Gestione pipeline">
+  <div class="dlg-head"><h3 id="pipT">Pipeline: crea, modifica, gestisci, elimina</h3><button class="icon" id="pipX" aria-label="Chiudi"></button></div>
+  <div class="dlg-body" id="pipB"></div>
+</dialog>
+<dialog id="catD" aria-label="Categorie delle pipeline">
+  <div class="dlg-head"><h3>Gestisci categorie</h3><button class="icon" id="catX" aria-label="Chiudi"></button></div>
+  <div class="dlg-body" id="catB"></div>
+</dialog>
+<dialog id="azP" aria-label="Azioni e task del deal">
+  <div class="dlg-head"><h3 id="azPT"></h3><button class="icon" id="azPX" aria-label="Chiudi"></button></div>
+  <div class="azp-g"><div class="azp-l" id="azPL"></div><div class="azp-r" id="azPR"></div></div>
+</dialog>
+<dialog id="relD" aria-label="Altri deal">
+  <div class="dlg-head"><h3 id="relT"></h3><button class="icon" id="relX" aria-label="Chiudi"></button></div>
+  <div class="dlg-body" id="relB"></div>
+</dialog>
+<dialog id="ncD" aria-label="Nuovo contatto">
+  <div class="dlg-head"><h3>Nuovo contatto</h3><button class="icon" id="ncX" aria-label="Chiudi"></button></div>
+  <form id="ncF" class="dlg-body" autocomplete="off"></form>
+</dialog>
+<dialog id="naD" aria-label="Nuova azienda">
+  <div class="dlg-head"><h3>Nuova azienda</h3><button class="icon" id="naX" aria-label="Chiudi"></button></div>
+  <form id="naF" class="dlg-body" autocomplete="off"></form>
+</dialog>
+<dialog id="chiD" aria-label="Accesso">
+  <div class="dlg-head"><h3 id="chiH">Accesso al CRM</h3></div>
+  <div id="chiB" class="dlg-body"></div>
+</dialog>
+<dialog id="utD" aria-label="Utenti">
+  <div class="dlg-head"><h3>Utenti</h3><button class="icon" id="utX" aria-label="Chiudi"></button></div>
+  <div id="utB" class="dlg-body"></div>
+</dialog>
+<dialog id="regD" aria-label="Registro">
+  <div class="dlg-head"><h3>Registro: chi ha fatto cosa</h3><button class="icon" id="regX" aria-label="Chiudi"></button></div>
+  <div id="regB" class="dlg-body"></div>
+</dialog>
+<dialog id="dsD" aria-label="Da sistemare">
+  <div class="dlg-head"><h3>Da sistemare</h3><button class="icon" id="dsX" aria-label="Chiudi"></button></div>
+  <div id="dsB" class="dlg-body"></div>
+</dialog>
+<dialog id="cesD" aria-label="Cestino">
+  <div class="dlg-head"><h3>Cestino</h3><button class="icon" id="cesX" aria-label="Chiudi"></button></div>
+  <div id="cesB" class="dlg-body"></div>
+</dialog>
+<dialog id="avD" aria-label="Attenzione">
+  <div class="dlg-head"><h3>Attenzione</h3><button class="icon" id="avX" aria-label="Chiudi"></button></div>
+  <div id="avB" class="dlg-body"></div>
+</dialog>
+<dialog id="cfD" aria-label="Segna come completata">
+  <div class="dlg-head"><h3>Segna come completata</h3><button class="icon" id="cfX" aria-label="Chiudi"></button></div>
+  <div id="cfB" class="dlg-body"></div>
+</dialog>
+<dialog id="rsD" aria-label="Registra risposta">
+  <div class="dlg-head"><h3 id="rsT">Registra risposta</h3><button class="icon" id="rsX" aria-label="Chiudi"></button></div>
+  <form id="rsF" class="dlg-body" autocomplete="off"></form>
+</dialog>
+<script src="config.js"></script>
+<script src="db.js"></script>
+</body>
+</html>

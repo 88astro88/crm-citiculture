@@ -1165,6 +1165,9 @@ $("#pipX").addEventListener("click", function () { pd.close(); }); pd.tryClose =
 pd.addEventListener("close", function () { PM = null; });
 $("#gestPip").addEventListener("click", function () { apriPip(); });
 $("#gestPip").hidden = !puoPipeline();
+$("#nuovaPip").innerHTML = icon("plus", "ic sm") + " Pipeline";   // 1/12 (Paolo): accanto al titolo, solo a chi può creare pipeline
+$("#nuovaPip").hidden = !puoPipeline(null);
+$("#nuovaPip").addEventListener("click", function (e) { e.stopPropagation(); apriPip(null); });
 $("#nuovo").hidden = !!(window.CRM_UT && !CRM_UT.puoCreareDeal());   // 30/11 (profili): «Nuovo deal» solo a chi può crearne   // 30/11, AV: la rotellina solo per chi può gestire le pipeline
 /* ==MODULI== */
 

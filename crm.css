@@ -1047,3 +1047,7 @@ body.login-on::after { content: "CRM Citiculture"; position: fixed; top: 18vh; l
 .ds-t .link:hover { text-decoration: underline; }
 #rImpost { position: relative; }
 #rImpost[data-nf]::after { content: attr(data-nf); position: absolute; top: -4px; right: -6px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-pill); background: var(--c-warn); color: var(--c-bg); font-size: 10px; font-weight: var(--fw-sb); line-height: 16px; text-align: center; }
+/* 1/12 (Paolo): «Nuova pipeline» a destra del titolo, solo per chi può crearne e solo nell'area Deal */
+#titolo { display: flex; align-items: center; gap: var(--s-2); white-space: nowrap; }
+#nuovaPip { margin-left: auto; flex: none; font-weight: normal; letter-spacing: 0; }
+body.anag #nuovaPip, body.azi2 #nuovaPip { display: none; }

@@ -86,6 +86,8 @@ try:
         # 1. Password dimenticata (senza accesso salvato: parte dalla pagina di accesso)
         st = {"sigla": "LB"}; ctx = br.new_context(viewport={"width": 1300, "height": 850}); ctx.route("https://*.supabase.co/**", servitore(st)); pg = ctx.new_page()
         pg.goto(URL); attendi(pg, "!!document.querySelector('#dbF')")
+        chk("0 senza l'interruttore (config.js, recuperoPassword: false) «Password dimenticata?» non c'è", not pg.evaluate("!!document.querySelector('#dbDim')"))
+        pg.goto(URL + "&recupero=1"); attendi(pg, "!!document.querySelector('#dbF')")
         chk("1 la pagina di accesso ha «Password dimenticata?»", pg.evaluate("!!document.querySelector('#dbDim')"))
         pg.fill("#dbF [name=email]", "lb@citiculture.com"); pg.click("#dbDim"); attendi(pg, "!!document.querySelector('#dbR')")
         chk("2 chiede l'email, già compilata", pg.input_value("#dbR [name=email]") == "lb@citiculture.com")

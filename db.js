@@ -18,6 +18,8 @@ var VERSIONE = "db.js 2026-11-30 lettura e scrittura";
 var CFG = window.CRM_CONFIG || {};
 var SCHEMA = (location.search.match(/[?&]schema=([a-z_]+)/) || [])[1] || CFG.schema || "public";
 var KA = "crm_auth", KS = "crm_sessione";
+/* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
+var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
 var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js"];
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */
 var DATI = ["crm_pipe", "crm_spostamenti", "crm_quando", "crm_campi", "crm_nuovi", "crm_sosp", "crm_chiusure", "crm_forzature", "crm_ordine",
@@ -584,9 +586,9 @@ function login(msg) {
   vista("<p>Accedi con l'email e la password del CRM" + (SCHEMA !== "public" ? " · <b>database di prova (" + esc(SCHEMA) + ")</b>" : "") + ".</p>" +
     '<form id="dbF" autocomplete="on"><label>Email<input name="email" type="email" required autocomplete="username" value="' + esc((s && s.email) || "") + '"></label>' +
     '<label>Password<input name="pw" type="password" required autocomplete="current-password"></label><button type="submit">Entra</button>' +
-    '<button type="button" class="alt" id="dbDim">Password dimenticata?</button>' +
+    (RECUPERO ? '<button type="button" class="alt" id="dbDim">Password dimenticata?</button>' : "") +
     (msg ? '<p class="err">' + esc(msg) + "</p>" : "") + "</form>");
-  $("#dbDim").onclick = function () { recupero($("#dbF").email.value.trim()); };
+  if (RECUPERO) $("#dbDim").onclick = function () { recupero($("#dbF").email.value.trim()); };
   var f = $("#dbF"); (f.email.value ? f.pw : f.email).focus();
   f.onsubmit = function (e) {
     e.preventDefault(); var b = f.querySelector("button"); b.disabled = true; b.textContent = "Accesso…";

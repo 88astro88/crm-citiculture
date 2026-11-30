@@ -1,0 +1,10 @@
+// Cloudflare (Workers, solo file statici): pubblica la cartella «sito», preparata da strumenti/prepara_sito.py (30/11/2026).
+// Comando di build su Cloudflare: python3 strumenti/prepara_sito.py · comando di pubblicazione: npx wrangler deploy
+{
+  "name": "crm-citiculture",
+  "compatibility_date": "2025-09-01",
+  "assets": {
+    "directory": "./sito",
+    "not_found_handling": "none"
+  }
+}

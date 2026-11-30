@@ -160,3 +160,5 @@ Migrazioni `005_accesso_lettura.sql` (accesso con Supabase Auth, regole di lettu
 Aggiunta 30/11/2026 (sera): migrazione `007_cestino_ripristini.sql`, funzione `crm_cestino_ripristini()` (ripristini del cestino ricostruiti dal registro, filtrati per visibilità). Applicata a `prova` e `public`.
 
 Aggiunta 30/11/2026 (notte): migrazione `008_accessi.sql`, funzione `crm_accesso_impostato(email, auth_id, da, creato)` (solo chiave di servizio: la chiama la funzione dei server `crm-accessi`). Applicata a `prova` e `public`.
+
+Aggiunta 30/11/2026 (notte): migrazione `009_profili.sql`: permessi su `utente` (`profilo`, `deal_visibilita`, `pipeline_visibilita`, `pipeline_gestione`, `anagrafiche_visibilita`, `crea_deal`), tabella `utente_pipeline`, `creato_da` su `pipeline`, `azienda`, `contatto`; regole riga per riga rifatte per pipeline, stati, categorie, deal (creazione), contatti, aziende e ciò che ne dipende; `crm_salva` con `utente_pipeline`; trigger di controllo security definer. Applicata a `prova` e `public`.

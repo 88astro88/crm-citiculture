@@ -41,7 +41,8 @@ function pipNomi() { return PP.ordine.slice(); }
    Interruttore unico per riaprirla a tutti (Paolo ci pensa più avanti): PIPE_TUTTI = true. Nella versione online va cambiata anche
    la regola del database (migrazione 006, regole «scrive / modifica / cancella» su pipeline, pipeline_stato, pipeline_categoria). */
 var PIPE_TUTTI = false;
-function puoPipeline() { return PIPE_TUTTI || !window.CRM_UT || CRM_UT.isSuper(); }
+function puoPipeline(p) { return PIPE_TUTTI || !window.CRM_UT || CRM_UT.puoPipeline(p); }   // 30/11 (profili): p = una pipeline; senza p = «gestisce almeno le proprie»
+function nuovaPipCd(nome) { var me = window.CRM_UT ? CRM_UT.ioId() : ""; if (me) { PP.def[nome].cd = me; (window.CRM_PIPECD = window.CRM_PIPECD || {})[nome] = me; } }   // chi crea la pipeline
 var CAT_BASE = ["Adozione", "Location", "Formazione"], CAT_MAX = 15;   // lista chiusa: si modifica solo dal pulsante «Gestisci categorie» (fino a 15)
 if (!Array.isArray(PP.cats)) PP.cats = CAT_BASE.slice();
 function catNomi() { return PP.cats.slice(); }
@@ -365,6 +366,7 @@ function elenca(s) { return s.split(";").map(function (x) { return x.trim(); }).
 function riempiStatiNuovo(pref) { var l = statiP(NF.pip.value); NF.stato.innerHTML = optS(l); NF.stato.value = l.indexOf(pref) >= 0 ? pref : l[0]; }
 NF.pip.addEventListener("change", function () { riempiStatiNuovo(NF.stato.value); });
 function apriNuovo(pre) {
+  if (window.CRM_UT && !CRM_UT.puoCreareDeal()) { toast("Non puoi creare deal: chiedi al responsabile del programma."); return; }   // 30/11 (profili)
   pre = pre || {};
   opts(NF.pip, pipNomi(), ""); opts(NF.resp, M.utenti.map(function (u) { return u.nome; }), "—");
   NF.titolo.value = ""; NF.titolo.setCustomValidity(""); NF.az.value = NF.ct.value = NF.origine.value = NF.desc.value = "";
@@ -916,7 +918,7 @@ function dupPip(p) {   // copia della struttura (gli stati), senza deal; il nome
   while (nomi.indexOf(base + " (" + n + ")") >= 0) n++;
   var nome = base + " (" + n + ")";
   PP.ordine.splice(PP.ordine.indexOf(p) + 1, 0, nome); PP.def[nome] = { stati: defP(p).stati.map(function (x) { return { n: x.n, t: x.t, g: x.g || 0 }; }), rinom: {}, cat: catP(p) };
-  ricostruisciTIPO(); salvaPP(); apriEd(nome); disegna(); toast("Creata «" + nome + "»: cambia il nome qui sotto");
+  nuovaPipCd(nome); ricostruisciTIPO(); salvaPP(); apriEd(nome); disegna(); toast("Creata «" + nome + "»: cambia il nome qui sotto");
   var i = $("#pnNome"); if (i) { i.focus(); i.select(); }
 }
 function apriPip(sel) {
@@ -925,6 +927,7 @@ function apriPip(sel) {
   if (!pd.open) { pd.style.left = pd.style.top = ""; pd.classList.add("center"); openDialog(pd); }
 }
 function apriEd(p) {
+  if (p && !puoPipeline(p)) { toast("«" + p + "» non è tua: puoi modificare solo le pipeline che hai creato."); p = null; }   // 30/11 (profili)
   PM.sel = p;
   PM.ed = p ? { orig: p, nome: p, cat: catP(p), stati: defP(p).stati.map(function (x) { return { o: x.n, n: x.n, t: x.t, g: x.g || 0 }; }), via: [], eli: false, dest: "" } : { orig: null, nome: "", cat: "", stati: copiaStati(""), via: [], eli: false, copia: "" };
   if (PM.ed.orig) ["vinto", "perso"].forEach(function (t) { var vistoUno = false; PM.ed.stati.forEach(function (x) { if (x.t === t) { if (vistoUno) x.t = "aperto"; vistoUno = true; } }); });
@@ -976,7 +979,7 @@ function rendiPip() {
     }).join("");
     corpo = '<label>Nome della pipeline<input type="text" id="pnNome" value="' + esc(E.nome) + '" maxlength="60"' + (E.orig === NA ? " disabled" : "") + "></label>" + (E.orig === NA ? '<p class="hint">«' + NA + '» è il gruppo dei deal senza pipeline: non si può rinominare né eliminare.</p>' : "") +
       '<label>Categoria<select id="pnCat"' + (E.orig === NA ? " disabled" : "") + '><option value="">— Nessuna —</option>' + catNomi().map(function (c) { return "<option" + (c === E.cat ? " selected" : "") + ">" + esc(c) + "</option>"; }).join("") + "</select></label>" +
-      '<div><button type="button" class="small" id="catGest">Gestisci categorie</button></div>' +
+      (!window.CRM_UT || CRM_UT.puoCategorie() ? '<div><button type="button" class="small" id="catGest">Gestisci categorie</button></div>' : "") +
       (!E.orig ? '<label>Parti da<select id="pnCopia"><option value="">Schema base (Prospect, Attivati, In corso, Vinto, Perso)</option>' + nomi.map(function (p) { return "<option" + (E.copia === p ? " selected" : "") + ">" + esc(p) + "</option>"; }).join("") + "</select></label>" : "") +
       wfH(E) + '<div class="pst-h"><span>Stati, nell\'ordine in cui compaiono</span><span class="hint">gli aperti vanno prima dei vinti e dei persi</span></div>' + righe +
       '<button type="button" id="pstAdd" class="small">+ Aggiungi uno stato</button>' + via + '<p class="sosp-err" id="pipErr" role="alert" hidden></p>' +
@@ -1073,7 +1076,7 @@ function salvaEd() {
   if (E.orig === NA) E.nome = NA;
   var nome = E.nome.trim(), stati = ordina(E.stati.map(function (x) { return { o: x.o, n: x.n.trim(), t: x.t, g: x.t === "aperto" ? (x.g || 0) : 0 }; }));
   if (!E.orig) {
-    PP.ordine.push(nome); PP.def[nome] = { stati: stati.map(function (x) { return { n: x.n, t: x.t, g: x.g || 0 }; }), rinom: {}, cat: normCat(E.cat) };
+    PP.ordine.push(nome); PP.def[nome] = { stati: stati.map(function (x) { return { n: x.n, t: x.t, g: x.g || 0 }; }), rinom: {}, cat: normCat(E.cat) }; nuovaPipCd(nome);
     ricostruisciTIPO(); salvaPP(); PM.sel = nome; apriEd(nome); disegna(); toast("Pipeline «" + nome + "» creata"); return;
   }
   var p = E.orig, ops = [], k = 0; matP(p);
@@ -1152,7 +1155,8 @@ pb.addEventListener("contextmenu", function (e) {
 $("#pipX").addEventListener("click", function () { pd.close(); }); pd.tryClose = function () { pd.close(); };
 pd.addEventListener("close", function () { PM = null; });
 $("#gestPip").addEventListener("click", function () { apriPip(); });
-$("#gestPip").hidden = !puoPipeline();   // 30/11, AV: la rotellina solo per chi può gestire le pipeline
+$("#gestPip").hidden = !puoPipeline();
+$("#nuovo").hidden = !!(window.CRM_UT && !CRM_UT.puoCreareDeal());   // 30/11 (profili): «Nuovo deal» solo a chi può crearne   // 30/11, AV: la rotellina solo per chi può gestire le pipeline
 /* ==MODULI== */
 
 /* ---- navigazione tra le colonne */
@@ -1449,7 +1453,7 @@ if (window.CRM_UT) elim.forEach(function (x) { var d = elimObj[x.id]; if (d && !
 aggiornaDati();   // 29/11 (voce AN): il suggerimento del titolo conta anche le copie nate dalla separazione
 disegna(true);
 /* ---- punto di aggancio per le aree Contatti e Aziende (anag.js): letture, apertura della scheda di un deal e alcune scritture (stato, standby, campi, durata degli stati): elenco completo in ARCHITETTURA.md */
-window.CRM_API = { segnoFiltri: segnoFiltri,
+window.CRM_API = { segnoFiltri: segnoFiltri, pipCd: function (p) { return (PP.def[p] && PP.def[p].cd) || ""; },   // 30/11: chi ha creato la pipeline
   tuttiDeals: function () { return deals.concat(nascosti); },   // 29/11: anche quelli che l'utente non vede (per Contatti e Aziende)
   eliminato: function (id) { return elim.some(function (x) { return x.id === id; }); }, ripristinaDeal: ripristinaDeal,
   /* 29/11 sera, area «Da sistemare» (dasistemare.js): operazioni su più deal insieme; ognuna restituisce l'annullamento */

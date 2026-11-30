@@ -291,3 +291,12 @@ Offline (oggi) tutto sta nel browser e non c'è password: è un funzionamento «
 ## 12. Punti aperti
 
 Solo in `LISTA_LAVORI_CRM.md`. Quelli che toccano il modello: 11 (utenti, fusi orari, registro di chi ha fatto cosa), T (deal «Non assegnati»), AF (filtri uniformi), AL (Vivaio), AM (vista di apertura dell'area Azioni), AQ (eliminazione dei deal: log e cestino da fare, motivo da decidere). Riflessioni non ancora decise: `QUESTIONI_APERTE.md`, `COLTIVAZIONE.md`.
+
+### 11.13 Profili (30/11/2026, notte, decisione di Paolo)
+Ogni utente ha un profilo che compila i suoi permessi; i permessi si possono poi cambiare a mano. Il superamministratore vede e fa tutto.
+| Profilo | Deal che vede | Pipeline che vede | Gestione pipeline | Contatti e aziende | Crea deal |
+|---|---|---|---|---|---|
+| **Utente** (come prima) | i propri + responsabili scelti + non assegnati se concesso | tutte | nessuna | tutti | sì |
+| **Freelance** | solo i propri | solo le proprie | solo le proprie (le crea e modifica le sue) | solo i propri (creati da lui o dei suoi deal) | sì |
+| **Referente** | tutti quelli delle pipeline assegnate (più i propri) | solo quelle assegnate (elenco a scelta) | nessuna | tutti | sì |
+«Non assegnati» e le pipeline dei propri deal restano sempre visibili; i deal non assegnati degli altri solo con il permesso apposito. Le categorie le gestisce solo chi gestisce tutte le pipeline.

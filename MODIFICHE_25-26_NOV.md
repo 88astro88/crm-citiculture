@@ -420,3 +420,4 @@ Voci della lista lavori tra parentesi. Tutte ricontrollate sul codice il 29/11.
 - Notte: git (`C:\dev\crm`, repository privato su GitHub) e sito su Cloudflare con cancello Access; da ora si lavora solo nel repository (`CLAUDE.md` §0).
 - 30/11 notte (richiesta di Paolo): Agenda, colonne «Da gestire» e «Gestite» ben distinte anche nei giorni vuoti: ogni cella ha fondo e bordo propri (`crm.css`, regola `.az2-c`). Prove dell'Agenda e `temi` OK, dichiarazioni morte 0.
 - Notte: accessi dal CRM (il superamministratore crea gli accessi e assegna password dalla finestra Utenti, funzione dei server `crm-accessi`, migrazione 008) e «Password dimenticata?» con codice via email. Da installare nel pannello di Supabase: la funzione, la posta aziendale (SMTP), il modello dell'email.
+- Notte: profili e permessi (Utente, Freelance, Referente, personalizzabili), migrazione 009 su `prova` e `public`, finestra Utenti, gestione pipeline e «Nuovo deal» secondo i permessi.

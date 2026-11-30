@@ -21,7 +21,7 @@ ESCLUSI_DEAL = {"DL-054283"}; ESCLUSE_AZ = {"AZ-N0001", "AZ-N0002", "AZ-N0003", 
 ATTESE = {("DL-058295", "prossima"): "oggi la prossima azione è una delle 4 email «TEST» escluse dall'importazione"}
 righe = ["Confronto pagina di oggi / pagina online (schema prova, utente %s) - %s" % (SIGLA, datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S")), ""]
 errori = []
-ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "pipeline_categoria": "ordine,id", "pipeline": "ordine,id", "pipeline_stato": "pipeline_id,ordine",
+ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "utente_pipeline": "utente_id,pipeline_id", "pipeline_categoria": "ordine,id", "pipeline": "ordine,id", "pipeline_stato": "pipeline_id,ordine",
           "deal": "id", "deal_collaboratore": "deal_id,utente_id", "deal_azienda": "deal_id,ordine", "deal_contatto": "deal_id,ordine", "deal_etichetta": "deal_id,nome",
           "azienda": "id", "contatto": "id", "azienda_contatto": "azienda_id,contatto_id", "recapito": "id", "indirizzo": "id", "valutazione": "id",
           "rapporto_social": "utente_id,contatto_id", "consenso": "contatto_id,tipo", "azienda_progetto": "azienda_id,pipeline_id",

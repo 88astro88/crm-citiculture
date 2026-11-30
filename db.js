@@ -87,7 +87,7 @@ function impostaAccesso(email, pw) {
     var n = 0; (function aspetta() { if (SV.bloccato) return ko(new Error("salvataggio bloccato: ricarica la pagina")); if (!inSospeso()) return ok(); if (++n > 150) return ko(new Error("salvataggio troppo lento: riprova")); setTimeout(aspetta, 100); })();
   }).then(function () { return funzione("crm-accessi", { azione: "imposta_accesso", email: email, password: pw, schema: SCHEMA }); });
 }
-var TABELLE = { utente: "id", utente_visibilita: "utente_id,responsabile_id", pipeline_categoria: "ordine,id", pipeline: "ordine,id", pipeline_stato: "pipeline_id,ordine",
+var TABELLE = { utente: "id", utente_visibilita: "utente_id,responsabile_id", utente_pipeline: "utente_id,pipeline_id", pipeline_categoria: "ordine,id", pipeline: "ordine,id", pipeline_stato: "pipeline_id,ordine",
   deal: "id", deal_collaboratore: "deal_id,utente_id", deal_azienda: "deal_id,ordine", deal_contatto: "deal_id,ordine", deal_etichetta: "deal_id,nome",
   azienda: "id", contatto: "id", azienda_contatto: "azienda_id,contatto_id", recapito: "id", indirizzo: "id", valutazione: "id",
   rapporto_social: "utente_id,contatto_id", consenso: "contatto_id,tipo", azienda_progetto: "azienda_id,pipeline_id",
@@ -121,20 +121,26 @@ function costruisci(T, io) {
 
   /* pipeline e stati → crm_pipe */
   var pl = T.pipeline.slice().sort(function (a, b) { return a.ordine - b.ordine || a.id - b.id; });
-  var statiP = grp(T.pipeline_stato, "pipeline_id"), def = {}, tipo = {};
+  var statiP = grp(T.pipeline_stato, "pipeline_id"), def = {}, tipo = {}, pipCd = {};
   pl.forEach(function (p) {
     var l = (statiP[p.id] || []).sort(function (a, b) { return a.ordine - b.ordine; }).map(function (s) { tipo[s.nome] = s.tipo; var x = { n: s.nome, t: s.tipo }; if (s.durata_max_giorni) x.g = s.durata_max_giorni; return x; });
     def[p.nome] = { stati: l, rinom: {} }; if (p.categoria_id && CAT[p.categoria_id]) def[p.nome].cat = CAT[p.categoria_id].nome;
+    if (p.creato_da) { def[p.nome].cd = codU(p.creato_da); pipCd[p.nome] = codU(p.creato_da); }   // 30/11 (profili): chi ha creato la pipeline
   });
   var speciale = pl.filter(function (p) { return p.speciale; })[0];
   var crm_pipe = { def: def, ren: {}, canc: [], ordine: pl.map(function (p) { return p.nome; }),
     cats: T.pipeline_categoria.slice().sort(function (a, b) { return a.ordine - b.ordine; }).map(function (c) { return c.nome; }), seedCat: 1, attivati: 1 };
 
   /* utenti → crm_utenti */
-  var vis = grp(T.utente_visibilita, "utente_id");
+  var vis = grp(T.utente_visibilita, "utente_id"), upip = grp(T.utente_pipeline || [], "utente_id");
+  window.CRM_PIPECD = pipCd;
   var crm_utenti = T.utente.map(function (u) { return { id: u.codice, nome: u.nome, sigla: u.sigla, email: u.email || "", ruolo: u.ruolo, attivo: u.attivo,
     vede: (vis[u.id] || []).map(function (v) { return U[v.responsabile_id] ? U[v.responsabile_id].sigla : ""; }).filter(Boolean),
-    nonAss: !!u.vede_non_assegnati, fuso: u.fuso_orario, fascia: u.fascia_oraria || "", creato: romaS(u.creato_il), creato_da: codU(u.creato_da) }; });
+    nonAss: !!u.vede_non_assegnati, fuso: u.fuso_orario, fascia: u.fascia_oraria || "", creato: romaS(u.creato_il), creato_da: codU(u.creato_da),
+    /* 30/11: profilo e permessi (migrazione 009) */
+    profilo: u.profilo || "utente", dealVis: u.deal_visibilita || "propri", pipVis: u.pipeline_visibilita || "tutte", pipGest: u.pipeline_gestione || "nessuna",
+    anagVis: u.anagrafiche_visibilita || "tutte", creaDeal: u.crea_deal !== false,
+    pipeline: (upip[u.id] || []).map(function (x) { return P[x.pipeline_id] ? P[x.pipeline_id].nome : ""; }).filter(Boolean) }; });
 
   /* deal → CRM_DATI.deals (importati da Mokapen) e crm_nuovi (creati e copie), più le chiavi sovrapposte */
   var collab = grp(T.deal_collaboratore, "deal_id"), dAz = grp(T.deal_azienda, "deal_id"), dCt = grp(T.deal_contatto, "deal_id"), dEt = grp(T.deal_etichetta, "deal_id");
@@ -299,12 +305,12 @@ var pronto = false;
 var GREZZI = {};   // i deal come li ha costruiti costruisci(), prima che crm.js tolga gli eliminati dal suo elenco
 var ID = {}, VER = {}, ORIG = {}, BASE = null, NOMEST = {}, STAMP = {}, IO = { id: 0, codice: "" }, NA_NOME = "Non assegnati", ULTIMA = -1;   // ULTIMA: ultima riga di registro di altri vista all'apertura
 var SV = { timer: 0, inCorso: false, ancora: false, bloccato: "", rete: false }, salvati = 0, CODICI = {};   // CODICI: id della pagina → codice dato dal database ai record nuovi
-var TAB_ORD = ["pipeline_categoria", "pipeline", "pipeline_stato", "utente", "utente_visibilita", "azienda", "contatto", "azienda_contatto", "recapito", "indirizzo",
+var TAB_ORD = ["pipeline_categoria", "pipeline", "pipeline_stato", "utente", "utente_visibilita", "utente_pipeline", "azienda", "contatto", "azienda_contatto", "recapito", "indirizzo",
   "valutazione", "rapporto_social", "consenso", "azienda_progetto", "deal", "deal_collaboratore", "deal_azienda", "deal_contatto", "deal_etichetta",
   "azione", "azione_contatto", "azione_azienda", "azione_collegamento"];
 var CON_ID = { utente: 1, pipeline_categoria: 1, pipeline: 1, pipeline_stato: 1, azienda: 1, contatto: 1, recapito: 1, indirizzo: 1, valutazione: 1, deal: 1, azione: 1 };
 var CON_VER = { utente: 1, pipeline_categoria: 1, pipeline: 1, pipeline_stato: 1, azienda: 1, contatto: 1, deal: 1, azione: 1 };
-var CHIAVI = { utente_visibilita: ["utente_id", "responsabile_id"], deal_collaboratore: ["deal_id", "utente_id"], deal_azienda: ["deal_id", "azienda_id"],
+var CHIAVI = { utente_visibilita: ["utente_id", "responsabile_id"], utente_pipeline: ["utente_id", "pipeline_id"], deal_collaboratore: ["deal_id", "utente_id"], deal_azienda: ["deal_id", "azienda_id"],
   deal_contatto: ["deal_id", "contatto_id"], deal_etichetta: ["deal_id", "nome"], azione_contatto: ["azione_id", "contatto_id"], azione_azienda: ["azione_id", "azienda_id"],
   azione_collegamento: ["azione_id", "gestisce_azione_id"], azienda_contatto: ["azienda_id", "contatto_id"], rapporto_social: ["utente_id", "contatto_id", "canale"],
   consenso: ["contatto_id", "tipo"], azienda_progetto: ["azienda_id", "pipeline_id"] };
@@ -375,7 +381,10 @@ function righe() {
   /* utenti e visibilità */
   UT.forEach(function (u) {
     R.utente[u.id] = { codice: u.id, nome: u.nome, sigla: u.sigla, email: nz(u.email), ruolo: u.ruolo || "utente", attivo: u.attivo !== false,
-      vede_non_assegnati: !!u.nonAss, fuso_orario: u.fuso || "Europe/Rome", fascia_oraria: nz(u.fascia) };
+      vede_non_assegnati: !!u.nonAss, fuso_orario: u.fuso || "Europe/Rome", fascia_oraria: nz(u.fascia),
+      profilo: u.profilo || "utente", deal_visibilita: u.dealVis || "propri", pipeline_visibilita: u.pipVis || "tutte", pipeline_gestione: u.pipGest || "nessuna",
+      anagrafiche_visibilita: u.anagVis || "tutte", crea_deal: u.creaDeal !== false };
+    uniq(u.pipeline).forEach(function (p) { if (R.pipeline[p]) R.utente_pipeline[u.id + "|" + p] = { utente_id: { r: "utente", k: u.id }, pipeline_id: { r: "pipeline", k: p } }; });
     uniq(u.vede).forEach(function (s) { var x = UT.filter(function (y) { return y.sigla === s || y.nome === s; })[0]; if (x && x.id !== u.id) R.utente_visibilita[u.id + "|" + x.id] = { utente_id: { r: "utente", k: u.id }, responsabile_id: { r: "utente", k: x.id } }; });
   });
   /* aziende e contatti (le schede eliminate restano, segnate eliminate, con i loro recapiti e legami) */

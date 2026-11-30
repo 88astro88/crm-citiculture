@@ -18,7 +18,7 @@ if os.environ.get("CRM_ONLINE"):
     SCHEMA = os.environ["CRM_ONLINE"]
     PROVA = os.path.basename(sys.argv[0]).replace("verifica_crm_", "").replace(".py", "")
     ESITI = os.environ.get("CRM_ONLINE_ESITI", "")
-    ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "pipeline_categoria": "ordine,id", "pipeline": "ordine,id", "pipeline_stato": "pipeline_id,ordine",
+    ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "utente_pipeline": "utente_id,pipeline_id", "pipeline_categoria": "ordine,id", "pipeline": "ordine,id", "pipeline_stato": "pipeline_id,ordine",
               "deal": "id", "deal_collaboratore": "deal_id,utente_id", "deal_azienda": "deal_id,ordine", "deal_contatto": "deal_id,ordine", "deal_etichetta": "deal_id,nome",
               "azienda": "id", "contatto": "id", "azienda_contatto": "azienda_id,contatto_id", "recapito": "id", "indirizzo": "id", "valutazione": "id",
               "rapporto_social": "utente_id,contatto_id", "consenso": "contatto_id,tipo", "azienda_progetto": "azienda_id,pipeline_id",

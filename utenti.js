@@ -12,18 +12,27 @@ var PW_INIZIALI = {
   "U-PA": { s: "b9bc685f83575a625d8745300e683ead", h: "a9279434c8805da8336444bd498d859a6bdd6bf5797e59851a5d9d7647b39f9e", it: 150000 },
   "U-CM": { s: "6afecc2b9f4e76ddda6f4ff0c2779138", h: "0296f55bbb1702d6c12f3fe42c09c395718088d387bc99e823dd3e0c4fdf10c9", it: 150000 } };
 var RUOLI = { superadmin: "Superamministratore", admin: "Amministratore", utente: "Utente" };
-/* 30/11 (Paolo): profili = preset dei permessi, poi personalizzabili utente per utente (regole nel database: migrazione 009).
-   dealVis: propri | pipeline | tutti · pipVis: tutte | assegnate | proprie · pipGest: nessuna | proprie | tutte · anagVis: tutte | proprie */
-var PROFILI = {
-  utente:     { nome: "Utente",     dealVis: "propri",   pipVis: "tutte",     pipGest: "nessuna", anagVis: "tutte",   creaDeal: true },
-  freelance:  { nome: "Freelance",  dealVis: "propri",   pipVis: "proprie",   pipGest: "proprie", anagVis: "proprie", creaDeal: true, vede: [], nonAss: false },
-  referente:  { nome: "Referente",  dealVis: "pipeline", pipVis: "assegnate", pipGest: "nessuna", anagVis: "tutte",   creaDeal: true }
+/* 30/11 notte (Paolo): TIPO DI UTENTE = preset dei permessi (superadmin, admin, referente, utente, freelance), poi personalizzabile
+   (e il tipo diventa «personalizzato»). Il «ruolo» (superadmin | admin | utente) è solo una conseguenza del tipo: le regole guardano i permessi.
+   I ruoli nella trattativa (responsabile, a supporto) sono un'altra cosa e stanno sui deal. Regole nel database: migrazioni 009 e 010.
+   dealVis: propri | pipeline | tutti · pipVis: tutte | assegnate | proprie · pipGest: nessuna | proprie | tutte · anagVis: tutte | proprie
+   utentiGest: nessuna | lettura · registroVis: tutto | proprio · daSistemare, cestinoAutori, creaDeal: sì/no */
+var TIPI_UT = {
+  superadmin: { nome: "Superadmin", ruolo: "superadmin", dealVis: "tutti",    pipVis: "tutte",     pipGest: "tutte",   anagVis: "tutte",   creaDeal: true, utentiGest: "completa", registroVis: "tutto",   daSistemare: true,  cestinoAutori: true },
+  admin:      { nome: "Admin",      ruolo: "admin",      dealVis: "tutti",    pipVis: "tutte",     pipGest: "tutte",   anagVis: "tutte",   creaDeal: true, utentiGest: "lettura",  registroVis: "proprio", daSistemare: false, cestinoAutori: true },
+  referente:  { nome: "Referente",  ruolo: "utente",     dealVis: "pipeline", pipVis: "assegnate", pipGest: "nessuna", anagVis: "tutte",   creaDeal: true, utentiGest: "nessuna",  registroVis: "proprio", daSistemare: false, cestinoAutori: false },
+  utente:     { nome: "Utente",     ruolo: "utente",     dealVis: "propri",   pipVis: "assegnate", pipGest: "nessuna", anagVis: "tutte",   creaDeal: true, utentiGest: "nessuna",  registroVis: "proprio", daSistemare: false, cestinoAutori: false },
+  freelance:  { nome: "Freelance",  ruolo: "utente",     dealVis: "propri",   pipVis: "proprie",   pipGest: "proprie", anagVis: "proprie", creaDeal: true, utentiGest: "nessuna",  registroVis: "proprio", daSistemare: false, cestinoAutori: false, vede: [], nonAss: false }
 };
-var PERMESSI = ["dealVis", "pipVis", "pipGest", "anagVis", "creaDeal"];
+var PROFILI = TIPI_UT;   // nome di prima (29-30/11), per compatibilità
+function tipoDi(u) { return !u ? "personalizzato" : u.ruolo === "superadmin" ? "superadmin" : (TIPI_UT[u.tipo] || u.tipo === "personalizzato" ? u.tipo : "personalizzato"); }
+function nomeTipo(u) { var k = tipoDi(u); return TIPI_UT[k] ? TIPI_UT[k].nome : "Personalizzato"; }
 var NA_PIPE = "Non assegnati";
-function perm(u) {   // i permessi di un utente, con quelli di partenza dove mancano
-  var b = PROFILI.utente; u = u || {};
-  return { dealVis: u.dealVis || b.dealVis, pipVis: u.pipVis || b.pipVis, pipGest: u.pipGest || b.pipGest, anagVis: u.anagVis || b.anagVis, creaDeal: u.creaDeal !== false, pipeline: u.pipeline || [] };
+function perm(u) {   // i permessi di un utente; dove mancano, quelli di prima (29/11): deal propri, tutte le pipeline e i contatti
+  u = u || {};
+  return { dealVis: u.dealVis || "propri", pipVis: u.pipVis || "tutte", pipGest: u.pipGest || "nessuna", anagVis: u.anagVis || "tutte", creaDeal: u.creaDeal !== false,
+    utentiGest: u.ruolo === "superadmin" ? "completa" : (u.utentiGest || (u.ruolo === "admin" ? "lettura" : "nessuna")), registroVis: u.ruolo === "superadmin" ? "tutto" : (u.registroVis || "proprio"),
+    daSistemare: u.ruolo === "superadmin" || !!u.daSistemare, cestinoAutori: u.ruolo === "superadmin" || u.ruolo === "admin" && u.cestinoAutori !== false || !!u.cestinoAutori, pipeline: u.pipeline || [] };
 }
 function creatorePip(p) { return (window.CRM_API && CRM_API.pipCd && CRM_API.pipCd(p)) || (window.CRM_PIPECD || {})[p] || ""; }
 var RESP_PROG = "il responsabile del programma";   // come compare chi ha il ruolo superadmin, a tutti
@@ -72,7 +81,9 @@ function puoPipeline(p) {
 function puoCategorie() { var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).pipGest === "tutte"); }
 function puoCreareDeal() { var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).creaDeal); }
 function isSuper(u) { u = u === undefined ? io() : u; return !!u && u.ruolo === "superadmin"; }
-function isAdmin(u) { u = u === undefined ? io() : u; return !!u && (u.ruolo === "superadmin" || u.ruolo === "admin"); }
+function isAdmin(u) { u = u === undefined ? io() : u; return !!u && (u.ruolo === "superadmin" || perm(u).utentiGest !== "nessuna"); }   // 30/11: chi vede almeno gli utenti
+function puoDaSistemare() { var u = io(); return !!u && perm(u).daSistemare; }
+function vedeAutori() { var u = io(); return !!u && perm(u).cestinoAutori; }   // nel cestino vede chi ha eliminato
 
 /* ---- visibilità dei deal. Il superamministratore vede tutto. Gli altri vedono: i deal di cui sono responsabili o collaboratori o che hanno creato;
    i deal dei responsabili che il superamministratore ha scelto per loro («vede»); i deal non assegnati, se ha acceso «Non assegnati».
@@ -146,8 +157,8 @@ function annullaCest(id) { var n = C.length; C = C.filter(function (x) { return 
 function haRif(tipo, rif) { return C.some(function (x) { return x.tipo === tipo && x.rif === rif && x.stato === "cestino"; }); }
 function chiTesto(uid) {
   var u = byId(uid);
-  if (u && u.ruolo === "superadmin") return RESP_PROG + (isAdmin() ? " (" + u.nome + ")" : "");
-  if (!isAdmin()) return "";
+  if (u && u.ruolo === "superadmin") return RESP_PROG + (vedeAutori() ? " (" + u.nome + ")" : "");
+  if (!vedeAutori()) return "";
   return u ? u.nome : (uid ? uid : "non registrato (prima del 29/11)");
 }
 function vedeVoce(x) {   // gli amministratori vedono tutto il cestino; gli altri: anagrafiche sempre, deal e azioni solo se vedono il deal
@@ -168,10 +179,10 @@ if (rCest) { rCest.innerHTML = icon("trash"); rCest.addEventListener("click", fu
 function disegnaIo() {
   var u = io(); if (!rIo) return;
   rIo.innerHTML = '<span class="io-sig">' + esc(u ? u.sigla : "?") + "</span>";
-  rIo.title = u ? u.nome + " · " + RUOLI[u.ruolo] + " (clic: cambia utente, cestino)" : "Scegli chi sei";
+  rIo.title = u ? u.nome + " · " + nomeTipo(u) + " (clic: password, il mio registro, esci)" : "Scegli chi sei";
   rIo.setAttribute("aria-label", rIo.title);
   if (rImp) {
-    if (isAdmin()) { rImp.removeAttribute("aria-disabled"); rImp.title = "Impostazioni"; }
+    if (isAdmin() || puoDaSistemare()) { rImp.removeAttribute("aria-disabled"); rImp.title = "Impostazioni"; }
     else { rImp.setAttribute("aria-disabled", "true"); rImp.title = "Impostazioni: solo per l'amministratore"; }
   }
 }
@@ -190,18 +201,19 @@ if (rIo) rIo.addEventListener("click", function (e) {
   var u = io(), att = U.filter(function (x) { return x.attivo && x.id !== cur; });
   if (!u) { apriLogin(); return; }
   var v = [{ icon: "edit", label: "Cambia password", run: apriPw }];   // il Cestino ha la sua icona, sopra la sigla (29/11 sera)
+  if (!isSuper()) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
   if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { cambia(x.id); } }; }) });
   v.push("-", { icon: "x", label: "Esci", run: esci });
-  openMenu(e, { text: u.nome, tag: RUOLI[u.ruolo].toUpperCase() }, v);
+  openMenu(e, { text: u.nome, tag: nomeTipo(u).toUpperCase() }, v);
 });
 if (rImp) rImp.addEventListener("click", function (e) {
-  if (!isAdmin()) return;
+  if (!isAdmin() && !puoDaSistemare()) return;
   openMenu(e, "Impostazioni", [
-    isSuper() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
-    { icon: "persone", label: "Utenti", run: apriUt },
+    puoDaSistemare() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
+    isAdmin() ? { icon: "persone", label: "Utenti", run: apriUt } : null,
     isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },
-    isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Registro", disabled: true, hint: "solo superamministratore" }
+    isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Il mio registro", hint: "dal menu della sigla", run: apriReg }
   ].filter(Boolean));
 });
 
@@ -267,31 +279,35 @@ var utD = $("#utD"), UT = { sel: "", bozza: null };
 function apriUt() { if (!isAdmin()) return; UT.sel = UT.sel || cur; UT.bozza = null; disegnaUt(); if (!utD.open) { utD.classList.add("center"); openDialog(utD); } }
 function disegnaUt() {
   var ed = isSuper(), x = UT.bozza || byId(UT.sel) || U[0];
-  var lista = '<table class="ut-t"><thead><tr><th>Sigla</th><th>Nome</th><th>Ruolo</th><th>Stato</th></tr></thead><tbody>' + U.map(function (u) {
-    return '<tr data-ut="' + esc(u.id) + '"' + (x && u.id === x.id ? ' class="sel"' : "") + "><td><span class=\"io-sig sm\">" + esc(u.sigla) + "</span></td><td>" + esc(u.nome) + (u.id === cur ? ' <span class="hint">(tu)</span>' : "") + "</td><td>" + esc(RUOLI[u.ruolo]) + "</td><td>" + (u.attivo ? "Attivo" : '<span class="hint">Disattivato</span>') + "</td></tr>"; }).join("") + "</tbody></table>" +
+  var lista = '<table class="ut-t"><thead><tr><th>Sigla</th><th>Nome</th><th>Tipo</th><th>Stato</th></tr></thead><tbody>' + U.map(function (u) {
+    return '<tr data-ut="' + esc(u.id) + '"' + (x && u.id === x.id ? ' class="sel"' : "") + "><td><span class=\"io-sig sm\">" + esc(u.sigla) + "</span></td><td>" + esc(u.nome) + (u.id === cur ? ' <span class="hint">(tu)</span>' : "") + "</td><td>" + esc(nomeTipo(u)) + "</td><td>" + (u.attivo ? "Attivo" : '<span class="hint">Disattivato</span>') + "</td></tr>"; }).join("") + "</tbody></table>" +
     (ed ? '<button type="button" class="small" id="utNuovo">' + icon("plus", "ic sm") + " Nuovo utente</button>" : '<p class="hint">Solo il superamministratore modifica gli utenti.</p>');
   var dis = ed ? "" : " disabled", sup = x && x.ruolo === "superadmin";
   var form = !x ? "" : '<form id="utF" class="ut-f" autocomplete="off">' +
     '<label>Nome e cognome<input name="nome" value="' + esc(x.nome) + '"' + dis + ' maxlength="80"></label>' +
     '<div class="due"><label>Sigla<input name="sigla" value="' + esc(x.sigla) + '"' + dis + ' maxlength="3"></label><label>Email<input name="email" type="email" value="' + esc(x.email) + '"' + dis + ' placeholder="servirà per il login"></label></div>' +
-    '<div class="due"><label>Ruolo' + (x.id === cur ? '<input value="' + esc(RUOLI[x.ruolo]) + '" disabled>' : '<select name="ruolo"' + dis + '><option value="utente"' + (x.ruolo === "utente" ? " selected" : "") + '>Utente</option><option value="admin"' + (x.ruolo === "admin" ? " selected" : "") + '>Amministratore</option><option value="superadmin"' + (x.ruolo === "superadmin" ? " selected" : "") + ">Superamministratore</option></select>") + "</label>" +
+    '<div class="due"><label>Tipo di utente' + (x.id === cur ? '<input value="' + esc(nomeTipo(x)) + '" disabled>' : '<select name="tipo"' + dis + ">" +
+      Object.keys(TIPI_UT).map(function (k) { return '<option value="' + k + '"' + (tipoDi(x) === k ? " selected" : "") + ">" + TIPI_UT[k].nome + "</option>"; }).join("") +
+      '<option value="personalizzato"' + (tipoDi(x) === "personalizzato" ? " selected" : "") + ">Personalizzato</option></select>") + "</label>" +
     '<label class="ut-ck"><input type="checkbox" name="attivo"' + (x.attivo ? " checked" : "") + (ed && x.id !== cur ? "" : " disabled") + "> Attivo</label></div>" +
-    (function () {   /* 30/11: profilo e permessi */
-      if (sup) return '<fieldset class="ut-vis"><legend>Profilo e permessi</legend><p class="hint">Il superamministratore vede e fa tutto.</p></fieldset>';
+    '<p class="hint ut-supn"' + (sup ? "" : " hidden") + '>Il superamministratore vede e fa tutto.</p>' +
+    (function () {   /* 30/11: permessi, compilati dal profilo e personalizzabili */
       var q = perm(x), o = function (n, v, t) { return '<option value="' + v + '"' + (q[n] === v ? " selected" : "") + ">" + t + "</option>"; };
       var pips = (window.CRM_API ? CRM_API.pipeline() : []).filter(function (p) { return p !== NA_PIPE; });
-      return '<fieldset class="ut-vis ut-perm"><legend>Profilo e permessi</legend>' +
-        '<label>Profilo<select name="profilo"' + dis + ">" + Object.keys(PROFILI).map(function (k) { return '<option value="' + k + '"' + ((x.profilo || "utente") === k ? " selected" : "") + ">" + PROFILI[k].nome + "</option>"; }).join("") +
-        '<option value="personalizzato"' + (x.profilo === "personalizzato" ? " selected" : "") + '>Personalizzato</option></select></label>' +
-        '<p class="hint">Il profilo compila i permessi qui sotto; ognuno si può poi cambiare.</p>' +
+      return '<fieldset class="ut-vis ut-perm"' + (sup ? " hidden" : "") + '><legend>Permessi</legend>' +
+        '<p class="hint">Li compila il tipo di utente; ognuno si può poi cambiare (il tipo diventa «Personalizzato»).</p>' +
         '<div class="due"><label>Deal che vede<select name="dealVis" data-perm' + dis + ">" + o("dealVis", "propri", "I propri (più le scelte qui sotto)") + o("dealVis", "pipeline", "Tutti quelli delle sue pipeline") + o("dealVis", "tutti", "Tutti") + "</select></label>" +
         '<label>Pipeline che vede<select name="pipVis" data-perm' + dis + ">" + o("pipVis", "tutte", "Tutte") + o("pipVis", "assegnate", "Solo quelle assegnate") + o("pipVis", "proprie", "Solo le proprie") + "</select></label></div>" +
         '<div class="ut-ckl ut-pipass"' + (q.pipVis === "assegnate" ? "" : " hidden") + "><p class=\"hint\">Pipeline assegnate:</p>" + (pips.map(function (p) { return '<label class="ut-ck"><input type="checkbox" data-pipass="' + esc(p) + '"' + (q.pipeline.indexOf(p) >= 0 ? " checked" : "") + dis + "> " + esc(p) + "</label>"; }).join("") || '<p class="hint">Nessuna pipeline.</p>') + "</div>" +
         '<div class="due"><label>Gestione delle pipeline<select name="pipGest" data-perm' + dis + ">" + o("pipGest", "nessuna", "Nessuna") + o("pipGest", "proprie", "Solo le proprie (crea e modifica le sue)") + o("pipGest", "tutte", "Tutte (anche le categorie)") + "</select></label>" +
         '<label>Contatti e aziende<select name="anagVis" data-perm' + dis + ">" + o("anagVis", "tutte", "Tutti") + o("anagVis", "proprie", "Solo i propri (creati da lui o dei suoi deal)") + "</select></label></div>" +
-        '<label class="ut-ck"><input type="checkbox" name="creaDeal" data-perm' + (q.creaDeal ? " checked" : "") + dis + "> Può creare deal</label></fieldset>";
+        '<label class="ut-ck"><input type="checkbox" name="creaDeal" data-perm' + (q.creaDeal ? " checked" : "") + dis + "> Può creare deal</label>" +
+        '<div class="due"><label>Utenti (Impostazioni)<select name="utentiGest" data-perm' + dis + ">" + o("utentiGest", "nessuna", "Nessun accesso") + o("utentiGest", "lettura", "Vede, non modifica") + "</select></label>" +
+        '<label>Registro<select name="registroVis" data-perm' + dis + ">" + o("registroVis", "proprio", "Il proprio") + "</select></label></div>" +
+        '<label class="ut-ck"><input type="checkbox" name="daSistemare" data-perm' + (q.daSistemare ? " checked" : "") + dis + "> Usa «Da sistemare»</label>" +
+        '<label class="ut-ck"><input type="checkbox" name="cestinoAutori" data-perm' + (q.cestinoAutori ? " checked" : "") + dis + "> Nel cestino vede chi ha eliminato</label></fieldset>";
     })() +
-    '<fieldset class="ut-vis"><legend>Quali deal vede</legend>' + (sup ? '<p class="hint">Il superamministratore vede tutto.</p>' :
+    '<fieldset class="ut-vis ut-vedef"' + (sup ? " hidden" : "") + '><legend>Quali deal vede in più</legend>' + (false ? "" :
       '<p class="hint">Vede sempre i deal di cui è responsabile o collaboratore e quelli che ha creato. In più:</p><div class="ut-ckl">' +
       U.filter(function (u) { return u.id !== x.id; }).map(function (u) { return '<label class="ut-ck"><input type="checkbox" data-vede="' + esc(u.sigla) + '"' + ((x.vede || []).indexOf(u.sigla) >= 0 ? " checked" : "") + dis + "> i deal di " + esc(u.nome) + "</label>"; }).join("") +
       '<label class="ut-ck"><input type="checkbox" name="nonAss"' + (x.nonAss ? " checked" : "") + dis + "> i deal non assegnati (senza pipeline)</label></div>") + "</fieldset>" +
@@ -307,16 +323,21 @@ function disegnaUt() {
 if (utD) {
   $("#utB").addEventListener("click", function (e) {
     var r = e.target.closest("[data-ut]"); if (r) { UT.sel = r.dataset.ut; UT.bozza = null; disegnaUt(); return; }
-    if (e.target.closest("#utNuovo")) { UT.bozza = Object.assign({ id: "", nome: "", sigla: "", email: "", ruolo: "utente", attivo: true, vede: [], nonAss: false, fuso: "Europe/Rome", fascia: "09:00-18:00", profilo: "utente", pipeline: [] }, PROFILI.utente); delete UT.bozza.nome; UT.bozza.nome = ""; disegnaUt(); var n = $("#utF [name=nome]"); if (n) n.focus(); return; }
+    if (e.target.closest("#utNuovo")) { UT.bozza = Object.assign({}, TIPI_UT.utente, { id: "", nome: "", sigla: "", email: "", ruolo: "utente", attivo: true, vede: [], nonAss: false, fuso: "Europe/Rome", fascia: "09:00-18:00", tipo: "utente", pipeline: [] }); disegnaUt(); var n = $("#utF [name=nome]"); if (n) n.focus(); return; }
     if (e.target.closest("#utAnn")) { UT.bozza = null; disegnaUt(); }
   });
   /* 30/11: scegliere un profilo compila i permessi; cambiare un permesso a mano rende il profilo «Personalizzato» */
   $("#utB").addEventListener("change", function (e) {
     var f = $("#utF"); if (!f) return; var E = f.elements;
-    if (e.target.name === "profilo" && PROFILI[e.target.value]) {
-      var pr = PROFILI[e.target.value]; ["dealVis", "pipVis", "pipGest", "anagVis"].forEach(function (k) { if (E[k]) E[k].value = pr[k]; }); if (E.creaDeal) E.creaDeal.checked = pr.creaDeal;
+    if (e.target.name === "tipo") {
+      var su = e.target.value === "superadmin";
+      [".ut-perm", ".ut-vedef"].forEach(function (q) { var n = f.querySelector(q); if (n) n.hidden = su; }); var sn = f.querySelector(".ut-supn"); if (sn) sn.hidden = !su;
+    }
+    if (e.target.name === "tipo" && TIPI_UT[e.target.value]) {
+      var pr = TIPI_UT[e.target.value]; ["dealVis", "pipVis", "pipGest", "anagVis", "utentiGest", "registroVis"].forEach(function (k) { if (E[k] && pr[k] !== "completa" && pr[k] !== "tutto") E[k].value = pr[k]; });
+      ["creaDeal", "daSistemare", "cestinoAutori"].forEach(function (k) { if (E[k]) E[k].checked = !!pr[k]; });
       if (pr.vede) f.querySelectorAll("[data-vede]").forEach(function (c) { c.checked = false; }); if (pr.nonAss === false && E.nonAss) E.nonAss.checked = false;
-    } else if (e.target.hasAttribute("data-perm") && E.profilo) E.profilo.value = "personalizzato";
+    } else if (e.target.hasAttribute("data-perm") && E.tipo && E.tipo.value !== "superadmin") E.tipo.value = "personalizzato";
     var pa = f.querySelector(".ut-pipass"); if (pa && E.pipVis) pa.hidden = E.pipVis.value !== "assegnate";
   });
   $("#utB").addEventListener("submit", function (e) {
@@ -326,9 +347,10 @@ if (utD) {
     if (msg) { err.textContent = msg; err.hidden = false; return; }
     var v = { nome: nome, sigla: sig, email: E.email.value.trim(), fuso: E.fuso.value.trim() || "Europe/Rome", fascia: E.fascia.value.trim(),
       vede: [].map.call(f.querySelectorAll("[data-vede]:checked"), function (c) { return c.dataset.vede; }), nonAss: !!(E.nonAss && E.nonAss.checked) };
-    if (x.id !== cur && E.ruolo) v.ruolo = E.ruolo.value;
-    if (E.profilo) {   /* 30/11: profilo e permessi */
-      v.profilo = E.profilo.value; v.dealVis = E.dealVis.value; v.pipVis = E.pipVis.value; v.pipGest = E.pipGest.value; v.anagVis = E.anagVis.value; v.creaDeal = !!E.creaDeal.checked;
+    if (x.id !== cur && E.tipo) { v.tipo = E.tipo.value; v.ruolo = TIPI_UT[v.tipo] ? TIPI_UT[v.tipo].ruolo : "utente"; }   /* 30/11 notte: il ruolo lo decide il tipo di utente */
+    if (E.dealVis) {   /* 30/11: permessi */
+      v.dealVis = E.dealVis.value; v.pipVis = E.pipVis.value; v.pipGest = E.pipGest.value; v.anagVis = E.anagVis.value; v.creaDeal = !!E.creaDeal.checked;
+      v.utentiGest = E.utentiGest.value; v.registroVis = E.registroVis.value; v.daSistemare = !!E.daSistemare.checked; v.cestinoAutori = !!E.cestinoAutori.checked;
       v.pipeline = [].map.call(f.querySelectorAll("[data-pipass]:checked"), function (c) { return c.dataset.pipass; });
     }
     var pwN = E.pwN ? E.pwN.value : "", online = !!window.CRM_DB;
@@ -353,26 +375,28 @@ if (utD) {
 
 /* Registro (solo superamministratore), filtrabile */
 var regD = $("#regD"), RG = { u: "", k: "", da: "", a: "", t: "" };
-function apriReg() { if (!isSuper()) return; disegnaReg(); if (!regD.open) { regD.classList.add("center"); openDialog(regD); } }
+function apriReg() { if (!io()) return; disegnaReg(); if (!regD.open) { regD.classList.add("center"); openDialog(regD); } }
 function nomeRif(id) {
   if (window.CRM_API && CRM_API.tuttiDeals) { var d = CRM_API.tuttiDeals().filter(function (x) { return x.id === id; })[0]; if (d) return d.titolo; }
   var u = byId(id); return u ? u.nome : id;
 }
 function disegnaReg() {
   var f = function (v, l) { return '<option value="' + esc(v) + '"' + (RG[l.k] === v ? " selected" : "") + ">" + esc(l.t) + "</option>"; };
+  var tutto = isSuper();   // 30/11 notte: gli altri vedono il PROPRIO registro (online lo prepara il database; offline le proprie righe)
   var l = R.filter(function (x) {
+    if (!tutto && !window.CRM_DB && x.u !== cur) return false;
     if (RG.u && x.u !== RG.u) return false; if (RG.k && x.k !== RG.k) return false; var g = x.q.slice(0, 10);
     if (RG.da && g < RG.da) return false; if (RG.a && g > RG.a) return false;
     if (RG.t) { var s = (x.p + " " + x.a + " " + x.b + " " + nomeRif(x.p.split(" › ")[0])).toLowerCase(); if (s.indexOf(RG.t.toLowerCase()) < 0) return false; }
     return true; }).reverse();
   var h = '<div class="reg-f">' +
-    '<label>Chi<select data-rg="u"><option value="">Tutti</option>' + U.map(function (u) { return f(u.id, { k: "u", t: u.sigla + " · " + u.nome }); }).join("") + "</select></label>" +
+    (tutto ? '<label>Chi<select data-rg="u"><option value="">Tutti</option>' + U.map(function (u) { return f(u.id, { k: "u", t: u.sigla + " · " + u.nome }); }).join("") + "</select></label>" : "") +
     '<label>Cosa<select data-rg="k"><option value="">Tutto</option>' + (function (L) { return Object.keys(L).map(function (k) { return f(k, { k: "k", t: L[k] }); }).join(""); })(window.CRM_DB ? TAB : DATI) + "</select></label>" +
     '<label>Dal<input type="date" data-rg="da" value="' + esc(RG.da) + '"></label><label>Al<input type="date" data-rg="a" value="' + esc(RG.a) + '"></label>' +
     '<label class="grow">Cerca<input type="search" data-rg="t" value="' + esc(RG.t) + '" placeholder="deal, campo, valore…"></label></div>' +
     '<p class="hint">' + l.length + (l.length === 1 ? " voce" : " voci") + (l.length > 300 ? " (mostrate le ultime 300)" : "") + (window.CRM_DB ? ". Dal database: le ultime " + MAXR + " voci al momento dell'apertura del CRM.</p>" : ". Nel browser si tengono le ultime " + MAXR + "; con il database il registro sarà completo.</p>") +
     '<div class="reg-w"><table class="reg-t"><thead><tr><th>Quando</th><th>Chi</th><th>Cosa</th><th>Dove</th><th>Prima</th><th>Dopo</th></tr></thead><tbody>' +
-    l.slice(0, 300).map(function (x) { var u = byId(x.u), ps = x.p.split(" › "); return "<tr><td>" + esc(itDT(x.q)) + "</td><td>" + esc(u ? u.sigla : x.u || "—") + "</td><td>" + esc(DATI[x.k] || TAB[x.k] || x.k) + '</td><td title="' + esc(x.p) + '">' + esc([nomeRif(ps[0])].concat(ps.slice(1)).join(" › ")) + '</td><td class="reg-v">' + esc(x.a) + '</td><td class="reg-v">' + esc(x.b) + "</td></tr>"; }).join("") +
+    l.slice(0, 300).map(function (x) { var u = byId(x.u), ps = x.p.split(" › "); return "<tr><td>" + esc(itDT(x.q)) + "</td><td>" + esc(x.u === "@super" ? "superadmin" : u ? u.sigla : x.u || "—") + "</td><td>" + esc(DATI[x.k] || TAB[x.k] || x.k) + '</td><td title="' + esc(x.p) + '">' + esc([nomeRif(ps[0])].concat(ps.slice(1)).join(" › ")) + '</td><td class="reg-v">' + esc(x.a) + '</td><td class="reg-v">' + esc(x.b) + "</td></tr>"; }).join("") +
     "</tbody></table></div>";
   $("#regB").innerHTML = h;
 }
@@ -386,7 +410,7 @@ function disegnaCest() {
   var cambiato = false;
   C.forEach(function (x) { if (x.stato === "cestino" && !vivo(x)) { x._via = true; cambiato = true; } });
   if (cambiato) { C = C.filter(function (x) { return !x._via; }); salvaC(); }
-  var adm = isAdmin();
+  var adm = vedeAutori();
   var l = C.filter(function (x) {
     if (!vedeVoce(x)) return false; if (CS.tipo && x.tipo !== CS.tipo) return false; if (CS.stato && x.stato !== CS.stato) return false;
     var g = (x.q || "").slice(0, 10); if (CS.da && g < CS.da) return false; if (CS.a && g > CS.a) return false;
@@ -427,7 +451,7 @@ if (cesD) {
 disegnaIo();
 if (!io()) document.addEventListener("crm-pronto", function () { setTimeout(apriLogin, 0); });
 
-window.CRM_UT = { puoPipeline: puoPipeline, puoCategorie: puoCategorie, puoCreareDeal: puoCreareDeal, PROFILI: PROFILI,
+window.CRM_UT = { puoPipeline: puoPipeline, puoCategorie: puoCategorie, puoCreareDeal: puoCreareDeal, puoDaSistemare: puoDaSistemare, vedeAutori: vedeAutori, TIPI_UT: TIPI_UT, PROFILI: PROFILI, nomeTipo: nomeTipo,
   esporta: esporta, esci: esci, io: io, ioId: function () { return cur; }, utenti: function () { return U.slice(); }, byId: byId, perSigla: perSigla, perNome: perNome,
   isSuper: function () { return isSuper(); }, isAdmin: function () { return isAdmin(); }, vede: function (d) { return vede(d); }, nonAssegnato: nonAssegnato,
   cestina: cestina, annullaCest: annullaCest, haRif: haRif, chiTesto: chiTesto, registro: function () { return R.slice(); }, cestino: function () { return C.slice(); },

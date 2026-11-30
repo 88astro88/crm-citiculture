@@ -293,6 +293,8 @@ Offline (oggi) tutto sta nel browser e non c'è password: è un funzionamento «
 Solo in `LISTA_LAVORI_CRM.md`. Quelli che toccano il modello: 11 (utenti, fusi orari, registro di chi ha fatto cosa), T (deal «Non assegnati»), AF (filtri uniformi), AL (Vivaio), AM (vista di apertura dell'area Azioni), AQ (eliminazione dei deal: log e cestino da fare, motivo da decidere). Riflessioni non ancora decise: `QUESTIONI_APERTE.md`, `COLTIVAZIONE.md`.
 
 ### 11.13 Profili (30/11/2026, notte, decisione di Paolo)
+> **Superato il 30/11 notte (tardi)** dal §11.14 (tipi di utente).
+
 Ogni utente ha un profilo che compila i suoi permessi; i permessi si possono poi cambiare a mano. Il superamministratore vede e fa tutto.
 | Profilo | Deal che vede | Pipeline che vede | Gestione pipeline | Contatti e aziende | Crea deal |
 |---|---|---|---|---|---|
@@ -300,3 +302,14 @@ Ogni utente ha un profilo che compila i suoi permessi; i permessi si possono poi
 | **Freelance** | solo i propri | solo le proprie | solo le proprie (le crea e modifica le sue) | solo i propri (creati da lui o dei suoi deal) | sì |
 | **Referente** | tutti quelli delle pipeline assegnate (più i propri) | solo quelle assegnate (elenco a scelta) | nessuna | tutti | sì |
 «Non assegnati» e le pipeline dei propri deal restano sempre visibili; i deal non assegnati degli altri solo con il permesso apposito. Le categorie le gestisce solo chi gestisce tutte le pipeline.
+
+### 11.14 Tipi di utente (30/11/2026, notte tardi, decisione di Paolo)
+Ogni utente ha un **tipo**: sceglierne uno compila i permessi; si possono poi cambiare a mano e il tipo diventa «Personalizzato». Il «ruolo» nella trattativa (responsabile, a supporto) è un'altra cosa e verrà dopo.
+| Tipo | Deal che vede | Pipeline che vede | Gestisce pipeline e categorie | Contatti e aziende | Utenti | Registro | Da sistemare |
+|---|---|---|---|---|---|---|---|
+| **Superadmin** (solo Paolo) | tutti | tutte | sì | tutti | gestisce | tutto | sì |
+| **Admin** | tutti | tutte | sì | tutti | in sola lettura | proprio | no (da confermare) |
+| **Referente** | tutti quelli delle pipeline assegnate | solo le assegnate | no | tutti | no | proprio | no |
+| **Utente** | solo i propri | solo le assegnate | no | tutti | no | proprio | no |
+| **Freelance** | solo i propri | solo le proprie | solo le proprie | solo i propri | no | proprio | no |
+Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle degli altri sulle sue cose; se le ha fatte il superamministratore si legge solo «fatta da superadmin»; i nomi dei colleghi si vedono (da confermare). Nel cestino chi ha eliminato lo vedono Superadmin e Admin. Gli utenti di prima della 010 restano «Personalizzato» con i permessi che avevano, finché Paolo non sceglie il tipo.

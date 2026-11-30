@@ -98,7 +98,8 @@ function leggiTutto(sono) {
   var l = nomi.map(function (t) { return tutta(t, TABELLE[t]).then(function (x) { T[t] = x; }); });
   l.push(rpc("crm_deal_altri").then(function (x) { T.altri = x || []; }));
   l.push(rpc("crm_cestino_ripristini").then(function (x) { T.ripristini = x || []; }, function () { T.ripristini = []; }));   // 30/11 (AW): ripristini del cestino, dal registro   // deal che l'utente non vede: solo quanti sono, per azienda e contatto
-  l.push(sono === "superadmin" ? registroDb().then(function (x) { T.registro = x; }) : Promise.resolve(T.registro = []));
+  l.push(sono === "superadmin" ? registroDb().then(function (x) { T.registro = x; })
+    : rpc("crm_registro_mio").then(function (x) { T.registro = x || []; }, function () { T.registro = []; }));   // 30/11 notte: il proprio registro
   return Promise.all(l).then(function () { return T; });
 }
 function registroDb() {   // le ultime MAXR righe, dalla più recente (solo il superamministratore: le regole del database lo garantiscono)
@@ -138,8 +139,9 @@ function costruisci(T, io) {
     vede: (vis[u.id] || []).map(function (v) { return U[v.responsabile_id] ? U[v.responsabile_id].sigla : ""; }).filter(Boolean),
     nonAss: !!u.vede_non_assegnati, fuso: u.fuso_orario, fascia: u.fascia_oraria || "", creato: romaS(u.creato_il), creato_da: codU(u.creato_da),
     /* 30/11: profilo e permessi (migrazione 009) */
-    profilo: u.profilo || "utente", dealVis: u.deal_visibilita || "propri", pipVis: u.pipeline_visibilita || "tutte", pipGest: u.pipeline_gestione || "nessuna",
-    anagVis: u.anagrafiche_visibilita || "tutte", creaDeal: u.crea_deal !== false,
+    tipo: u.tipo_utente || "personalizzato", dealVis: u.deal_visibilita || "propri", pipVis: u.pipeline_visibilita || "tutte", pipGest: u.pipeline_gestione || "nessuna",
+    anagVis: u.anagrafiche_visibilita || "tutte", creaDeal: u.crea_deal !== false, utentiGest: u.utenti_gestione || "nessuna", registroVis: u.registro_visibilita || "proprio",
+    daSistemare: !!u.da_sistemare, cestinoAutori: !!u.cestino_autori,
     pipeline: (upip[u.id] || []).map(function (x) { return P[x.pipeline_id] ? P[x.pipeline_id].nome : ""; }).filter(Boolean) }; });
 
   /* deal → CRM_DATI.deals (importati da Mokapen) e crm_nuovi (creati e copie), più le chiavi sovrapposte */
@@ -260,8 +262,8 @@ function costruisci(T, io) {
     else { try { riga = JSON.parse(rif); } catch (e) {} }
     if (riga) { var cap = ["deal_id", "azione_id", "azienda_id", "contatto_id", "utente_id"].filter(function (k) { return riga[k] != null; });
       rif = cap.length ? FK[cap[0]](riga[cap[0]]) : rif; var resto = cap.slice(1).map(function (k) { return FK[k](riga[k]); }).concat(riga.nome ? [riga.nome] : []);
-      return { q: romaS(r.quando), u: codU(r.utente_id), k: r.tabella, p: [rif].concat(resto).join(" › "), a: r.operazione === "elimina" ? "(c'era)" : "", b: r.operazione === "crea" ? "(aggiunto)" : "(tolto)" }; }
-    return { q: romaS(r.quando), u: codU(r.utente_id), k: r.tabella, p: rif + " › " + (r.campo || (r.operazione === "crea" ? "(creato)" : "(eliminato)")),
+      return { q: romaS(r.quando), u: r.da_super ? "@super" : codU(r.utente_id), k: r.tabella, p: [rif].concat(resto).join(" › "), a: r.operazione === "elimina" ? "(c'era)" : "", b: r.operazione === "crea" ? "(aggiunto)" : "(tolto)" }; }
+    return { q: romaS(r.quando), u: r.da_super ? "@super" : codU(r.utente_id), k: r.tabella, p: rif + " › " + (r.campo || (r.operazione === "crea" ? "(creato)" : "(eliminato)")),
       a: r.operazione === "modifica" ? valore(r.campo, r.valore_prima) : "", b: r.operazione === "modifica" ? valore(r.campo, r.valore_dopo) : r.operazione === "crea" ? "(creato)" : "(eliminato)" };
   });
 
@@ -382,8 +384,10 @@ function righe() {
   UT.forEach(function (u) {
     R.utente[u.id] = { codice: u.id, nome: u.nome, sigla: u.sigla, email: nz(u.email), ruolo: u.ruolo || "utente", attivo: u.attivo !== false,
       vede_non_assegnati: !!u.nonAss, fuso_orario: u.fuso || "Europe/Rome", fascia_oraria: nz(u.fascia),
-      profilo: u.profilo || "utente", deal_visibilita: u.dealVis || "propri", pipeline_visibilita: u.pipVis || "tutte", pipeline_gestione: u.pipGest || "nessuna",
-      anagrafiche_visibilita: u.anagVis || "tutte", crea_deal: u.creaDeal !== false };
+      tipo_utente: u.ruolo === "superadmin" ? "superadmin" : (u.tipo || "personalizzato"), deal_visibilita: u.dealVis || "propri", pipeline_visibilita: u.pipVis || "tutte",
+      pipeline_gestione: u.pipGest || "nessuna", anagrafiche_visibilita: u.anagVis || "tutte", crea_deal: u.creaDeal !== false,
+      utenti_gestione: u.ruolo === "superadmin" ? "completa" : (u.utentiGest === "completa" ? "lettura" : (u.utentiGest || "nessuna")), registro_visibilita: u.ruolo === "superadmin" ? "tutto" : "proprio",
+      da_sistemare: u.ruolo === "superadmin" || !!u.daSistemare, cestino_autori: u.ruolo === "superadmin" || !!u.cestinoAutori };
     uniq(u.pipeline).forEach(function (p) { if (R.pipeline[p]) R.utente_pipeline[u.id + "|" + p] = { utente_id: { r: "utente", k: u.id }, pipeline_id: { r: "pipeline", k: p } }; });
     uniq(u.vede).forEach(function (s) { var x = UT.filter(function (y) { return y.sigla === s || y.nome === s; })[0]; if (x && x.id !== u.id) R.utente_visibilita[u.id + "|" + x.id] = { utente_id: { r: "utente", k: u.id }, responsabile_id: { r: "utente", k: x.id } }; });
   });

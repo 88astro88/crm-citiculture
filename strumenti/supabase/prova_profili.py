@@ -38,11 +38,11 @@ def chk(nome, ok, dett=""):
 try:
     # --- preparazione ---
     BEN = str(uuid.uuid4()); LB = str(uuid.uuid4())
-    ben = c.run("""insert into utente (codice, nome, sigla, email, ruolo, attivo, profilo, deal_visibilita, pipeline_visibilita, pipeline_gestione, anagrafiche_visibilita, crea_deal, auth_id)
+    ben = c.run("""insert into utente (codice, nome, sigla, email, ruolo, attivo, tipo_utente, deal_visibilita, pipeline_visibilita, pipeline_gestione, anagrafiche_visibilita, crea_deal, auth_id)
                    values ('U-BX', 'Prova Freelance', 'BX', 'bx@prova', 'utente', true, 'freelance', 'propri', 'proprie', 'proprie', 'proprie', true, cast(:a as uuid)) returning id""", a=BEN)[0][0]
     lb = c.run("select id from utente where codice = 'U-LB'")[0][0]
     pia = c.run("select id from pipeline where nome = 'PIACENZA'")[0][0]
-    c.run("""update utente set auth_id = cast(:a as uuid), profilo = 'referente', deal_visibilita = 'pipeline', pipeline_visibilita = 'assegnate',
+    c.run("""update utente set auth_id = cast(:a as uuid), tipo_utente = 'referente', deal_visibilita = 'pipeline', pipeline_visibilita = 'assegnate',
              pipeline_gestione = 'nessuna', anagrafiche_visibilita = 'tutte', crea_deal = true, vede_non_assegnati = false where id = :i""", a=LB, i=lb)
     c.run("insert into utente_pipeline values (:u, :p)", u=lb, p=pia)
     na = c.run("select id from pipeline where speciale")[0][0]
@@ -87,6 +87,27 @@ try:
     pv = {x[0] for x in leggi(LB, "select nome from pipeline")}
     chk("15 delle pipeline vede PIACENZA, Non assegnati e quelle dei suoi deal", "PIACENZA" in pv and "Non assegnati" in pv and "BEN prova" not in pv, sorted(pv))
 
+    righe.append("Admin (MF diventa Admin)")
+    mf = c.run("select id from utente where codice = 'U-MF'")[0][0]; MF = str(uuid.uuid4())
+    c.run("""update utente set auth_id = cast(:a as uuid), ruolo = 'admin', tipo_utente = 'admin', deal_visibilita = 'tutti', pipeline_visibilita = 'tutte',
+             pipeline_gestione = 'tutte', anagrafiche_visibilita = 'tutte', utenti_gestione = 'lettura', cestino_autori = true where id = :i""", a=MF, i=mf)
+    ok, r = salva(MF, [{"t": "pipeline", "op": "upd", "id": pia, "v": {"ordine": 5}}]); chk("17 Admin modifica le pipeline", ok, r)
+    ok, r = salva(MF, [{"t": "pipeline_categoria", "op": "ins", "v": {"nome": "Categoria admin", "ordine": 9}}]); chk("18 Admin crea categorie", ok, r)
+    chk("19 Admin vede tutti i deal", leggi(MF, "select count(*) from deal")[0][0] == c.run("select count(*) from deal")[0][0])
+    ok, r = salva(MF, [{"t": "utente", "op": "upd", "id": lb, "v": {"nome": "X"}}]); chk("20 Admin non modifica gli utenti (sola lettura)", not ok, r)
+    righe.append("Registro proprio")
+    pa = c.run("select id from utente where codice = 'U-PA'")[0][0]
+    d_lb = c.run("select id from deal where responsabile_id = :u limit 1", u=lb)[0][0]; d_ac = c.run("select id from deal where responsabile_id = :u limit 1", u=ac0)[0][0] if False else None
+    c.run("select set_config('crm.utente_id', :u, true)", u=str(pa)); c.run("update deal set descrizione = 'cambiata dal superamministratore' where id = :d", d=d_lb)
+    c.run("select set_config('crm.utente_id', :u, true)", u=str(lb)); c.run("update deal set descrizione = 'cambiata da LB' where id = :d", d=d_lb)
+    d_altro = c.run("select id from deal where responsabile_id <> :u and creato_da is distinct from :u and not exists (select 1 from deal_collaboratore x where x.deal_id = deal.id and x.utente_id = :u) limit 1", u=lb)[0][0]
+    c.run("select set_config('crm.utente_id', :u, true)", u=str(pa)); c.run("update deal set descrizione = 'deal di altri' where id = :d", d=d_altro)
+    c.run("select set_config('crm.utente_id', '', true)")
+    mio = leggi(LB, "select utente_id, da_super, record_id, valore_dopo from crm_registro_mio() where tabella = 'deal' and campo = 'descrizione'")
+    chk("21 LB vede la sua modifica, firmata da lui", [lb, False, str(d_lb), "cambiata da LB"] in mio, mio)
+    chk("22 …e quella del superamministratore sul suo deal, senza nome («dal superamministratore»)", [None, True, str(d_lb), "cambiata dal superamministratore"] in mio, mio)
+    chk("23 …ma niente dei deal di altri", not any(x[2] == str(d_altro) for x in mio))
+    chk("24 il registro intero resta solo al superamministratore", leggi(LB, "select count(*) from registro")[0][0] == 0)
     righe.append("Utente come prima (AC): nessun cambiamento")
     ac = c.run("select id from utente where codice = 'U-AC'")[0][0]; AC = str(uuid.uuid4()); c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=AC, i=ac)
     exp = c.run("""select count(*) from deal d where d.responsabile_id = :u or d.creato_da = :u or exists (select 1 from deal_collaboratore x where x.deal_id = d.id and x.utente_id = :u)

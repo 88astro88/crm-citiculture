@@ -60,7 +60,7 @@ if os.environ.get("CRM_ONLINE"):
                 come(c)
                 try:
                     if f == "crm_salva": r = c.run("select crm_salva(cast(:j as jsonb))", j=json.dumps(corpo.get("ops", [])))[0][0]; S["salvate"] += 1
-                    elif f == "crm_deal_altri": r = c.run("select coalesce(json_agg(x), '[]') from crm_deal_altri() x")[0][0]
+                    elif f in ("crm_deal_altri", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]
                     elif f == "crm_cestino_ripristini": r = c.run("select coalesce(json_agg(x), '[]') from crm_cestino_ripristini() x")[0][0]
                     elif f in ("crm_collega_utente", "crm_ultima_altrui"): r = c.run("select %s()" % f)[0][0]
                     else: raise Exception("funzione non prevista: " + f)

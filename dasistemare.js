@@ -21,7 +21,7 @@ function conta() { var g = gruppi(); return g.pip.length + g.resp.length + g.dat
 function testoD(d) { return (d.titolo + " " + (d.az || []).join(" ") + " " + (d.ct || []).join(" ") + " " + (d.resp || "") + " " + (d.origine || "")).toLowerCase(); }
 function dealDi(id) { return API.tuttiDeals().filter(function (d) { return d.id === id; })[0]; }
 
-function apri() { if (!UT.isSuper()) return; DS.sel = {}; disegna(); if (!dlg.open) { dlg.classList.add("center"); openDialog(dlg); } }
+function apri() { if (!(UT.puoDaSistemare ? UT.puoDaSistemare() : UT.isSuper())) return;   /* 30/11 notte: permesso «Da sistemare» */ DS.sel = {}; disegna(); if (!dlg.open) { dlg.classList.add("center"); openDialog(dlg); } }
 function righe() {
   var g = gruppi(), q = DS.q.toLowerCase(), l = g[DS.tab];
   if (q) l = l.filter(function (x) { return DS.tab === "data" ? ((x.testo || "") + " " + ((dealDi(x.deal) || {}).titolo || "")).toLowerCase().indexOf(q) >= 0 : testoD(x).indexOf(q) >= 0; });
@@ -102,7 +102,7 @@ if (dlg) {
   $("#dsX").innerHTML = icon("x"); $("#dsX").addEventListener("click", function () { dlg.close(); }); makeDraggable(dlg); dlg.tryClose = function () { dlg.close(); };
 }
 /* il numero di elementi da sistemare sulla rotellina delle Impostazioni (solo per i superamministratori) */
-function segno() { var b = $("#rImpost"); if (!b) return; var n = UT.isSuper() ? conta() : 0; if (n) b.setAttribute("data-nf", n > 999 ? "999+" : n); else b.removeAttribute("data-nf"); }
+function segno() { var b = $("#rImpost"); if (!b) return; var n = (UT.puoDaSistemare ? UT.puoDaSistemare() : UT.isSuper()) ? conta() : 0; if (n) b.setAttribute("data-nf", n > 999 ? "999+" : n); else b.removeAttribute("data-nf"); }
 document.addEventListener("crm-stato", function () { segno(); if (dlg && dlg.open) disegna(); });
 segno();
 window.CRM_DS = { apri: apri, conta: conta, gruppi: gruppi };

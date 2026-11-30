@@ -43,7 +43,9 @@ with sync_playwright() as p:
     # LB: solo i suoi
     pg.goto(U + "?utente=LB#elenco"); pg.wait_for_timeout(1000)
     chk("7 LB vede solo i deal di cui è responsabile o collaboratore", ev("CRM_API.deals().length") > 0 and ev("CRM_API.deals().every(function(d){return d.resp==='Luca Balbiano'||d.collab.indexOf('Luca Balbiano')>=0})") and ev("CRM_API.deals().length") < nTot)
-    chk("8 per LB le Impostazioni sono spente e il registro non si apre", ev("document.querySelector('#rImpost').getAttribute('aria-disabled')") == "true" and (ev("CRM_UT.apriRegistro(), document.querySelector('#regD').open") is False))
+    # 30/11 notte (Paolo): ognuno apre il PROPRIO registro (senza il filtro «Chi» e senza le righe degli altri); quello intero è del superamministratore
+    chk("8 per LB le Impostazioni sono spente; il registro che apre è il suo (niente filtro «Chi», nessuna riga di altri)", ev("document.querySelector('#rImpost').getAttribute('aria-disabled')") == "true" and ev("CRM_UT.apriRegistro(), document.querySelector('#regD').open && !document.querySelector('#regB [data-rg=u]')") is True and ev("CRM_UT.registro().filter(function(x){return x.u && x.u !== 'U-LB'}).length === 0 || [].every.call(document.querySelectorAll('#regB tbody tr'), function(r){return r.children[1].textContent === 'LB'})") is True)
+    ev("document.querySelector('#regD').close()")
     chk("9 Contatti e Aziende: LB vede tutte le aziende", ev("CRM_ANAG.righe ? CRM_ANAG.righe('az').length : -1") == nAnagPA)
     chk("10 le azioni dei deal che non vede non compaiono", not ev("CRM_AZ.tutte().some(function(a){return a.deal===%s})" % J(d0)))
     # PA dà a LB la visibilità sui deal di AC e sui non assegnati
@@ -71,12 +73,12 @@ with sync_playwright() as p:
     chk("15 per un utente: chi ha eliminato resta nascosto", "Luca Balbiano" not in pg.inner_text("#cesB"))
     ev("document.querySelector('#cesD').close()")
     pg.goto(U + "?utente=PA#elenco"); pg.wait_for_timeout(900)
-    ev("CRM_UT.apriUtenti()"); pg.wait_for_timeout(300); pg.click("#utB tr[data-ut='U-AC']"); pg.select_option("#utB [name=ruolo]", "admin"); pg.click("#utB button[type=submit]"); pg.wait_for_timeout(300)
+    ev("CRM_UT.apriUtenti()"); pg.wait_for_timeout(300); pg.click("#utB tr[data-ut='U-AC']"); pg.select_option("#utB [name=tipo]", "admin"); pg.click("#utB button[type=submit]"); pg.wait_for_timeout(300)   # 30/11 notte: «Tipo di utente» al posto di «Ruolo»
     pg.goto(U + "?utente=AC#elenco"); pg.wait_for_timeout(1000)
     ev("CRM_UT.apriCestino()"); pg.wait_for_timeout(300)
     chk("16 per un amministratore: chi ha eliminato si vede, e c'è il filtro «Chi»", "Luca Balbiano" in pg.inner_text("#cesB") and ev("!!document.querySelector('#cesB [data-cs=u]')"))
     pg.click("#rImpost"); pg.wait_for_selector(".ctx"); V2 = ev("[].map.call(document.querySelectorAll('.ctx > button'),function(b){return [b.querySelector('span').textContent,b.disabled]})"); pg.keyboard.press("Escape")
-    chk("17 amministratore: Impostazioni con Utenti, Registro spento (solo superamministratore)", V2 and V2[0] == ["Utenti", False] and V2[2][1] is True)
+    chk("17 Admin: Impostazioni con Utenti e «Il mio registro» (il registro intero è solo del superamministratore)", V2 and V2[0] == ["Utenti", False] and V2[-1] == ["Il mio registro", False])
     # ripristino dell'azione dal cestino
     pg.goto(U + "?utente=PA#elenco"); pg.wait_for_timeout(1000)
     ev("CRM_UT.apriCestino()"); pg.wait_for_timeout(300); pg.select_option("#cesB [data-cs=tipo]", "azione"); pg.wait_for_timeout(200)

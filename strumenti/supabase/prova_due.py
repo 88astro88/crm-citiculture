@@ -36,7 +36,7 @@ def servitore(sigla):
                 f = m.group(1); corpo = json.loads(route.request.post_data or "{}"); come()
                 try:
                     if f == "crm_salva": r = c.run("select crm_salva(cast(:j as jsonb))", j=json.dumps(corpo.get("ops", [])))[0][0]; c.run("release savepoint q")
-                    elif f == "crm_deal_altri": r = c.run("select coalesce(json_agg(x), '[]') from crm_deal_altri() x")[0][0]; c.run("rollback to savepoint q")
+                    elif f in ("crm_deal_altri", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
                     elif f == "crm_cestino_ripristini": r = c.run("select coalesce(json_agg(x), '[]') from crm_cestino_ripristini() x")[0][0]; c.run("rollback to savepoint q")
                     else: r = c.run("select %s()" % f)[0][0]; c.run("rollback to savepoint q")
                     c.run("reset role")

@@ -47,7 +47,7 @@ def servitore(stato):
                 f = m.group(1); come()
                 try:
                     if f == "crm_salva": r = c.run("select crm_salva(cast(:j as jsonb))", j=json.dumps(corpo.get("ops", [])))[0][0]; c.run("release savepoint q")
-                    elif f in ("crm_deal_altri", "crm_cestino_ripristini"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
+                    elif f in ("crm_deal_altri", "crm_cestino_ripristini", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
                     else: r = c.run("select %s()" % f)[0][0]; c.run("rollback to savepoint q")
                     c.run("reset role")
                 except Exception as e:

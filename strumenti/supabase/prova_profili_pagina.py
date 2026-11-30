@@ -36,20 +36,31 @@ try:
         # 1. finestra Utenti
         visto = {}; ctx, pg = pagina(br, "PA", visto)
         pg.evaluate("CRM_UT.apriUtenti()"); pg.wait_for_timeout(300); pg.click('#utB tr[data-ut="U-LB"]'); pg.wait_for_timeout(200)
-        chk("1 la scheda ha «Profilo e permessi», di partenza «Utente»", pg.input_value("#utF [name=profilo]") == "utente")
-        pg.select_option("#utF [name=profilo]", "referente"); pg.wait_for_timeout(100)
+        chk("1 la scheda ha «Tipo di utente»; LB, con i permessi di prima, risulta «Personalizzato»", pg.input_value("#utF [name=tipo]") == "personalizzato")
+        pg.select_option("#utF [name=tipo]", "referente"); pg.wait_for_timeout(100)
         v = pg.evaluate("[...['dealVis','pipVis','pipGest','anagVis']].map(function(k){return document.querySelector('#utF [name='+k+']').value}).concat([document.querySelector('#utF [name=creaDeal]').checked, !document.querySelector('#utF .ut-pipass').hidden])")
         chk("2 «Referente» compila: tutti i deal delle sue pipeline, solo pipeline assegnate (elenco visibile), nessuna gestione, tutti i contatti, crea deal", v == ["pipeline", "assegnate", "nessuna", "tutte", True, True], v)
         pg.check('#utF [data-pipass="PIACENZA"]'); pg.click("#utF button[type=submit]")
         attendi(pg, "CRM_DB.salvataggio().salvati > 0 && !CRM_DB.salvataggio().inSospeso")
-        r = c.run("select profilo, deal_visibilita, pipeline_visibilita, pipeline_gestione, anagrafiche_visibilita, crea_deal, (select string_agg(p.nome, ',') from utente_pipeline up join pipeline p on p.id = up.pipeline_id where up.utente_id = utente.id) from utente where codice = 'U-LB'")[0]
+        r = c.run("select tipo_utente, deal_visibilita, pipeline_visibilita, pipeline_gestione, anagrafiche_visibilita, crea_deal, (select string_agg(p.nome, ',') from utente_pipeline up join pipeline p on p.id = up.pipeline_id where up.utente_id = utente.id) from utente where codice = 'U-LB'")[0]
         chk("3 salvato nel database: profilo, permessi e pipeline assegnata", r == ["referente", "pipeline", "assegnate", "nessuna", "tutte", True, "PIACENZA"], r)
         pg.click('#utB tr[data-ut="U-LB"]'); pg.wait_for_timeout(200); pg.select_option("#utF [name=anagVis]", "proprie"); pg.wait_for_timeout(100)
-        chk("4 cambiando un permesso a mano il profilo diventa «Personalizzato»", pg.input_value("#utF [name=profilo]") == "personalizzato")
+        chk("4 cambiando un permesso a mano il tipo diventa «Personalizzato»", pg.input_value("#utF [name=tipo]") == "personalizzato")
+        # profilo unico (30/11 notte): niente più tendina «Ruolo»; Superamministratore nasconde i permessi; Amministratore → ruolo admin
+        chk("4b una sola tendina: «Tipo di utente» c'è, «Ruolo» non c'è più", pg.evaluate("!!document.querySelector('#utF [name=tipo]') && !document.querySelector('#utF [name=ruolo]')"))
+        pg.select_option("#utF [name=tipo]", "superadmin"); pg.wait_for_timeout(100)
+        chk("4c «Superadmin» nasconde i permessi", pg.evaluate("document.querySelector('#utF .ut-perm').hidden && !document.querySelector('#utF .ut-supn').hidden"))
+        pg.select_option("#utF [name=tipo]", "admin"); pg.wait_for_timeout(100)
+        chk("4d «Admin» li rimostra, compilati (tutti i deal, gestisce le pipeline, vede gli utenti)", pg.evaluate("!document.querySelector('#utF .ut-perm').hidden") and [pg.input_value("#utF [name=dealVis]"), pg.input_value("#utF [name=pipGest]"), pg.input_value("#utF [name=utentiGest]")] == ["tutti", "tutte", "lettura"])
+        pg.click("#utF button[type=submit]"); attendi(pg, "!CRM_DB.salvataggio().inSospeso"); pg.wait_for_timeout(500)
+        r2 = c.run("select ruolo, tipo_utente, deal_visibilita, pipeline_gestione, utenti_gestione from utente where codice = 'U-LB'")[0]
+        chk("4e salvato: tipo Admin con i suoi permessi (il ruolo lo decide il tipo)", r2 == ["admin", "admin", "tutti", "tutte", "lettura"], r2)
+        pg.evaluate("CRM_UT.apriUtenti()"); pg.wait_for_timeout(200)
+        chk("4f nell'elenco la colonna è «Tipo» e LB risulta «Admin»", "Tipo" in pg.inner_text("#utB thead") and "Admin" in pg.inner_text('#utB tr[data-ut="U-LB"]'))
         chk("5 nessun salvataggio rifiutato", not visto.get("rifiuti"), visto.get("rifiuti"))
         ctx.close()
         # 2. LB come Freelance
-        lb({"profilo": "freelance", "deal_visibilita": "propri", "pipeline_visibilita": "proprie", "pipeline_gestione": "proprie", "anagrafiche_visibilita": "proprie", "crea_deal": True})
+        lb({"tipo_utente": "freelance", "deal_visibilita": "propri", "pipeline_visibilita": "proprie", "pipeline_gestione": "proprie", "anagrafiche_visibilita": "proprie", "crea_deal": True})
         c.run("delete from utente_visibilita where utente_id = (select id from utente where codice = 'U-LB')"); c.run("update utente set vede_non_assegnati = false where codice = 'U-LB'")
         ctx, pg = pagina(br, "LB")
         propri = c.run("select count(*) from deal d join utente u on u.codice = 'U-LB' where d.responsabile_id = u.id or d.creato_da = u.id or exists (select 1 from deal_collaboratore x where x.deal_id = d.id and x.utente_id = u.id)")[0][0]
@@ -70,13 +81,21 @@ try:
         chk("10d riaprendo la ritrova, ed è ancora modificabile da lui", "Pipeline di LB" in pg.evaluate("CRM_API.pipeline()") and pg.evaluate("CRM_UT.puoPipeline('Pipeline di LB')") is True)
         ctx.close()
         # 3. LB come Referente di PIACENZA
-        lb({"profilo": "referente", "deal_visibilita": "pipeline", "pipeline_visibilita": "assegnate", "pipeline_gestione": "nessuna", "anagrafiche_visibilita": "tutte", "crea_deal": True})
+        lb({"tipo_utente": "referente", "deal_visibilita": "pipeline", "pipeline_visibilita": "assegnate", "pipeline_gestione": "nessuna", "anagrafiche_visibilita": "tutte", "crea_deal": True})
         ctx, pg = pagina(br, "LB")
         n_pia = c.run("select count(*) from deal d join pipeline p on p.id = d.pipeline_id where p.nome = 'PIACENZA'")[0][0]
         chk("11 Referente: niente rotellina delle pipeline", pg.evaluate("document.querySelector('#gestPip').hidden"))
         chk("12 Referente: vede tutti i deal di PIACENZA", pg.evaluate("CRM_API.deals().filter(function(d){return d.pl[0]==='PIACENZA'}).length") == n_pia, n_pia)
         ctx.close()
         # 4. senza «crea deal»
+        # il mio registro (30/11 notte)
+        ctx, pg = pagina(br, "LB")
+        pg.click("#rIo"); pg.wait_for_timeout(200)
+        chk("12b nel menu della sigla c'è «Il mio registro»", "Il mio registro" in pg.inner_text(".ctx"))
+        pg.locator(".ctx button", has_text="Il mio registro").click(); pg.wait_for_timeout(300)
+        chk("12c si apre il registro, senza il filtro «Chi»", pg.evaluate("document.querySelector('#regD').open && !document.querySelector('#regB [data-rg=u]')"))
+        chk("12d «Da sistemare» non è suo (Referente)", pg.evaluate("CRM_UT.puoDaSistemare()") is False)
+        ctx.close()
         lb({"crea_deal": False}); ctx, pg = pagina(br, "LB")
         chk("13 senza «Può creare deal» il pulsante «Nuovo deal» sparisce", pg.evaluate("document.querySelector('#nuovo').hidden"))
         ctx.close(); br.close()

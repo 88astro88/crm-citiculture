@@ -36,7 +36,7 @@ try:
     c.run("insert into deal_collaboratore values (:d, :u)", d=d0, u=perc["U-AC"]["id"])
     vis = {}
     for a, b in c.run("select utente_id, responsabile_id from utente_visibilita"): vis.setdefault(a, set()).add(b)
-    deal = c.run("select d.id, d.responsabile_id, d.creato_da, p.speciale from deal d join pipeline p on p.id = d.pipeline_id")
+    deal = c.run("select d.id, d.responsabile_id, d.creato_da, p.speciale, d.creato_il > now() - interval '10 minutes' from deal d join pipeline p on p.id = d.pipeline_id")
     coll = {}
     for d, u in c.run("select deal_id, utente_id from deal_collaboratore"): coll.setdefault(d, set()).add(u)
     attivi = {u["id"] for u in U.values() if u["attivo"]}
@@ -45,10 +45,18 @@ try:
     n_az, n_ct = c.run("select (select count(*) from azienda), (select count(*) from contatto)")[0]
 
     def vede(u, d):   # vede() di utenti.js, rifatta qui
-        did, resp, creato_da, speciale = d
+        did, resp, creato_da, speciale, appena = d
         if u["ruolo"] == "superadmin": return True
         if resp == u["id"] or creato_da == u["id"] or u["id"] in coll.get(did, ()): return True
         if resp in vis.get(u["id"], ()): return True
+        if coll.get(did, set()) & vis.get(u["id"], set()): return True   # 011: una persona che controlla è a supporto
+        return bool(u.get("nonAss")) and (speciale or resp is None or resp not in attivi)
+
+    def modifica(u, d):   # 011: responsabile (o chi controlla il responsabile) modifica; a supporto vede soltanto
+        did, resp, creato_da, speciale, appena = d
+        if u["ruolo"] == "superadmin": return True
+        if resp == u["id"] or resp in vis.get(u["id"], ()): return True
+        if creato_da == u["id"] and (resp is None or appena): return True
         return bool(u.get("nonAss")) and (speciale or resp is None or resp not in attivi)
 
     def come(u):
@@ -74,7 +82,7 @@ try:
         come(u)
         try:
             c.run("savepoint s"); n = c.run("update deal set titolo = titolo where true returning id"); c.run("release savepoint s")
-            controlla("scrittura diretta solo sui deal che vede (dal 30/11 pomeriggio)", len(attesi), len(n))
+            controlla("scrittura diretta solo sui deal che può modificare (011: a supporto no)", len({d[0] for d in deal if modifica(u, d)}), len(n))
         except Exception as e:
             c.run("rollback to savepoint s"); controlla("scrittura rifiutata", "rifiutata", "rifiutata")
         c.run("reset role")

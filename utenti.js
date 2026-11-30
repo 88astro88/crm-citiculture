@@ -72,6 +72,7 @@ try { LS.removeItem(KI); } catch (e) {}
 try { if (cur && SS.getItem("crm_dopo_login")) { SS.removeItem("crm_dopo_login"); _set.call(LS, "crm_area", "deal"); var vz = leggi("crm_vista", {}); vz.vista = "pipeline"; scriviZitto("crm_vista", vz); } } catch (e) {}   // la scelta senza password del primo giro non vale più
 if (!byId(cur) || !byId(cur).attivo) cur = "";
 function io() { return byId(cur); }
+function haAccesso(u) { return !!u && (window.CRM_DB ? !!u.accesso : !!u.pw); }   // 30/11 (011): la persona ha un'utenza (online: account di Supabase; offline: password)
 /* 30/11 (profili): cosa può fare chi usa il CRM. p undefined = qualcosa (almeno le proprie); p null = una pipeline nuova */
 function puoPipeline(p) {
   var u = io(); if (!u) return false; if (u.ruolo === "superadmin") return true; var g = perm(u).pipGest;
@@ -98,10 +99,26 @@ function vede(d, u) {
   if (perm(u).dealVis === "tutti") return true;
   if (d.resp === u.nome || (d.collab || []).indexOf(u.nome) >= 0 || (d.creato_da && d.creato_da === u.id)) return true;
   if (perm(u).dealVis === "pipeline" && pipConcessa(u, (d.pl || [])[0])) return true;
-  var nomi = (u.vede || []).map(function (s) { var x = perSigla(s); return x ? x.nome : s; });
+  var nomi = controllati(u);
   if (nomi.indexOf(d.resp) >= 0) return true;
-  var r = d.resp ? perNome(d.resp) : null;   // 29/11 sera: senza responsabile (o non è un utente attivo) = «da sistemare», come i non assegnati
-  return !!u.nonAss && (nonAssegnato(d) || !r || !r.attivo);
+  if ((d.collab || []).some(function (n) { return nomi.indexOf(n) >= 0; })) return true;   // 30/11 (011): una persona che controlla è a supporto
+  return liberoPer(u, d);
+}
+function liberoPer(u, d) { var r = d.resp ? perNome(d.resp) : null; return !!u.nonAss && (nonAssegnato(d) || !r || !r.attivo); }   // 29/11 sera: senza responsabile (o non è una persona attiva) = «da sistemare»
+/* 30/11 notte tardi (011, decisione di Paolo): le persone che un'utenza CONTROLLA (lei stessa compresa). Sui deal di cui sono responsabili
+   agisce da responsabile; dove sono a supporto vede soltanto. */
+function controllati(u) { return [u.nome].concat((u.vede || []).map(function (s) { var x = perSigla(s); return x ? x.nome : s; })); }
+/* chi può MODIFICARE un deal (stessa regola di crm_modifica_deal_riga nel database). Il responsabile è il titolare; a supporto si vede e basta.
+   Non peius: i permessi dell'utenza vincono (deal «tutti», o «tutti quelli delle sue pipeline»). */
+function appena(q) { var t = q ? new Date(String(q).replace(" ", "T")).getTime() : NaN; return !isNaN(t) && Date.now() - t < 10 * 60000; }
+function modifica(d, u) {
+  u = u === undefined ? io() : u; if (!u || !d) return false; if (u.ruolo === "superadmin") return true;
+  var x = perm(u); if (x.dealVis === "tutti") return true;
+  if (d.resp && controllati(u).indexOf(d.resp) >= 0) return true;
+  if (x.dealVis === "pipeline" && pipConcessa(u, (d.pl || [])[0])) return true;
+  if (!d.resp && d.creato_da && d.creato_da === u.id) return true;
+  if (d.creato_da === u.id && appena(d.creato)) return true;   // appena creato da lui: come i 10 minuti del database (completa la creazione)
+  return liberoPer(u, d);
 }
 
 /* ---- registro di chi ha fatto cosa: ogni scrittura dei dati (non delle preferenze di vista) lascia una riga per ogni campo cambiato.
@@ -210,7 +227,7 @@ if (rImp) rImp.addEventListener("click", function (e) {
   if (!isAdmin() && !puoDaSistemare()) return;
   openMenu(e, "Impostazioni", [
     puoDaSistemare() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
-    isAdmin() ? { icon: "persone", label: "Utenti", run: apriUt } : null,
+    isAdmin() ? { icon: "persone", label: "Persone e accessi", run: apriUt } : null,
     isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },
     isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Il mio registro", hint: "dal menu della sigla", run: apriReg }
@@ -279,17 +296,26 @@ var utD = $("#utD"), UT = { sel: "", bozza: null };
 function apriUt() { if (!isAdmin()) return; UT.sel = UT.sel || cur; UT.bozza = null; disegnaUt(); if (!utD.open) { utD.classList.add("center"); openDialog(utD); } }
 function disegnaUt() {
   var ed = isSuper(), x = UT.bozza || byId(UT.sel) || U[0];
-  var lista = '<table class="ut-t"><thead><tr><th>Sigla</th><th>Nome</th><th>Tipo</th><th>Stato</th></tr></thead><tbody>' + U.map(function (u) {
-    return '<tr data-ut="' + esc(u.id) + '"' + (x && u.id === x.id ? ' class="sel"' : "") + "><td><span class=\"io-sig sm\">" + esc(u.sigla) + "</span></td><td>" + esc(u.nome) + (u.id === cur ? ' <span class="hint">(tu)</span>' : "") + "</td><td>" + esc(nomeTipo(u)) + "</td><td>" + (u.attivo ? "Attivo" : '<span class="hint">Disattivato</span>') + "</td></tr>"; }).join("") + "</tbody></table>" +
-    (ed ? '<button type="button" class="small" id="utNuovo">' + icon("plus", "ic sm") + " Nuovo utente</button>" : '<p class="hint">Solo il superamministratore modifica gli utenti.</p>');
+  /* 30/11 notte tardi (011): sono PERSONE; l'accesso al CRM (utenza) è un'altra cosa, che il superadmin associa a una persona */
+  var lista = '<table class="ut-t"><thead><tr><th>Sigla</th><th>Nome</th><th>Accesso</th><th>Tipo</th><th>Stato</th></tr></thead><tbody>' + U.map(function (u) {
+    return '<tr data-ut="' + esc(u.id) + '"' + (x && u.id === x.id ? ' class="sel"' : "") + "><td><span class=\"io-sig sm\">" + esc(u.sigla) + "</span></td><td>" + esc(u.nome) + (u.id === cur ? ' <span class="hint">(tu)</span>' : "") + "</td><td>" + (haAccesso(u) ? "Sì" : '<span class="hint">—</span>') + "</td><td>" + (haAccesso(u) ? esc(nomeTipo(u)) : '<span class="hint">—</span>') + "</td><td>" + (u.attivo ? "Attiva" : '<span class="hint">Disattivata</span>') + "</td></tr>"; }).join("") + "</tbody></table>" +
+    (ed ? '<button type="button" class="small" id="utNuovo">' + icon("plus", "ic sm") + " Nuova persona</button>" : '<p class="hint">Solo il superamministratore modifica persone e accessi.</p>');
   var dis = ed ? "" : " disabled", sup = x && x.ruolo === "superadmin";
   var form = !x ? "" : '<form id="utF" class="ut-f" autocomplete="off">' +
+    '<fieldset class="ut-vis"><legend>Persona</legend>' +
     '<label>Nome e cognome<input name="nome" value="' + esc(x.nome) + '"' + dis + ' maxlength="80"></label>' +
-    '<div class="due"><label>Sigla<input name="sigla" value="' + esc(x.sigla) + '"' + dis + ' maxlength="3"></label><label>Email<input name="email" type="email" value="' + esc(x.email) + '"' + dis + ' placeholder="servirà per il login"></label></div>' +
-    '<div class="due"><label>Tipo di utente' + (x.id === cur ? '<input value="' + esc(nomeTipo(x)) + '" disabled>' : '<select name="tipo"' + dis + ">" +
+    '<div class="due"><label>Sigla<input name="sigla" value="' + esc(x.sigla) + '"' + dis + ' maxlength="3"></label>' +
+    '<label class="ut-ck"><input type="checkbox" name="attivo"' + (x.attivo ? " checked" : "") + (ed && x.id !== cur ? "" : " disabled") + "> Attiva</label></div>" +
+    '<p class="hint">Una persona può essere responsabile o a supporto dei deal anche senza accesso al CRM.</p></fieldset>' +
+    '<fieldset class="ut-vis ut-acc"><legend>Accesso al CRM</legend>' +
+    '<p class="ut-accst">' + (haAccesso(x) ? "<b>Ha l'accesso</b>" + (x.email ? " con " + esc(x.email) : "") + "." : "<b>Nessun accesso</b>: " + (ed ? "per darglielo scrivi email e password qui sotto e salva." : "è solo una persona.")) + "</p>" +
+    '<label>Email<input name="email" type="email" value="' + esc(x.email) + '"' + dis + ' placeholder="serve per entrare"></label>' +
+    (ed ? (window.CRM_DB   /* 30/11: online la password è l'accesso al CRM (Supabase): la si crea o la si cambia, non si legge */
+      ? '<label>' + (haAccesso(x) ? "Nuova password (vuota = nessun cambio)" : "Password per creare l'accesso") + '<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 6 caratteri"></label>'
+      : '<label>' + (x.pw ? "Nuova password (lasciala vuota per non cambiarla)" : "Password (non ne ha ancora una)") + '<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 4 caratteri"></label>') : "") + "</fieldset>" +
+    '<div class="due"><label>Tipo di utente <span class="hint">(vale quando entra nel CRM)</span>' + (x.id === cur ? '<input value="' + esc(nomeTipo(x)) + '" disabled>' : '<select name="tipo"' + dis + ">" +
       Object.keys(TIPI_UT).map(function (k) { return '<option value="' + k + '"' + (tipoDi(x) === k ? " selected" : "") + ">" + TIPI_UT[k].nome + "</option>"; }).join("") +
-      '<option value="personalizzato"' + (tipoDi(x) === "personalizzato" ? " selected" : "") + ">Personalizzato</option></select>") + "</label>" +
-    '<label class="ut-ck"><input type="checkbox" name="attivo"' + (x.attivo ? " checked" : "") + (ed && x.id !== cur ? "" : " disabled") + "> Attivo</label></div>" +
+      '<option value="personalizzato"' + (tipoDi(x) === "personalizzato" ? " selected" : "") + ">Personalizzato</option></select>") + "</label></div>" +
     '<p class="hint ut-supn"' + (sup ? "" : " hidden") + '>Il superamministratore vede e fa tutto.</p>' +
     (function () {   /* 30/11: permessi, compilati dal profilo e personalizzabili */
       var q = perm(x), o = function (n, v, t) { return '<option value="' + v + '"' + (q[n] === v ? " selected" : "") + ">" + t + "</option>"; };
@@ -307,14 +333,11 @@ function disegnaUt() {
         '<label class="ut-ck"><input type="checkbox" name="daSistemare" data-perm' + (q.daSistemare ? " checked" : "") + dis + "> Usa «Da sistemare»</label>" +
         '<label class="ut-ck"><input type="checkbox" name="cestinoAutori" data-perm' + (q.cestinoAutori ? " checked" : "") + dis + "> Nel cestino vede chi ha eliminato</label></fieldset>";
     })() +
-    '<fieldset class="ut-vis ut-vedef"' + (sup ? " hidden" : "") + '><legend>Quali deal vede in più</legend>' + (false ? "" :
-      '<p class="hint">Vede sempre i deal di cui è responsabile o collaboratore e quelli che ha creato. In più:</p><div class="ut-ckl">' +
-      U.filter(function (u) { return u.id !== x.id; }).map(function (u) { return '<label class="ut-ck"><input type="checkbox" data-vede="' + esc(u.sigla) + '"' + ((x.vede || []).indexOf(u.sigla) >= 0 ? " checked" : "") + dis + "> i deal di " + esc(u.nome) + "</label>"; }).join("") +
-      '<label class="ut-ck"><input type="checkbox" name="nonAss"' + (x.nonAss ? " checked" : "") + dis + "> i deal non assegnati (senza pipeline)</label></div>") + "</fieldset>" +
+    '<fieldset class="ut-vis ut-vedef"' + (sup ? " hidden" : "") + '><legend>Controlla queste persone</legend>' +
+      '<p class="hint">Sui deal di cui sono <b>responsabili</b> agisce da responsabile: vede e modifica. Dove sono <b>a supporto</b>, vede soltanto. ' + esc(x.nome || "Questa persona") + ' controlla sempre sé stessa.</p><div class="ut-ckl">' +
+      U.filter(function (u) { return u.id !== x.id; }).map(function (u) { return '<label class="ut-ck"><input type="checkbox" data-vede="' + esc(u.sigla) + '"' + ((x.vede || []).indexOf(u.sigla) >= 0 ? " checked" : "") + dis + "> " + esc(u.nome) + (u.attivo ? "" : ' <span class="hint">(disattivata)</span>') + "</label>"; }).join("") + "</div>" +
+      '<label class="ut-ck"><input type="checkbox" name="nonAss"' + (x.nonAss ? " checked" : "") + dis + "> Lavora anche i deal non assegnati (senza responsabile o senza pipeline)</label></fieldset>" +
     '<div class="due"><label>Fuso orario<input name="fuso" value="' + esc(x.fuso || "Europe/Rome") + '"' + dis + ' list="utFusi"></label><label>Fascia oraria di lavoro<input name="fascia" value="' + esc(x.fascia || "") + '"' + dis + ' placeholder="09:00-18:00" maxlength="11"></label></div>' +
-    (ed ? (window.CRM_DB   /* 30/11: online la password è l'accesso al CRM (Supabase): la si crea o la si cambia, non si legge */
-      ? '<label>Password di accesso al CRM (scrivila per creare l\'accesso o dargliene una nuova; vuota = nessun cambio)<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 6 caratteri"></label>'
-      : '<label>' + (x.pw ? "Nuova password (lasciala vuota per non cambiarla)" : "Password (l'utente non ne ha ancora una)") + '<input type="password" name="pwN" autocomplete="new-password" placeholder="almeno 4 caratteri"></label>') : "") +
     '<datalist id="utFusi"><option>Europe/Rome</option><option>Europe/London</option><option>Europe/Paris</option><option>Europe/Madrid</option><option>America/New_York</option><option>Asia/Dubai</option></datalist>' +
     '<p class="sosp-err" id="utErr" role="alert" hidden></p>' +
     (ed ? '<div class="buttons"><span class="spacer"></span>' + (UT.bozza ? '<button type="button" id="utAnn">Annulla</button>' : "") + '<button type="submit" class="primary">Salva</button></div>' : "") + "</form>";
@@ -343,7 +366,7 @@ if (utD) {
   $("#utB").addEventListener("submit", function (e) {
     e.preventDefault(); if (!isSuper()) return; var f = e.target, E = f.elements, err = $("#utErr");
     var x = UT.bozza || byId(UT.sel), nome = E.nome.value.trim(), sig = E.sigla.value.trim().toUpperCase();
-    var msg = !nome ? "Scrivi nome e cognome." : !/^[A-Z]{2,3}$/.test(sig) ? "La sigla è di 2 o 3 lettere." : U.some(function (u) { return u.id !== x.id && u.sigla === sig; }) ? "La sigla " + sig + " è già usata." : U.some(function (u) { return u.id !== x.id && u.nome === nome; }) ? "C'è già un utente con questo nome." : "";
+    var msg = !nome ? "Scrivi nome e cognome." : !/^[A-Z]{2,3}$/.test(sig) ? "La sigla è di 2 o 3 lettere." : U.some(function (u) { return u.id !== x.id && u.sigla === sig; }) ? "La sigla " + sig + " è già usata." : U.some(function (u) { return u.id !== x.id && u.nome === nome; }) ? "C'è già una persona con questo nome." : "";
     if (msg) { err.textContent = msg; err.hidden = false; return; }
     var v = { nome: nome, sigla: sig, email: E.email.value.trim(), fuso: E.fuso.value.trim() || "Europe/Rome", fascia: E.fascia.value.trim(),
       vede: [].map.call(f.querySelectorAll("[data-vede]:checked"), function (c) { return c.dataset.vede; }), nonAss: !!(E.nonAss && E.nonAss.checked) };
@@ -361,9 +384,10 @@ if (utD) {
       if (pw) v.pw = pw;
       if (UT.bozza) { var nu = Object.assign({}, x, v, { id: "U-" + sig + "-" + Date.now().toString(36).slice(-4), creato: ora(), creato_da: cur }); U.push(nu); UT.sel = nu.id; UT.bozza = null; }
       else Object.assign(x, v);
-      salvaU(); disegnaUt(); toast("Utente salvato. Le regole di visibilità valgono dal suo prossimo accesso.");
+      salvaU(); disegnaUt(); toast("Salvato. Le regole valgono dal suo prossimo accesso.");
       if (pwN && online) {   /* 30/11: online l'accesso lo crea (o aggiorna) la funzione dei server «crm-accessi» */
         CRM_DB.impostaAccesso(v.email, pwN).then(function (r) {
+          U.forEach(function (p) { if (p.email === v.email) p.accesso = true; }); if (utD.open) disegnaUt();   // 011: la persona ora ha l'accesso
           toast((r && r.creato ? "Accesso al CRM creato per " : "Password nuova impostata per ") + v.email + ": comunicala tu all'interessato.", null, 10000);
         }, function (x2) { toast("Accesso NON impostato: " + ((x2 && x2.message) || x2), null, 12000); });
       }
@@ -453,7 +477,7 @@ if (!io()) document.addEventListener("crm-pronto", function () { setTimeout(apri
 
 window.CRM_UT = { puoPipeline: puoPipeline, puoCategorie: puoCategorie, puoCreareDeal: puoCreareDeal, puoDaSistemare: puoDaSistemare, vedeAutori: vedeAutori, TIPI_UT: TIPI_UT, PROFILI: PROFILI, nomeTipo: nomeTipo,
   esporta: esporta, esci: esci, io: io, ioId: function () { return cur; }, utenti: function () { return U.slice(); }, byId: byId, perSigla: perSigla, perNome: perNome,
-  isSuper: function () { return isSuper(); }, isAdmin: function () { return isAdmin(); }, vede: function (d) { return vede(d); }, nonAssegnato: nonAssegnato,
+  isSuper: function () { return isSuper(); }, isAdmin: function () { return isAdmin(); }, vede: function (d) { return vede(d); }, modifica: function (d) { return modifica(d); }, solaLettura: function (d) { return !!d && !modifica(d); }, nonAssegnato: nonAssegnato,
   cestina: cestina, annullaCest: annullaCest, haRif: haRif, chiTesto: chiTesto, registro: function () { return R.slice(); }, cestino: function () { return C.slice(); },
   apriCestino: apriCest, apriUtenti: apriUt, apriRegistro: apriReg, RUOLI: RUOLI
 };

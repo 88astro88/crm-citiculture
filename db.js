@@ -141,7 +141,7 @@ function costruisci(T, io) {
     /* 30/11: profilo e permessi (migrazione 009) */
     tipo: u.tipo_utente || "personalizzato", dealVis: u.deal_visibilita || "propri", pipVis: u.pipeline_visibilita || "tutte", pipGest: u.pipeline_gestione || "nessuna",
     anagVis: u.anagrafiche_visibilita || "tutte", creaDeal: u.crea_deal !== false, utentiGest: u.utenti_gestione || "nessuna", registroVis: u.registro_visibilita || "proprio",
-    daSistemare: !!u.da_sistemare, cestinoAutori: !!u.cestino_autori,
+    daSistemare: !!u.da_sistemare, cestinoAutori: !!u.cestino_autori, accesso: !!u.auth_id,   /* 30/11 (011): la persona ha l'accesso al CRM */
     pipeline: (upip[u.id] || []).map(function (x) { return P[x.pipeline_id] ? P[x.pipeline_id].nome : ""; }).filter(Boolean) }; });
 
   /* deal → CRM_DATI.deals (importati da Mokapen) e crm_nuovi (creati e copie), più le chiavi sovrapposte */

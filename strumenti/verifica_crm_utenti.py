@@ -32,7 +32,7 @@ with sync_playwright() as p:
     ev("document.querySelector('#cesD').close()")
     chk("3 la sigla è nella colonna a sinistra, Team non c'è più", ev("document.querySelector('#rIo').textContent.trim()") == "PA" and not ev("!!document.querySelector('#rTeam')"))
     pg.click("#rImpost"); pg.wait_for_selector(".ctx"); V = ev("[].map.call(document.querySelectorAll('.ctx > button'),function(b){return [b.querySelector('span').textContent,b.disabled]})")
-    chk("4 Impostazioni (superamministratore): Da sistemare, Utenti, Esporta dati, Team (in arrivo), Registro", [x[0] for x in V] == ["Da sistemare", "Utenti", "Esporta dati", "Team", "Registro"] and V[3][1] and not V[4][1] and not V[2][1] and not V[1][1] and not V[0][1])   # 30/11: «Esporta dati» c'è dal 29/11 sera
+    chk("4 Impostazioni (superamministratore): Da sistemare, Persone e accessi, Esporta dati, Team (in arrivo), Registro", [x[0] for x in V] == ["Da sistemare", "Persone e accessi", "Esporta dati", "Team", "Registro"] and V[3][1] and not V[4][1] and not V[2][1] and not V[1][1] and not V[0][1])   # 30/11: «Esporta dati» c'è dal 29/11 sera
     pg.keyboard.press("Escape")
     nAnagPA = ev("CRM_ANAG.righe ? CRM_ANAG.righe('az').length : -1")
     # firma delle azioni
@@ -55,6 +55,18 @@ with sync_playwright() as p:
     chk("11 il superamministratore salva la visibilità di LB", ev("CRM_UT.perSigla('LB').vede.indexOf('AC')>=0 && CRM_UT.perSigla('LB').nonAss"))
     pg.goto(U + "?utente=LB#elenco"); pg.wait_for_timeout(1000)
     chk("12 ora LB vede anche i deal di AC e i non assegnati", ev("CRM_API.deals().some(function(d){return d.id===%s})" % J(d0)) and ev("CRM_API.deals().some(function(d){return d.pl[0]==='Non assegnati' && d.resp!=='Luca Balbiano'})"))
+    # 30/11 notte tardi (011): LB controlla AC (agisce da responsabile sui suoi deal); dove LB è solo a supporto vede e basta
+    chk("12b LB modifica i deal di cui AC (persona che controlla) è responsabile", ev("CRM_API.deals().filter(function(d){return d.resp==='Alberto Cardile'}).every(function(d){return CRM_UT.modifica(d)})"))
+    dx = None
+    pg.goto(U + "?utente=PA#elenco"); pg.wait_for_timeout(1000)
+    dx = ev("(CRM_API.deals().filter(function(d){return d.resp && d.resp!=='Luca Balbiano' && d.resp!=='Alberto Cardile' && d.pl[0]!=='Non assegnati' && !(d.collab||[]).length})[0]||{}).id")
+    ev("CRM_API.setCampo(%s, 'collab', ['Luca Balbiano'])" % J(dx)); pg.wait_for_timeout(300)
+    pg.goto(U + "?utente=LB#elenco"); pg.wait_for_timeout(1000)
+    chk("12c LB a supporto di un deal di un altro: lo vede ma non lo modifica", ev("(function(){var d=CRM_API.deals().filter(function(x){return x.id===%s})[0]; return !!d && !CRM_UT.modifica(d)})()" % J(dx)))
+    ev("CRM_API.scheda(%s)" % J(dx)); pg.wait_for_timeout(500)
+    chk("12d la scheda è in sola lettura (niente matita, stato bloccato, niente Sposta, niente barra Stato)",
+        ev("!!document.querySelector('#schB .sch-ro') && !document.querySelector('#schB [data-sv=m]') && [].every.call(document.querySelectorAll('#schB select[data-pip]'), function(s){return s.disabled}) && !document.querySelector('#schB [data-sp]') && document.querySelector('#schBar').innerHTML===''"))
+    ev("document.querySelector('#schB').closest('dialog').close()")
     # cestino: PA elimina un'azione; LB vede «il responsabile del programma»
     a1 = ev("CRM_AZ.perDeal(%s).filter(function(a){return a.tipo!=='forz'})[0]" % J(d0))
     pg.goto(U + "?utente=PA#elenco"); pg.wait_for_timeout(1000)
@@ -78,7 +90,7 @@ with sync_playwright() as p:
     ev("CRM_UT.apriCestino()"); pg.wait_for_timeout(300)
     chk("16 per un amministratore: chi ha eliminato si vede, e c'è il filtro «Chi»", "Luca Balbiano" in pg.inner_text("#cesB") and ev("!!document.querySelector('#cesB [data-cs=u]')"))
     pg.click("#rImpost"); pg.wait_for_selector(".ctx"); V2 = ev("[].map.call(document.querySelectorAll('.ctx > button'),function(b){return [b.querySelector('span').textContent,b.disabled]})"); pg.keyboard.press("Escape")
-    chk("17 Admin: Impostazioni con Utenti e «Il mio registro» (il registro intero è solo del superamministratore)", V2 and V2[0] == ["Utenti", False] and V2[-1] == ["Il mio registro", False])
+    chk("17 Admin: Impostazioni con Persone e accessi e «Il mio registro» (il registro intero è solo del superamministratore)", V2 and V2[0] == ["Persone e accessi", False] and V2[-1] == ["Il mio registro", False])
     # ripristino dell'azione dal cestino
     pg.goto(U + "?utente=PA#elenco"); pg.wait_for_timeout(1000)
     ev("CRM_UT.apriCestino()"); pg.wait_for_timeout(300); pg.select_option("#cesB [data-cs=tipo]", "azione"); pg.wait_for_timeout(200)

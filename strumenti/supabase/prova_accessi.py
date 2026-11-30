@@ -108,7 +108,7 @@ try:
         ctx.add_init_script("localStorage.setItem('crm_auth', JSON.stringify({access_token:'f',refresh_token:'f',expires_at:4102444800,email:'x@x'}))")
         pg = ctx.new_page(); pg.goto(URL + "&utente=PA"); attendi(pg, PRONTA, 60)
         pg.evaluate("CRM_UT.apriUtenti()"); pg.wait_for_timeout(300); pg.click('#utB tr[data-ut="U-CM"]'); pg.wait_for_timeout(200)
-        chk("7 PA: nella scheda c'è «Password di accesso al CRM»", "Password di accesso al CRM" in pg.inner_text("#utF"))
+        chk("7 PA: nella scheda c'è il riquadro «Accesso al CRM» con la password", "accesso al crm" in pg.inner_text("#utF").lower() and pg.query_selector("#utF [name=pwN]") is not None)
         pg.fill("#utF [name=email]", "prova.cm@citiculture.com"); pg.fill("#utF [name=pwN]", "abc"); pg.click("#utF button[type=submit]"); pg.wait_for_timeout(200)
         chk("8 password troppo corta: rifiutata", "almeno 6" in pg.inner_text("#utErr") and not VISTO["funzione"], pg.inner_text("#utErr"))
         pg.fill("#utF [name=pwN]", "provvisoria1"); pg.click("#utF button[type=submit]")

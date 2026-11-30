@@ -114,6 +114,35 @@ try:
                    or exists (select 1 from utente_visibilita v where v.utente_id = :u and v.responsabile_id = d.responsabile_id)""", u=ac)[0][0]
     chk("16 AC (profilo di partenza) vede i deal di prima, tutte le pipeline e tutti i contatti",
         leggi(AC, "select (select count(*) from deal), (select count(*) from pipeline), (select count(*) from contatto)")[0] == [exp, c.run("select count(*) from pipeline")[0][0], n_ct + 1])
+
+    # 30/11 notte tardi (migrazione 011): persone, controllo, ruolo nel deal (responsabile modifica, a supporto vede soltanto; non peius)
+    righe.append("Persone e controllo (CM, tipo Utente, controlla AC)")
+    cm = c.run("select id from utente where codice = 'U-CM'")[0][0]; CM = str(uuid.uuid4())
+    c.run("""update utente set auth_id = cast(:a as uuid), ruolo = 'utente', tipo_utente = 'utente', deal_visibilita = 'propri', pipeline_visibilita = 'tutte',
+             pipeline_gestione = 'nessuna', vede_non_assegnati = false where id = :i""", a=CM, i=cm)
+    c.run("delete from utente_visibilita where utente_id = :u", u=cm); c.run("insert into utente_visibilita values (:u, :r)", u=cm, r=ac)
+    ver = lambda d: c.run("select versione from deal where id = :d", d=d)[0][0]
+    estranei = "responsabile_id not in (:cm, :ac) and creato_da is distinct from :cm and not exists (select 1 from deal_collaboratore x where x.deal_id = deal.id and x.utente_id in (:cm, :ac))"
+    d1 = c.run("select id from deal where responsabile_id = :ac limit 1", ac=ac)[0][0]
+    d2, d3 = [x[0] for x in c.run("select id from deal where " + estranei + " order by id limit 2", cm=cm, ac=ac)]
+    c.run("insert into deal_collaboratore values (:d, :u)", d=d2, u=ac); c.run("insert into deal_collaboratore values (:d, :u)", d=d3, u=cm)
+    chk("25 CM vede il deal di cui AC (persona che controlla) è responsabile", leggi(CM, "select count(*) from deal where id = :d", d=d1)[0][0] == 1)
+    ok, r = salva(CM, [{"t": "deal", "op": "upd", "id": d1, "ver": ver(d1), "v": {"descrizione": "modificato da chi controlla AC"}}]); chk("26 …e lo modifica (agisce da responsabile)", ok, r)
+    ok, r = salva(CM, [{"t": "deal_etichetta", "op": "ins", "v": {"deal_id": d1, "nome": "da CM"}}]); chk("27 …anche i legami del deal", ok, r)
+    chk("28 CM vede il deal dove AC è a supporto", leggi(CM, "select count(*) from deal where id = :d", d=d2)[0][0] == 1)
+    ok, r = salva(CM, [{"t": "deal", "op": "upd", "id": d2, "ver": ver(d2), "v": {"descrizione": "no"}}]); chk("29 …ma non lo modifica (PERMESSO)", not ok and "PERMESSO" in r, r)
+    chk("30 CM a supporto di un deal lo vede", leggi(CM, "select count(*) from deal where id = :d", d=d3)[0][0] == 1)
+    ok, r = salva(CM, [{"t": "deal", "op": "upd", "id": d3, "ver": ver(d3), "v": {"descrizione": "no"}}]); chk("31 …ma non lo modifica", not ok and "PERMESSO" in r, r)
+    ok, r = salva(CM, [{"t": "deal_etichetta", "op": "ins", "v": {"deal_id": d3, "nome": "no"}}]); chk("32 …né i suoi legami", not ok, r)
+    az3 = c.run("select id, versione from azione where deal_id = :d limit 1", d=d3)
+    if az3:
+        ok, r = salva(CM, [{"t": "azione", "op": "upd", "id": az3[0][0], "ver": az3[0][1], "v": {"testo": "no"}}]); chk("33 …né le sue azioni", not ok, r)
+    c.run("insert into deal_collaboratore values (:d, :u)", d=d3, u=mf)
+    ok, r = salva(MF, [{"t": "deal", "op": "upd", "id": d3, "ver": ver(d3), "v": {"descrizione": "admin a supporto"}}]); chk("34 non peius: l'Admin (vede tutti) a supporto modifica lo stesso", ok, r)
+    c.run("update utente set deal_visibilita = 'propri' where id = :i", i=lb); c.run("delete from utente_visibilita where utente_id = :u", u=lb)
+    dlb = c.run("select id from deal where responsabile_id <> :u and creato_da is distinct from :u and pipeline_id <> :p limit 1", u=lb, p=pia)[0][0]
+    c.run("insert into deal_collaboratore values (:d, :u) on conflict do nothing", d=dlb, u=lb)
+    ok, r = salva(LB, [{"t": "deal", "op": "upd", "id": dlb, "ver": ver(dlb), "v": {"descrizione": "no"}}]); chk("35 Utente semplice a supporto: non modifica", not ok and "PERMESSO" in r, r)
 except Exception as e:
     errori.append("ERRORE: " + type(e).__name__ + ": " + nascondi(e))
 finally:

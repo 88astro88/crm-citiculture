@@ -308,8 +308,15 @@ Ogni utente ha un **tipo**: sceglierne uno compila i permessi; si possono poi ca
 | Tipo | Deal che vede | Pipeline che vede | Gestisce pipeline e categorie | Contatti e aziende | Utenti | Registro | Da sistemare |
 |---|---|---|---|---|---|---|---|
 | **Superadmin** (solo Paolo) | tutti | tutte | sì | tutti | gestisce | tutto | sì |
-| **Admin** | tutti | tutte | sì | tutti | in sola lettura | proprio | no (da confermare) |
+| **Admin** | tutti | tutte | sì | tutti | in sola lettura | proprio | no |
 | **Referente** | tutti quelli delle pipeline assegnate | solo le assegnate | no | tutti | no | proprio | no |
 | **Utente** | solo i propri | solo le assegnate | no | tutti | no | proprio | no |
 | **Freelance** | solo i propri | solo le proprie | solo le proprie | solo i propri | no | proprio | no |
-Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle degli altri sulle sue cose; se le ha fatte il superamministratore si legge solo «fatta da superadmin»; i nomi dei colleghi si vedono (da confermare). Nel cestino chi ha eliminato lo vedono Superadmin e Admin. Gli utenti di prima della 010 restano «Personalizzato» con i permessi che avevano, finché Paolo non sceglie il tipo.
+Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle degli altri sulle sue cose; se le ha fatte il superamministratore si legge solo «fatta da superadmin»; i nomi dei colleghi si vedono (confermato da Paolo il 30/11). Nel cestino chi ha eliminato lo vedono Superadmin e Admin. Gli utenti di prima della 010 restano «Personalizzato» con i permessi che avevano, finché Paolo non sceglie il tipo.
+
+### 11.15 Persone, accessi e ruolo nel deal (30/11/2026, notte tardi, decisione di Paolo)
+- **Persona** (Marco, Luca, Alberto…): può essere responsabile o a supporto di un deal anche se non entra mai nel CRM (responsabile «nominale»).
+- **Accesso** (utenza): il superadmin lo associa a una persona; tipo di utente e permessi valgono quando quella persona entra.
+- **Controllo**: il superadmin dà a un'utenza il controllo di altre persone (es. l'utenza di Caterina controlla Luca, Alberto e Caterina). Sui deal di cui quelle persone sono **responsabili** l'utenza agisce da responsabile: vede e modifica. Dove sono **a supporto**, vede soltanto. Ognuno controlla sempre sé stesso; una persona può essere controllata da più utenze.
+- **Ruolo nel deal**: **responsabile** = titolare dei permessi, modifica tutto; **a supporto** = vede, non modifica (né il deal né le sue azioni).
+- **Non peius**: i permessi dell'utenza vincono sul ruolo. Chi vede «tutti» i deal (Admin) o «tutti quelli delle sue pipeline» (Referente) li modifica anche dove è solo a supporto.

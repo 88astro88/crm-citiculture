@@ -80,6 +80,9 @@ function tutte() {
   cache = l; cacheN = ds.length; return l.filter(function (a) { return !a.ann; });
 }
 function deal(id) { tutte(); return DM[id]; }
+/* 30/11 notte tardi (011): sui deal che vede soltanto (a supporto) le azioni si aprono ma non si cambiano (CRM_UT.modifica, come il database) */
+function roA(id) { var d = id ? deal(id) : null; return !!(d && window.CRM_UT && CRM_UT.solaLettura && CRM_UT.solaLettura(d)); }
+var MSG_ROA = "Le azioni di questo deal le vedi soltanto: le modifica il responsabile.";
 function mod(r, p) { Object.assign(r, p); if (r.imp) ST.ov[r.id] = Object.assign(ST.ov[r.id] || {}, p); else { for (var i = 0; i < ST.nuove.length; i++) if (ST.nuove[i].id === r.id) ST.nuove[i] = r; } salva(); }
 function aggiungi(p) { var r = Object.assign(vuota(), p); r.id = "AZ-N" + ("0000" + (++ST.seq)).slice(-4); r.creata = adesso(); if (!r.autore && window.CRM_UT) r.autore = CRM_UT.ioId();   /* 29/11: firma di chi la registra */ ST.nuove.push(r); tutte(); cache.push(r); salva(); return r; }
 function perDeal(id) { return tutte().filter(function (a) { return a.deal === id; }); }
@@ -188,7 +191,8 @@ function dealBox(id) {   // «Stato del deal»: tendina con Aperta / Standby / V
   return '<div class="az-dbx" id="azDbx" data-w="dealbox"><span class="dbx-t">Stato del deal</span><div class="dbx-dd"><button type="button" class="dbx-btn dbx-k-' + cur + '" data-dbxm="1" aria-haspopup="menu" aria-expanded="false"><i class="dbx-dot"></i><span class="dbx-lab">' + NOME[cur] + "</span>" + icon("down", "ic chev") + '</button>'
     + '<div class="dbx-menu" role="menu" hidden>' + ["aperta", "stb", "vinto", "perso"].map(item).join("") + "</div></div></div>";
 }
-function gestisciDeal(id, kk) {   // Aperta / Standby / Vinta / Persa sull'intero deal (usata dal pannello azione e dalla scheda del deal)
+function gestisciDeal(id, kk) {
+  if (roA(id)) { toast(MSG_ROA); return; }   // Aperta / Standby / Vinta / Persa sull'intero deal (usata dal pannello azione e dalla scheda del deal)
   if (!id) return;
   var d = deal(id); if (!d) return;
   if (kk === "stb") standbyDeal(id);
@@ -239,7 +243,7 @@ function apriFailRic(a) {   // Fail su una ricevuta: il deal va in fail con il m
   rsD.style.left = rsD.style.top = ""; rsD.classList.add("center"); openDialog(rsD); rsF.elements.testo.focus();
 }
 function agisci(act, id) {
-  var a = azione(id); if (!a) return;
+  var a = azione(id); if (!a) return; if (roA(a.deal)) { toast(MSG_ROA); ridisegnaTutto(); return; }
   if (act === "fatta") confermaFatta(a, function () { opera("Azione segnata come COMPLETATA", function () { segnaFatta(a); }); chiediSeguito(a); }, ridisegnaTutto);
   else if (act === "followup") { if (inAp(a)) apriPannello(a.deal, { tipo: comm(T[a.tipo]) ? a.tipo : "email", dir: "out", chiudi: a.id, suff: "Rispondi" }); }
   else if (act === "infail") { if (inAp(a)) apriFailRic(a); }
@@ -267,6 +271,7 @@ function menuAzione(e, a) {
   var f = fase(a), sis = a.tipo === "forz", ric = a.dir === "in", fatta = f === "fatta", t = T[a.tipo] || T.nota, d = deal(a.deal), pd = percheDeal(a.deal);
   var off = function (o, h) { o.disabled = true; o.hint = h; return o; };
   var v = [{ icon: "eye", label: "Apri azione", run: function () { apriPannello(a.deal, { id: a.id }); } }];
+  if (roA(a.deal)) { v.push("-", off({ icon: "edit", label: "Lo vedi soltanto" }, "la modifica il responsabile")); openMenu(e, etichetta(a), v); return; }
   v.push(sis ? off({ icon: "edit", label: "Modifica" }, "Non modificabile") : { icon: "edit", label: "Modifica", run: function () { apriPannello(a.deal, { id: a.id, modifica: true }); } });
   v.push("-");
   // Stato › DA FARE · COMPLETATA (come l'interruttore)
@@ -443,7 +448,10 @@ function ctRender() {
 }
 function ctValori() { return PN.ctm === "new" ? ((PN.ctn || "").trim() ? [(PN.ctn || "").trim()] : []) : PN.cts.slice(); }
 function apriPannello(dealId, o) {
-  o = o || {}; var a = o.id ? azione(o.id) : null; if (a && a.tipo === "forz") { a = null; o = Object.assign({}, o); delete o.id; }   // una forzatura non si modifica
+  o = o || {};
+  var ro0 = roA(o.id && azione(o.id) ? azione(o.id).deal : dealId);
+  if (ro0) { if (!o.id && (o.tipo || o.chiudi)) { toast(MSG_ROA); return; } o = { id: o.id }; }   // a supporto: solo in visualizzazione
+  var a = o.id ? azione(o.id) : null; if (a && a.tipo === "forz") { a = null; o = Object.assign({}, o); delete o.id; }   // una forzatura non si modifica
   PN = { sto: true, qpre: o.quando || "", aperto: !!(a || !dealId || o.tipo), dir: a && a.dir ? a.dir : o.dir || "out", chiudi: o.chiudi || "", precSel: {}, fisso: !!(dealId || a), deal: a ? a.deal : dealId || "", a: a, vista: !!a && !o.rimanda && !o.modifica, rimanda: !!o.rimanda, retro: false, ann: PN.ann, tipo: o.tipo || "", suff: o.suff || "", sto: !a && !!dealId };
   rendiL(); rendiR(); titolo();
   if (!pdlg.open) { pdlg.style.left = pdlg.style.top = ""; pdlg.classList.add("center"); openDialog(pdlg); }
@@ -513,7 +521,7 @@ $("#azP").addEventListener("click", function (e) {
   if (e.target.closest("#azFollow")) { var u = senzaSeguito(PN.deal); apriPannello(PN.deal, { tipo: u && comm(T[u.tipo]) ? u.tipo : "email", dir: "out", chiudi: u && manca(u) ? u.id : "", suff: "Follow-up", quando: plus(oggi(), 1) + " 09:00" }); return; }
   var eb = e.target.closest("[data-esb]"); if (eb) { var ec = $('#azPL [data-fchk="esec"]'); if (ec) { ec.checked = eb.dataset.esb === "fatta"; ec.dispatchEvent(new Event("change", { bubbles: true })); } return; }
   if (e.target.closest("#azSto")) { PN.sto = !PN.sto; rendiR(); return; }
-  var b = e.target.closest("[data-vm]"); if (!b || !PN.a) return; PN.vista = b.dataset.vm === "v"; applicaVista(); if (!PN.vista) { var t = $('#azPL [data-f="testo"]'); if (t) t.focus(); }
+  var b = e.target.closest("[data-vm]"); if (!b || !PN.a) return; if (b.dataset.vm === "m" && roA(PN.a.deal)) { toast(MSG_ROA); return; } PN.vista = b.dataset.vm === "v"; applicaVista(); if (!PN.vista) { var t = $('#azPL [data-f="testo"]'); if (t) t.focus(); }
 });
 function riempiStato() {
   var sel = $('#azPL [data-f="stato"]'); if (!sel) return; var w = sel.closest("label"), sd = PN.deal ? API.statiDeal(PN.deal) : null; if (!sd) { w.hidden = true; sel.innerHTML = ""; sel.dataset.d = ""; return; } w.hidden = false;
@@ -564,6 +572,7 @@ $("#azPL").addEventListener("click", function (e) {
     if (cb.dataset.ctm === "new") { if (!PN.deal) { var er = $("#azErr"); er.textContent = "Scegli prima il deal: il nuovo contatto viene collegato a lui."; er.hidden = false; return; }
       apriNuovoContatto({ dealId: PN.deal, consentiNuovaAz: true, ok: function (k) { PN.ctm = "deal"; if (PN.cts.indexOf(k) < 0) PN.cts.push(k); ctRender(); agg(); } }); return; }
     PN.ctm = cb.dataset.ctm; ctRender(); return; }
+  if (e.target.closest("#azAdd") && roA(PN.deal)) { toast(MSG_ROA); return; }
   if (e.target.closest("#azAdd")) { PN.aperto = !PN.aperto; rendiL(); var tb = $(PN.aperto ? "#azTB" : "#azAdd"); if (tb) tb.focus(); return; }
   var sb = e.target.closest("[data-dirsw]");
   if (sb) { PN.dir = sb.dataset.dirsw; document.querySelectorAll("#azPL [data-dirsw]").forEach(function (x) { x.classList.toggle("on", x === sb); });
@@ -620,6 +629,7 @@ $("#azPL").addEventListener("change", function (e) {
 });
 var CFOK = false, FATTAOK = false;
 function salvaForm(confermaRetro) {
+  if (roA(PN.a ? PN.a.deal : PN.deal)) { toast(MSG_ROA); return false; }
   var v = valori(), t = T[v.tipo], q = fromLoc(v.quando), err = "", m = $("#azErr"), a = PN.a; m.hidden = true; var did = a ? a.deal : v.deal || PN.deal;
   if (!did) err = "Scegli il deal: le azioni si registrano sempre su un deal."; else if (!t) err = "Scegli il tipo."; else if (!q) err = "Indica la data e l'ora."; else if ((t.solo || t.desc) && !v.testo.trim()) err = "Per questo tipo il testo è obbligatorio.";
   else if (PN.ctm === "new" && !(PN.ctn || "").trim()) err = "Scrivi il nome del nuovo contatto.";
@@ -929,7 +939,7 @@ $("#vAz2").addEventListener("click", function (e) {
 });
 /* trascinamento: spostare un'azione in un'altra colonna dell'agenda ne cambia lo stato */
 var dragId = "";
-$("#vAz2").addEventListener("dragstart", function (e) { var r = e.target.closest && e.target.closest(".az-r[data-azr]"); if (!r || !r.closest(".az2-c")) return; dragId = r.dataset.azr; r.classList.add("trasc"); try { e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move"; } catch (x) {} });
+$("#vAz2").addEventListener("dragstart", function (e) { var r = e.target.closest && e.target.closest(".az-r[data-azr]"); if (!r || !r.closest(".az2-c")) return; var ra = azione(r.dataset.azr); if (ra && roA(ra.deal)) { e.preventDefault(); toast(MSG_ROA); return; } dragId = r.dataset.azr; r.classList.add("trasc"); try { e.dataTransfer.setData("text/plain", dragId); e.dataTransfer.effectAllowed = "move"; } catch (x) {} });
 $("#vAz2").addEventListener("dragend", function () { dragId = ""; dzPulisci(); document.querySelectorAll("#vAz2 .trasc").forEach(function (n) { n.classList.remove("trasc"); }); });
 function dzPulisci() { document.querySelectorAll("#vAz2 .dz-h, #vAz2 .dz-v, #vAz2 .sopra").forEach(function (n) { n.classList.remove("dz-h", "dz-v", "sopra"); }); }
 $("#vAz2").addEventListener("dragover", function (e) {

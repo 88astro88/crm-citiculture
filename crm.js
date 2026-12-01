@@ -375,6 +375,7 @@ function apriNuovo(pre) {
   NF.titolo.value = ""; NF.titolo.setCustomValidity(""); NF.az.value = NF.ct.value = NF.origine.value = NF.desc.value = "";
   NF.pip.value = pre.pip || S.pip || pipNomi()[0]; riempiStatiNuovo(pre.stato); NF.resp.value = pre.resp || ""; NF.scad.value = pre.scad || "";
   nbar.hidden = true; nd.style.left = nd.style.top = ""; nd.classList.add("center");
+  NCK = null; $("#nuovoChk").hidden = true; var dlA = $("#nAzL"); if (dlA) dlA.innerHTML = (ANAG() ? ANAG().aziende() : []).map(function (x) { return '<option value="' + esc(x[1]) + '">'; }).join("");   // 1/12
   if (!nd.open) openDialog(nd); else NF.titolo.focus();
   guardClose(nd, nf, nbar);
 }
@@ -388,17 +389,53 @@ NF.titolo.addEventListener("input", function () { NF.titolo.setCustomValidity(""
 nf.addEventListener("submit", function (e) {
   e.preventDefault();
   if (!NF.titolo.value.trim()) { NF.titolo.setCustomValidity("Scrivi il titolo del deal"); NF.titolo.reportValidity(); NF.titolo.focus(); nbar.hidden = true; return; }
+  if (!nuovoVerifica()) { nbar.hidden = true; return; }   // 1/12: azienda e contatti (domande prima di creare)
   var stato = NF.stato.value, t = TIPO[stato];
   if (t === "aperto") { creaDeal(); nd.close(); return; }
   chiediChiusura({ deal: { titolo: NF.titolo.value.trim() }, tipo: t, stato: stato, ok: function (dati) { creaDeal(dati); nd.close(); } });
 });
+/* 1/12 (Paolo): prima di creare un deal. Una sola azienda. Senza azienda o senza contatto: conferma («Sì, lo so» / «No»).
+   Con azienda e contatti non ancora legati a lei: a quali contatti associarla (le aziende di oggi di ognuno accanto al nome).
+   I nomi che corrispondono a schede esistenti si scrivono come quelle (stesse maiuscole), gli altri diventano schede nuove. */
+var NCK = null;
+function nuovoChk(html) { var c = $("#nuovoChk"); c.innerHTML = html; c.hidden = !html; if (html) c.scrollIntoView({ block: "nearest" }); }
+["az", "ct"].forEach(function (n) { NF[n].addEventListener("input", function () { NCK = null; nuovoChk(""); }); });
+function nuovoVerifica() {
+  var A = ANAG(), az = elenca(NF.az.value), ct = elenca(NF.ct.value);
+  if (az.length > 1) { nuovoChk('<p><strong>Una sola azienda per deal.</strong> Lasciane una nel campo «Azienda».</p>'); NF.az.focus(); return false; }
+  NCK = NCK || {}; NCK.az = az.map(function (x) { return (A && A.trovaAz(x)) || x; }); NCK.ct = ct.map(function (x) { return (A && A.trovaCt(x, "")) || x; });
+  if (!NCK.vuotiOk && (!az.length || !ct.length)) {
+    var manca = !az.length && !ct.length ? "né un'azienda né un contatto" : !az.length ? "un'azienda" : "un contatto";
+    nuovoChk('<p><strong>Non hai associato ' + manca + ' a questo deal.</strong> Vuoi crearlo lo stesso?</p><div class="sosp-btns"><button type="button" class="primary" data-nck="vuoti">Sì, lo so: crea il deal</button><button type="button" data-nck="torna">No, torno al modulo</button></div>');
+    return false;
+  }
+  if (!NCK.legOk && NCK.az.length === 1 && NCK.ct.length && A) {
+    var a = NCK.az[0], cs = NCK.ct.filter(function (c) { return !A.legato(a, c); });
+    if (cs.length) {
+      NCK.cs = cs;
+      nuovoChk('<p><strong>Vuoi associare i contatti anche all\'azienda «' + esc(A.nome("az", a)) + '»?</strong></p><div class="sp-c">' + cs.map(function (c) { var l = A.aziendeDi(c); return '<label class="chk-r"><input type="checkbox" data-nck-c value="' + esc(c) + '" checked><span><b>' + esc(A.nome("ct", c)) + '</b> <span class="hint">· oggi: ' + (l.length ? esc(l.map(function (x) { return A.nome("az", x); }).join(", ")) : "nessuna azienda") + "</span></span></label>"; }).join("") +
+        '</div><div class="sosp-btns"><button type="button" class="primary" data-nck="lega">Associa i selezionati e crea</button><button type="button" data-nck="nessuno">Nessuno: crea il deal</button></div>');
+      return false;
+    }
+  }
+  return true;
+}
+$("#nuovoChk").addEventListener("click", function (e) {
+  var b = e.target.closest("[data-nck]"); if (!b || !NCK) return; var k = b.dataset.nck;
+  if (k === "torna") { nuovoChk(""); (elenca(NF.az.value).length ? NF.ct : NF.az).focus(); return; }
+  if (k === "vuoti") NCK.vuotiOk = true;
+  if (k === "lega" || k === "nessuno") { var sel = [].map.call(document.querySelectorAll("#nuovoChk [data-nck-c]:checked"), function (x) { return x.value; }); NCK.leg = {}; (NCK.cs || []).forEach(function (c) { NCK.leg[c] = k === "lega" && sel.indexOf(c) >= 0; }); NCK.legOk = true; }
+  nuovoChk(""); nf.requestSubmit();
+});
 function nuovoId() { var max = 0; nuovi.forEach(function (x) { var m = /^NUOVO-(\d+)$/.exec(x.id); if (m) max = Math.max(max, +m[1]); }); return "NUOVO-" + ("00" + (max + 1)).slice(-3); }   // 29/11: conta tutti i deal creati (anche nascosti a questo utente o eliminati), così un id non si ripete
 function creaDeal(chiu) {
   var now = new Date(), ts = iso(now) + " " + ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2), pip = NF.pip.value, stato = NF.stato.value, scad = NF.scad.value;
-  var d = { id: nuovoId(), _nuovo: true, idm: "", titolo: NF.titolo.value.trim(), az: elenca(NF.az.value), ct: elenca(NF.ct.value), resp: NF.resp.value, collab: [], stato: stato, esito: TIPO[stato],
+  var d = { id: nuovoId(), _nuovo: true, idm: "", titolo: NF.titolo.value.trim(), az: NCK && NCK.az ? NCK.az.slice() : elenca(NF.az.value), ct: NCK && NCK.ct ? NCK.ct.slice() : elenca(NF.ct.value), resp: NF.resp.value, collab: [], stato: stato, esito: TIPO[stato],
     origine: NF.origine.value.trim(), tag: [], pl: [pip], creato: ts, agg: ts, fine: "", desc: NF.desc.value.trim(), azioni: [], scad: scad || "", creato_da: window.CRM_UT ? CRM_UT.ioId() : "" };
   if (scad) d.azioni.push({ t: "scadenza", s: "aperta", x: "Scadenza", d: scad });
   deals.push(d); prepara(d); nuovi.push(d); salvaNuovi(); aggiornaDati();
+  if (NCK && NCK.leg && ANAG() && d.az.length === 1) Object.keys(NCK.leg).forEach(function (c) { ANAG().lega(d.az[0], c, NCK.leg[c]); });   // 1/12: risposte alla domanda sull'azienda
+  NCK = null;
   if (chiu) { chius[d.id] = chiu; salvaChius(); }
   if (S.vista === "pipeline" && S.pipP !== pip) { S.pipP = pip; S.amb = pip; salvaAmb(); }
   var azz = false;
@@ -696,15 +733,113 @@ function schEsci(cb) {   // se ci sono modifiche non salvate chiede, altrimenti 
 function schSalva() {
   var d = byId(aperto); if (!d || !schMod) return false; var v = schVals(), t = (v.titolo || "").trim(), a = $("#schAvv");
   if (!t) { a.innerHTML = "<p><strong>Il titolo del deal non può essere vuoto.</strong></p>"; a.hidden = false; nudge(dlg); return false; }
+  if (ACE && ACE.dom.length) { a.innerHTML = "<p><strong>Rispondi prima alla domanda su azienda e contatti.</strong></p>"; a.hidden = false; nudge(dlg); var qd = dlg.querySelector(".ace-dom"); if (qd) qd.scrollIntoView({ block: "nearest" }); return false; }   // 1/12
+  var legami = ACE && ACE.id === d.id ? aceSalva(d) : null;
   var dsc = (v.desc || "").trim(), dOrig = String(d._odesc || "").replace(/&nbsp;/g, " ").trim(), fOrig = String(d._ofine || "").slice(0, 10);
   setCampoQ(d, "titolo", t); setCampoQ(d, "resp", v.resp || ""); setCampoQ(d, "collab", v.collab || []); setCampoQ(d, "origine", (v.origine || "").trim());
   setCampoQ(d, "fine", (v.fine || "") === fOrig ? d._ofine : (v.fine || "")); setCampoQ(d, "desc", dsc === dOrig ? d._odesc : dsc);
   var ob = String(v.obiettivo == null ? "" : v.obiettivo).trim(), obN = ob === "" ? "" : String(Math.max(0, Math.round(+ob) || 0)); setCampoQ(d, "obiettivo", obN === String(d._oobiettivo == null ? "" : d._oobiettivo) ? d._oobiettivo : obN);
-  salvaCampi(); applicaCampi(); schMod = null; schedaCorpo(d); disegna(); toast("Deal salvato"); return true;
+  salvaCampi(); applicaCampi(); if (legami) legami(); schMod = null; schedaCorpo(d); disegna(); toast("Deal salvato"); return true;
+}
+/* ---- 1/12 (Paolo, segnalazione di Caterina): AZIENDA E CONTATTI NELLA SCHEDA DEL DEAL («ACE»), in modifica (matita).
+   Contatti: si aggiungono come nel pannello azione (contatti dell'azienda, ricerca, nuovo), più di uno, e si tolgono.
+   Azienda: una sola per deal (decisione di Paolo dell'1/12); si aggiunge cercandola o scrivendone una nuova, si toglie per cambiarla.
+   Domande: contatto nuovo nel deal con un'azienda → «associarlo anche all'azienda?»; azienda aggiunta a un deal con contatti → a quali associarla
+   (con le aziende di oggi di ogni contatto; un contatto può avere più aziende). Tutto vale solo con «Salva»; «Scarta» toglie tutto.
+   Le risposte «no» si scrivono come legame tolto (CRM_ANAG.lega), altrimenti la regola «deal con una sola azienda» lo creerebbe da sola. */
+var ACE = null, SEPA = "\u0001";
+function ANAG() { return window.CRM_ANAG && CRM_ANAG.lega ? CRM_ANAG : null; }
+function aceInit(d) { if (!ACE || ACE.id !== d.id) ACE = { id: d.id, az: d.az.slice(), ct: d.ct.slice(), leg: {}, dom: [], nuovi: { az: {}, ct: {} }, modo: "az", cerca: "" }; }
+function aceNome(t, k) { var A = ANAG(); return A ? A.nome(t, k) : k; }
+function aceLegato(a, c) { var k = a + SEPA + c; if (k in ACE.leg) return ACE.leg[k]; var A = ANAG(); return A ? A.legato(a, c) : false; }
+function aceAzDi(c) { var A = ANAG(), l = A ? A.aziendeDi(c) : []; Object.keys(ACE.leg).forEach(function (k) { var p = k.split(SEPA); if (p[1] !== c) return; var i = l.indexOf(p[0]); if (ACE.leg[k] && i < 0) l.push(p[0]); if (!ACE.leg[k] && i >= 0) l.splice(i, 1); }); return l; }
+function aceCandidati() {   // «Contatti dell'azienda»: legati all'azienda del deal, più quelli degli altri deal della stessa azienda
+  var a = ACE.az[0], r = []; if (!a) return r; var A = ANAG(); (A ? A.contattiDi(a) : []).forEach(function (c) { if (r.indexOf(c) < 0) r.push(c); });
+  deals.concat(nascosti).forEach(function (x) { if (x.id !== ACE.id && x.az.indexOf(a) >= 0) x.ct.forEach(function (c) { if (r.indexOf(c) < 0) r.push(c); }); });
+  return r.sort(function (x, y) { return aceNome("ct", x).localeCompare(aceNome("ct", y), "it"); });
+}
+function aceChip(t, k) { return '<span class="ace-chip">' + nomiAn(t, [k]) + '<button type="button" class="icon ace-x" data-ace-rm="' + t + '" data-k="' + esc(k) + '" title="Togli dal deal" aria-label="Togli ' + esc(aceNome(t, k)) + ' dal deal">' + icon("x", "ic sm") + "</button></span>"; }
+function aceDomH(tipo) {
+  var q = ACE.dom[0]; if (!q || q.tipo !== tipo) return "";
+  if (q.tipo === "ct") return '<div class="ace-dom" role="alertdialog"><p><strong>Stai associando «' + esc(aceNome("ct", q.c)) + '» a questo deal.</strong><br>Vuoi associarlo anche all\'azienda «' + esc(aceNome("az", q.a)) + '»?</p><div class="sosp-btns"><button type="button" class="primary" data-ace-dom="si">Sì, associa</button><button type="button" data-ace-dom="no">No</button></div></div>';
+  return '<div class="ace-dom" role="alertdialog"><p><strong>Hai aggiunto l\'azienda «' + esc(aceNome("az", q.a)) + '».</strong><br>Vuoi associarla a uno o più contatti del deal?</p><div class="sp-c">' +
+    q.cs.map(function (c) { var l = aceAzDi(c); return '<label class="chk-r"><input type="checkbox" data-ace-dc value="' + esc(c) + '"><span><b>' + esc(aceNome("ct", c)) + '</b> <span class="hint">· oggi: ' + (l.length ? esc(l.map(function (a) { return aceNome("az", a); }).join(", ")) : "nessuna azienda") + "</span></span></label>"; }).join("") +
+    '</div><div class="sosp-btns"><button type="button" class="primary" data-ace-dom="sel">Associa i selezionati</button><button type="button" data-ace-dom="nessuno">Nessuno</button></div></div>';
+}
+function aceAzH() {
+  var h = ACE.az.map(function (a) { return aceChip("az", a); }).join("");
+  if (!ACE.az.length) h += '<div class="ace-add"><input type="text" id="aceAzQ" list="aceAzL" placeholder="Cerca o scrivi il nome dell\'azienda" aria-label="Azienda da aggiungere"><button type="button" class="small" data-ace="addaz">Aggiungi</button></div>' +
+    '<datalist id="aceAzL">' + (ANAG() ? ANAG().aziende() : []).map(function (x) { return '<option value="' + esc(x[1]) + '">'; }).join("") + "</datalist>";
+  else h += '<p class="hint">' + (ACE.az.length > 1 ? "Questo deal ha più aziende (dall'importazione): una sola per deal, togli quelle in più." : "Una sola azienda per deal: per cambiarla toglila e aggiungi l'altra.") + "</p>";
+  return h + aceDomH("az");
+}
+function aceRisH() {
+  var q = ACE.cerca.trim().toLowerCase(); if (q.length < 2) return '<span class="hint">Scrivi almeno due lettere del nome o del cognome.</span>';
+  var l = (ANAG() ? ANAG().contatti() : []).filter(function (x) { return ACE.ct.indexOf(x[0]) < 0 && x[1].toLowerCase().indexOf(q) >= 0; }).slice(0, 30);
+  return l.length ? l.map(function (x) { var az = aceAzDi(x[0]); return '<button type="button" class="ace-ris" data-ace-addct="' + esc(x[0]) + '">' + icon("plus", "ic sm") + "<b>" + esc(x[1]) + "</b>" + (az.length ? ' <span class="hint">· ' + esc(az.map(function (a) { return aceNome("az", a); }).join(", ")) + "</span>" : "") + "</button>"; }).join("") : '<span class="hint">Nessun contatto trovato: crealo con «+ Nuovo».</span>';
+}
+function aceCtH() {
+  var h = (ACE.ct.length ? '<div class="ace-chips">' + ACE.ct.map(function (c) { return aceChip("ct", c); }).join("") + "</div>" : "") + aceDomH("ct");
+  h += '<div class="az-sw az-sw4 ace-sw" role="group" aria-label="Aggiungi contatti">' + [["az", "Contatti dell'azienda"], ["cerca", "Cerca"], ["nuovo", "+ Nuovo"]].map(function (m) { return '<button type="button" data-ace-modo="' + m[0] + '" class="' + (ACE.modo === m[0] ? "on" : "") + '">' + m[1] + "</button>"; }).join("") + "</div><div class=\"ace-l\">";
+  if (ACE.modo === "az") { var c = aceCandidati(); h += !ACE.az.length ? '<span class="hint">Il deal non ha un\'azienda: usa «Cerca» o «+ Nuovo».</span>' : c.length ? c.map(function (k) { return '<label class="chk-r"><input type="checkbox" data-ace-ctc value="' + esc(k) + '"' + (ACE.ct.indexOf(k) >= 0 ? " checked" : "") + "><span>" + esc(aceNome("ct", k)) + "</span></label>"; }).join("") : '<span class="hint">Nessun contatto per l\'azienda: usa «Cerca» o «+ Nuovo».</span>'; }
+  else if (ACE.modo === "cerca") h += '<input type="search" id="aceCtQ" placeholder="Cerca un contatto per nome o cognome" aria-label="Cerca un contatto" value="' + esc(ACE.cerca) + '"><div id="aceRis" class="ace-risl">' + aceRisH() + "</div>";
+  else h += '<div class="due"><input type="text" id="aceNN" placeholder="Nome" aria-label="Nome"><input type="text" id="aceNC" placeholder="Cognome" aria-label="Cognome"></div><div><button type="button" class="small" data-ace="nuovo">Aggiungi il contatto</button></div>';
+  return h + "</div>";
+}
+function aceRender(foco) {
+  var a = $("#aceAzW"), c = $("#aceCtW"), v = $("#aceV"); if (!ACE || !a || !c) return;
+  a.innerHTML = aceAzH(); c.innerHTML = aceCtH(); if (v) v.value = JSON.stringify([ACE.az, ACE.ct, ACE.leg]);
+  if (foco) { var f = $(foco); if (f) { f.focus(); if (f.setSelectionRange && f.value) f.setSelectionRange(f.value.length, f.value.length); } }
+}
+function aceAddCt(k) {
+  if (!k || ACE.ct.indexOf(k) >= 0) return; ACE.ct.push(k);
+  if (ACE.az.length === 1 && !aceLegato(ACE.az[0], k)) ACE.dom.push({ tipo: "ct", c: k, a: ACE.az[0] });
+}
+function aceTogli(t, k) {
+  ACE[t] = ACE[t].filter(function (x) { return x !== k; });
+  ACE.dom = ACE.dom.filter(function (q) { return t === "az" ? q.a !== k : (q.tipo !== "ct" || q.c !== k); });
+  ACE.dom.forEach(function (q) { if (q.tipo === "az" && t === "ct") q.cs = q.cs.filter(function (c) { return c !== k; }); }); ACE.dom = ACE.dom.filter(function (q) { return q.tipo !== "az" || q.cs.length; });
+  Object.keys(ACE.leg).forEach(function (x) { var p = x.split(SEPA); if ((t === "az" && p[0] === k) || (t === "ct" && p[1] === k)) delete ACE.leg[x]; });
+  delete ACE.nuovi[t][k];
+}
+function aceAddAz(nome) {
+  nome = String(nome || "").trim(); if (!nome || ACE.az.length) return; var A = ANAG(), k = (A && A.trovaAz(nome)) || nome;
+  if (!A || !A.esiste("az", k)) ACE.nuovi.az[k] = nome;
+  ACE.az.push(k); var cs = ACE.ct.filter(function (c) { return !aceLegato(k, c); }); if (cs.length) ACE.dom.push({ tipo: "az", a: k, cs: cs });
+}
+function aceEvento(e) {   // clic e cambi dentro la scheda in modifica
+  if (!ACE) return false; var t = e.target, b = t.closest("[data-ace], [data-ace-rm], [data-ace-modo], [data-ace-addct], [data-ace-dom]");
+  if (e.type === "change" && t.matches("[data-ace-ctc]")) { if (t.checked) aceAddCt(t.value); else aceTogli("ct", t.value); aceRender(); return true; }
+  if (e.type !== "click" || !b) return false;
+  if (b.dataset.aceRm) aceTogli(b.dataset.aceRm, b.dataset.k);
+  else if (b.dataset.aceModo) ACE.modo = b.dataset.aceModo;
+  else if (b.dataset.aceAddct) { aceAddCt(b.dataset.aceAddct); ACE.cerca = ""; }
+  else if (b.dataset.ace === "addaz") { var q = $("#aceAzQ"); if (!q || !q.value.trim()) { if (q) q.focus(); return true; } aceAddAz(q.value); }
+  else if (b.dataset.ace === "nuovo") {
+    var n = ($("#aceNN") || {}).value || "", c = ($("#aceNC") || {}).value || "", full = (n.trim() + " " + c.trim()).trim(); if (!full) { var f0 = $("#aceNN"); if (f0) f0.focus(); return true; }
+    var A = ANAG(), ex = A ? A.trovaCt(n.trim(), c.trim()) : "";
+    if (ex) toast("«" + full + "» esiste già: ho aggiunto quello che c'è.");
+    else ACE.nuovi.ct[full] = { nome: n.trim(), cognome: c.trim() };
+    aceAddCt(ex || full);
+  }
+  else if (b.dataset.aceDom) {
+    var d0 = ACE.dom.shift(); if (!d0) return true;
+    if (d0.tipo === "ct") ACE.leg[d0.a + SEPA + d0.c] = b.dataset.aceDom === "si";
+    else { var sel = [].map.call(document.querySelectorAll("#aceAzW [data-ace-dc]:checked"), function (x) { return x.value; }); d0.cs.forEach(function (c) { ACE.leg[d0.a + SEPA + c] = b.dataset.aceDom === "sel" && sel.indexOf(c) >= 0; }); }
+  }
+  aceRender(b.dataset.ace === "addaz" ? null : b.dataset.aceModo === "cerca" ? "#aceCtQ" : b.dataset.aceModo === "nuovo" ? "#aceNN" : null); return true;
+}
+function aceSalva(d) {   // dentro schSalva: crea le schede nuove, scrive aziende e contatti del deal; i legami dopo applicaCampi
+  var A = ANAG();
+  if (A) { Object.keys(ACE.nuovi.az).forEach(function (k) { if (ACE.az.indexOf(k) >= 0 && !A.esiste("az", k)) A.creaAzienda({ nome: ACE.nuovi.az[k], origine: d.origine || "", resp: d.resp || "" }); });
+    Object.keys(ACE.nuovi.ct).forEach(function (k) { if (ACE.ct.indexOf(k) >= 0 && !A.esiste("ct", k)) A.creaContatto({ nome: ACE.nuovi.ct[k].nome, cognome: ACE.nuovi.ct[k].cognome, origine: d.origine || "", resp: d.resp || "" }); }); }
+  setCampoQ(d, "az", ACE.az.slice()); setCampoQ(d, "ct", ACE.ct.slice());
+  var leg = ACE.leg; return function () { if (!A) return; Object.keys(leg).forEach(function (k) { var p = k.split(SEPA); A.lega(p[0], p[1], leg[k]); }); };
 }
 function schedaCorpo(d) {
   var RO = ro(d); if (RO && schMod === d.id) schMod = null;
   var ED = schMod === d.id, utenti = M.utenti.map(function (u) { return u.nome; });
+  if (ED) aceInit(d); else ACE = null;
   var trio = '<span class="az-vmw"><span class="az-vm" role="group" aria-label="Visualizza o modifica"><button type="button" data-sv="v" class="' + (ED ? "" : "on") + '" title="Visualizza" aria-label="Visualizza">' + icon("eye", "ic") + '</button><button type="button" data-sv="m" class="' + (ED ? "on" : "") + '" title="Modifica" aria-label="Modifica">' + icon("edit", "ic") + '</button></span>' + (ED ? '<button type="button" class="az-sv" id="schSalva" title="Salva (Invio)" aria-label="Salva">' + icon("save", "ic") + "</button>" : "") + "</span>";
   if (RO) trio = '<span class="sch-ro" title="' + esc(MSG_RO) + '">' + icon("eye", "ic") + " Solo lettura</span>";
   $("#schT").innerHTML = '<span class="azp-tp">' + icon("deal", "ic") + "<b>DEAL</b></span>" + '<span class="sch-tt">' + esc(d.titolo) + "</span>";
@@ -719,7 +854,8 @@ function schedaCorpo(d) {
   var bloccoSosp = sp ? '<p class="sosp-mot"><b>Motivo dello standby:</b> ' + esc(sosp[d.id]) + "</p>" : "";   // lo standby si mette e si toglie dalla barra «Stato» in fondo alla finestra
   $("#schBar").innerHTML = RO ? "" : window.CRM_AZ && CRM_AZ.dealBar ? CRM_AZ.dealBar(d.id) : "";
   $("#schB").innerHTML = '<div class="sosp-conf" id="schAvv" role="alertdialog" aria-label="Modifiche non salvate" hidden></div><div class="pl-tab"><span class="pl-lab">Pipeline</span><span class="pl-lab">Stato</span>' + pl + '</div>' + (RO ? '<p class="sch-ro-n">' + icon("eye", "ic sm") + (window.CRM_DB && CRM_DB.solaLettura ? " Vedi come: sola visualizzazione, qui non si modifica nulla." : " Vedi questo deal ma non lo modifichi: lo modifica il responsabile" + (d.resp ? " (" + esc(d.resp) + ")" : "") + ".") + "</p>" : '<div class="pl-az"><button type="button" class="small" data-sp="sposta">Sposta in un\'altra pipeline…</button><button type="button" class="small" data-sp="duplica">Duplica…</button></div>') + relBtn(d) + '<div class="sch-dlw"><dl class="dl">' + (ED ? '<dt>Titolo</dt><dd><input type="text" data-ed="titolo" maxlength="200" value="' + esc(d.titolo) + '"></dd>' : "") + "<dt>Responsabile</dt><dd>" + (ED ? '<select data-ed="resp"><option value="">— nessuno —</option>' + optH(utenti, d.resp) + "</select>" : esc(d.resp || "—")) + "</dd><dt>A supporto</dt><dd>" + (ED ? '<div class="sp-c" data-ed="collab">' + utenti.map(function (u) { return chkH("ed-collab", u, d.collab.indexOf(u) >= 0); }).join("") + "</div>" : esc(d.collab.join(", ") || "—")) +
-    "</dd>" + "</dd><dt>Aziende</dt><dd>" + (nomiAn("az", d.az) || "—") + "</dd><dt>Contatti</dt><dd>" + (nomiAn("ct", d.ct) || "—") +
+    "</dd>" + "</dd><dt>" + (ED ? "Azienda" : "Aziende") + "</dt><dd>" + (ED ? '<div class="ace" id="aceAzW">' + aceAzH() + '</div><input type="hidden" data-ed="ace" id="aceV" value="' + esc(JSON.stringify([ACE.az, ACE.ct, ACE.leg])) + '">' : (nomiAn("az", d.az) || "—")) +
+    "</dd><dt>Contatti</dt><dd>" + (ED ? '<div class="ace" id="aceCtW">' + aceCtH() + "</div>" : (nomiAn("ct", d.ct) || "—")) +
     "</dd><dt>Origine</dt><dd>" + (ED ? '<input type="text" data-ed="origine" maxlength="120" value="' + esc(d.origine || "") + '">' : esc(d.origine || "—")) + "</dd><dt>Creato</dt><dd>" + esc(it(d.creato) || "—") + "</dd><dt>Aggiornato</dt><dd>" + esc(it(d.agg) || "—") +
     "</dd><dt>Scadenza</dt><dd>" + (ED ? '<input type="date" data-ed="fine" value="' + esc(String(d.fine || "").slice(0, 10)) + '"> <span class="hint">facoltativa</span>' : scadTxt(d)) + "</dd><dt>Obiettivo economico</dt><dd>" + (ED ? '<input type="number" data-ed="obiettivo" min="0" step="1" value="' + esc(d.obiettivo == null ? "" : d.obiettivo) + '"> € <span class="hint">facoltativo</span>' : obTxt(d)) + "</dd><dt>Nello stato</dt><dd>" + ggTxt(d, pRif(d)) + "</dd>" + copieH(d) + "<dt>Id</dt><dd>" + esc(d.id) + (d.idm ? " · Mokapen " + esc(d.idm) : " · creato qui") + "</dd></dl>" + trio + "</div>" + bloccoChiusura(d) + bloccoSosp + (window.CRM_AZ ? window.CRM_AZ.blocco(d.id) : "<h2>Azioni</h2>" + az) + (ED ? '<h2>Descrizione</h2><textarea data-ed="desc" rows="6">' + esc(String(d.desc || "").replace(/&nbsp;/g, " ")) + "</textarea>" : (d.desc ? '<h2>Descrizione</h2><div class="desc">' + esc(String(d.desc).replace(/&nbsp;/g, " ")) + "</div>" : ""));
   schAgg();
@@ -749,17 +885,23 @@ dlg.addEventListener("click", function (e) {   // occhio / matita / Salva della 
   var b = e.target.closest("[data-sv]");
   if (b && aperto) {
     if (b.dataset.sv === "m" && ro(byId(aperto))) { toast(MSG_RO); return; }
-    if (b.dataset.sv === "m" && !schMod) { schMod = aperto; schedaCorpo(byId(aperto)); var t = dlg.querySelector("[data-ed=titolo]"); if (t) { t.focus(); t.select(); } }
+    if (b.dataset.sv === "m" && !schMod) { schMod = aperto; ACE = null; schedaCorpo(byId(aperto)); var t = dlg.querySelector("[data-ed=titolo]"); if (t) { t.focus(); t.select(); } }
     else if (b.dataset.sv === "v" && schMod) schEsci(function () { schMod = null; schedaCorpo(byId(aperto)); });
     return;
   }
+  if (schMod && aceEvento(e)) return;   // 1/12: azienda e contatti in modifica
   if (e.target.closest("#schSalva")) { schSalva(); return; }
   if (e.target.closest("#schScSalva")) { var cb = schCb; if (schSalva() && cb) cb(); return; }
   if (e.target.closest("#schScSi")) { var c2 = schCb; schMod = null; schSnap = ""; if (c2) c2(); return; }
   if (e.target.closest("#schScNo")) { $("#schAvv").hidden = true; }
 });
+dlg.addEventListener("change", function (e) { if (schMod) aceEvento(e); });
+dlg.addEventListener("input", function (e) {   // 1/12: ricerca dei contatti mentre si scrive (si ridisegna solo l'elenco dei risultati)
+  if (!schMod || !ACE || e.target.id !== "aceCtQ") return; ACE.cerca = e.target.value; var r = $("#aceRis"); if (r) r.innerHTML = aceRisH();
+});
 dlg.addEventListener("keydown", function (e) {   // Invio salva (nella descrizione: Ctrl+Invio)
   if (!schMod || e.key !== "Enter" || e.isComposing) return; var t = e.target;
+  if (ACE && /^ace(AzQ|NN|NC|CtQ)$/.test(t.id)) { e.preventDefault(); var bt = t.id === "aceAzQ" ? dlg.querySelector('[data-ace="addaz"]') : t.id === "aceCtQ" ? dlg.querySelector("#aceRis [data-ace-addct]") : dlg.querySelector('[data-ace="nuovo"]'); if (bt) bt.click(); return; }   // 1/12: Invio aggiunge, non salva
   if ((t.tagName === "INPUT" && t.dataset.ed && /^(text|date)$/.test(t.type)) || (t.tagName === "TEXTAREA" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); schSalva(); }
 });
 document.addEventListener("click", function (e) {   // in modifica lo sfondo è inerte: un clic fuori esce (con avviso se ci sono modifiche non salvate)

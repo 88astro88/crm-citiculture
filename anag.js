@@ -382,6 +382,14 @@ window.CRM_ANAG = { stato: function () { return ST; }, altri: function (t, k) { 
   tipiAz: TIPI_AZ, nomi: nomiEd, modifica: modifica,   // 1/12: nomi con la matita e apertura della scheda per modificarla
   aziende: function () { sync(); return Object.keys(ST.az).filter(function (k) { return !ST.az[k]._bozza; }).map(function (k) { return [k, nomeDi("az", ST.az[k]) || k]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "it"); }); },
   trovaAz: function (nome) { return simile("az", nome, ""); }, trovaCt: function (nome, cognome) { return simile("ct", (nome + " " + cognome).trim(), ""); },
+  /* 1/12 (Paolo): aziende e contatti gestiti dalla scheda del deal (crm.js, «ACE») */
+  contatti: function () { sync(); return Object.keys(ST.ct).filter(function (k) { return !ST.ct[k]._bozza; }).map(function (k) { return [k, nomeDi("ct", ST.ct[k]) || k]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "it"); }); },
+  nome: function (t, k) { var r = ST[t] && ST[t][k]; return r ? nomeDi(t, r) || k : k; }, esiste: function (t, k) { return !!(ST[t] && ST[t][k] && !ST[t][k]._bozza); },
+  legato: function (a, c) { indice(); return (IX.byC[c] || []).some(function (l) { return l.a === a; }); },
+  aziendeDi: function (c) { indice(); return (IX.byC[c] || []).map(function (l) { return l.a; }); },
+  contattiDi: function (a) { indice(); return (IX.byA[a] || []).map(function (l) { return l.c; }); },
+  /* sì: legame scritto a mano; no: legame tolto apposta (altrimenti la regola «deal con una sola azienda» lo creerebbe da sola) */
+  lega: function (a, c, si) { if (!a || !c) return; setLeg(a + SEP + c, si ? { man: true, rim: false } : { man: false, rim: true }); indice(); if (A.sez) disegna(); },
   /* creazione al volo (da un'azione): solo i campi essenziali */
   creaAzienda: function (o) { var nome = String(o.nome || "").trim(); if (!nome) return ""; var k = nomeLibero("az", nome), r = vuotaAz(k); r.nome = nome; r.tipo = o.tipo || ""; r.settore = o.settore || ""; r.sito = o.sito || ""; r.citta = o.citta || ""; r.origine = o.origine || ""; r.resp = o.resp || ""; ST.az[k] = r; salva(); return k; },
   creaContatto: function (o) { var nome = String(o.nome || "").trim(), cogn = String(o.cognome || "").trim(), full = (nome + " " + cogn).trim(); if (!full) return ""; var k = nomeLibero("ct", full), r = vuotaCt(k); r.nome = nome; r.cognome = cogn; r.origine = o.origine || ""; r.resp = o.resp || ""; ST.ct[k] = r; salva();

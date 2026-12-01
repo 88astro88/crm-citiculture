@@ -280,6 +280,12 @@ try:
     righe.append("Restano: %d persone, %d pipeline, %d stati, %d righe di registro" % tuple(c.run("select (select count(*) from utente), (select count(*) from pipeline), (select count(*) from pipeline_stato), (select count(*) from registro)")[0]))
     if avvisi: righe.append(""); righe.append("Avvisi (%d):" % len(avvisi)); righe += ["  " + a for a in avvisi[:60]]
     c.run("update import_lotto set righe_lette = :n, righe_nuove = :n, righe_scartate = :s where id = :l", n=len(mappa), s=len(esclusi), l=lotto)
+    # 1/12 pomeriggio (correzione): i contatori dei codici (crm_salva, crm_seq_<tabella>) devono stare oltre il codice più alto caricato,
+    # altrimenti ogni deal, azione, azienda o contatto nuovo creato dalla pagina riceve un codice già usato e il salvataggio viene rifiutato.
+    for t in ("deal", "azione", "azienda", "contatto"):
+        m = q("select coalesce(max(substring(codice from '[0-9]+$')::bigint), 0) from " + t)
+        if m: c.run("select setval('crm_seq_%s', greatest(:m, (select last_value from crm_seq_%s)))" % (t, t), m=m)
+        righe.append("Contatore dei codici %s: %s" % (t, q("select last_value from crm_seq_" + t)))
     righe.append("")
     if not ok: c.run("rollback"); righe.append("I CONTI NON TORNANO: ricarica annullata, il database è rimasto com'era."); fine(1)
     if PROVA: c.run("rollback"); righe.append("Prova riuscita: i conti tornano. Tutto annullato come richiesto (--prova)."); fine(0)

@@ -128,7 +128,7 @@
   <form id="nuovoF" class="dlg-body" autocomplete="off">
     <label>Titolo<input type="text" name="titolo" placeholder="Per esempio: Nome azienda – progetto"></label>
     <div class="due"><label>Pipeline<select name="pip"></select></label><label>Stato<select name="stato"></select></label></div>
-    <div class="due"><label>Azienda<input type="text" name="az" placeholder="Più nomi separati da ;"></label><label>Contatto<input type="text" name="ct" placeholder="Più nomi separati da ;"></label></div>
+    <div class="due"><label>Azienda<input type="text" name="az" list="nAzL" placeholder="Una sola azienda"><datalist id="nAzL"></datalist></label><label>Contatto<input type="text" name="ct" placeholder="Più nomi separati da ;"></label></div>
     <div class="due"><label>Responsabile<select name="resp"></select></label></div>
     <div class="due"><label>Scadenza<input type="date" name="scad"></label><label>Origine<input type="text" name="origine"></label></div>
     <label>Note<textarea name="desc" rows="3"></textarea></label>
@@ -136,6 +136,7 @@
       <span>Hai scritto qualcosa e il deal non è stato creato.</span>
       <div class="buttons"><button type="button" id="nBarNo">Non creare</button><button type="button" id="nBarCont">Continua a modificare</button><button type="button" class="primary" id="nBarSi">Crea deal</button></div>
     </div>
+    <div class="ace-dom" id="nuovoChk" role="alertdialog" hidden></div>
     <div class="buttons"><span class="spacer"></span><button type="button" id="nuovoAnn">Annulla</button><button type="submit" class="primary">Crea deal</button></div>
   </form>
 </dialog>

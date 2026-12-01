@@ -1057,3 +1057,20 @@ body.anag #nuovaPip, body.azi2 #nuovaPip { display: none; }
 button.icon.an-ed-b { width: 20px; height: 20px; margin-left: var(--s-1); vertical-align: middle; color: var(--c-text-3); }
 button.icon.an-ed-b:hover { color: var(--c-accent); }
 button.icon.an-ed-b .ic { width: 14px; height: 14px; }
+
+/* 1/12: azienda e contatti nella scheda del deal, in modifica (crm.js, «ACE») */
+.ace { display: grid; gap: var(--s-2); }
+.ace-chips { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-2); }
+.ace-chip { display: inline-flex; align-items: center; gap: 2px; padding: 2px 2px 2px var(--s-2); border: 1px solid var(--c-line-strong); border-radius: var(--r-pill); background: var(--c-bg); }
+.ace-chip .an-ed { white-space: normal; }
+button.icon.ace-x { width: 22px; height: 22px; color: var(--c-text-3); }
+button.icon.ace-x:hover { color: var(--c-danger); }
+.ace-add { display: flex; gap: var(--s-2); } .ace-add input { flex: 1; min-width: 0; }
+.ace-l { display: grid; gap: var(--s-1); max-height: 220px; overflow: auto; }
+.ace-risl { display: grid; gap: 2px; }
+.ace-ris { display: flex; align-items: center; gap: var(--s-2); justify-content: flex-start; text-align: left; border: 0; background: transparent; padding: var(--s-1) var(--s-2); border-radius: var(--r-m); }
+.ace-ris:hover { background: var(--c-hover); }
+.ace-sw { min-height: 32px; } .ace-sw button { padding: var(--s-1) var(--s-2); }
+.ace-dom { border: 1px solid var(--c-accent); background: var(--c-accent-soft, var(--c-hover)); border-radius: var(--r-m); padding: var(--s-2) var(--s-3); display: grid; gap: var(--s-2); }
+.ace-dom p { margin: 0; color: var(--c-text); }
+#nuovoChk { margin: 0; }

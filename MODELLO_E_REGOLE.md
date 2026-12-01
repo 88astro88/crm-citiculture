@@ -33,7 +33,7 @@ Non esiste un login: gli utenti servono come responsabile, a supporto e assegnat
 6. **Esito** (aperto, vinto, perso) non è un campo: è il tipo dello stato in cui il deal si trova.
 7. **Scadenza** (`scad`) non è un campo: è la data della prossima azione da fare del deal.
 8. **Tempo nello stato**: dall'ultimo cambio di stato fatto nell'app (`crm_quando`); per i deal mai spostati, dalla data di aggiornamento del file (approssimato). Sulle tessere «N g», rosso da 30 giorni.
-9. **Campi modificabili dalla scheda** (matita): titolo, responsabile, persone a supporto, origine, data fine, descrizione. Dall'1/12 la matita accanto al nome di un'azienda o di un contatto (scheda del deal, pannello azione, schede di aziende e contatti) apre la sua scheda per modificarlo. Aziende e contatti si aggiungono creando un contatto da un'azione. Il titolo non può essere vuoto.
+9. **Campi modificabili dalla scheda** (matita): titolo, responsabile, persone a supporto, origine, data fine, descrizione. Dall'1/12 la matita accanto al nome di un'azienda o di un contatto (scheda del deal, pannello azione, schede di aziende e contatti) apre la sua scheda per modificarlo. ~~Aziende e contatti si aggiungono creando un contatto da un'azione.~~ (superato l'1/12: azienda e contatti si gestiscono anche dalla scheda del deal, §11.17) Il titolo non può essere vuoto.
 11. **Deal senza pipeline** (regola di Paolo, 29/11): a regime non esiste. Un deal nasce **dentro una pipeline, come Prospect, senza azioni**; prima di allora non esiste. Per questo i deal «Non assegnati» non sono «attivi» e le loro azioni non ricevono avvisi né follow-up: non va cambiato. I 344 deal importati senza pipeline si sistemano nell'importazione (voci 33 e T).
 10. ~~Un deal creato non si può cancellare (solo «Annulla» subito dopo la creazione).~~ **Superato il 29/11**: ogni deal (importato, creato o copia) si elimina dal tasto destro, «Elimina…» (richiesta di Paolo del 29/11). Regole com'è oggi: conferma nella finestra «Attenzione», ~~senza motivo (motivo obbligatorio: da decidere, voce AQ)~~ **dal 29/11 con motivo obbligatorio**; «Annulla» nel messaggio subito dopo; ~~**da fare**: log delle eliminazioni e cestino da cui ripristinare~~ **fatto il 29/11**: registro e cestino (§11), da cui il deal si ripristina; il deal sparisce da tutte le viste e dai conteggi, le sue azioni non compaiono più; dati, azioni e legami restano salvati (`crm_eliminati`), quindi l'eliminazione è reversibile dal cestino; le copie del deal restano. L'eliminazione non lascia una Revisione (il deal non c'è più per mostrarla).
 
@@ -324,3 +324,13 @@ Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle de
 ### 11.16 «Vedi come» (1/12/2026, decisione di Paolo)
 
 Solo il superamministratore. Apre **una scheda nuova**, in **sola visualizzazione**, con una barra in cima che lo dice. In quella scheda si vede **esattamente** quello che vede la persona scelta, perché le regole le applica il database con i permessi di quella persona. Non si salva nulla: né la pagina né il database lo permettono. La scheda di partenza resta con l'accesso del superamministratore.
+
+### 11.17 Azienda e contatti del deal (1/12/2026, decisione di Paolo)
+
+1. **Una sola azienda per deal** (per ora). I deal importati con più aziende le mostrano tutte; per aggiungerne un'altra bisogna toglierle.
+2. **Più contatti per deal**; un contatto può essere legato a più aziende.
+3. Dalla scheda del deal (in modifica) si aggiungono e si tolgono azienda e contatti, come nel pannello azione (contatti dell'azienda, ricerca, nuovo).
+4. **Contatto aggiunto a un deal che ha un'azienda**, se non è già legato a lei: si chiede «Vuoi associarlo anche all'azienda?».
+5. **Azienda aggiunta a un deal che ha contatti**: si chiede a quali contatti associarla, mostrando le aziende a cui ognuno è già legato.
+6. **Nuovo deal senza azienda o senza contatto**: si chiede conferma («Sì, lo so» / «No, torno al modulo»). Con azienda e contatti non legati, si chiede l'associazione.
+7. Le risposte «no» si ricordano: la regola automatica «deal con una sola azienda → i suoi contatti sono di quell'azienda» non le scavalca.

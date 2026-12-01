@@ -24,7 +24,7 @@ table.tab { width: 100%; border-collapse: separate; border-spacing: 0; }
 .tag.vinto { background: var(--c-accent-soft); color: var(--c-accent-text); }
 .tag.perso { color: var(--c-text-2); }
 .tag.pip { background: transparent; border: 1px solid var(--c-line-strong); color: var(--c-text-2); margin-right: var(--s-1); }
-.scad.pass { color: color-mix(in srgb, var(--c-warn) 65%, var(--c-text)); font-weight: var(--fw-sb); }
+.dt-scad.pass { color: color-mix(in srgb, var(--c-warn) 65%, var(--c-text)); font-weight: var(--fw-sb); }
 .sigla { background: var(--c-sunken); border-radius: var(--s-1); padding: 0 var(--s-1); font-size: var(--fs-xs); color: var(--c-text); }
 
 /* pipeline */
@@ -461,7 +461,7 @@ button.ev.az2-no span { text-decoration: line-through; }
 .az2-dd { display: flex; flex-direction: column; align-items: center; gap: 0; padding-top: var(--s-1); color: var(--c-text-2); line-height: 1.15; }
 .az2-dd b { font-size: var(--fs-l, 20px); font-weight: var(--fw-sb); color: var(--c-text); min-width: 34px; text-align: center; border-radius: var(--r-pill); padding: 0 var(--s-1); }
 .az2-dd span { font-size: var(--fs-xs); text-transform: uppercase; letter-spacing: var(--ls-caps); } .az2-dd em { font-size: var(--fs-xs); font-style: normal; color: var(--c-accent-text); }
-.az2-day.oggi .az2-dd b { background: var(--c-accent); color: var(--c-on-accent); } .az2-day.scad .az2-dd b { color: var(--c-warn); }
+.az2-day.oggi .az2-dd b { background: var(--c-accent); color: var(--c-on-accent); } .az2-day.az2-scaduta .az2-dd b { color: var(--c-warn); }
 .az2-dl { display: grid; gap: var(--s-2); min-width: 0; align-content: start; }
 
 /* agenda a righe-giorno: righe continue su tutte e tre le colonne, un solo scorrimento */
@@ -989,7 +989,7 @@ body.sch-mod .layout > :not(dialog) { pointer-events: none; }
 .gg-w { display: inline-flex; align-items: center; gap: var(--s-1); min-width: 0; }
 .det { --bc: var(--c-text-2); display: inline-flex; align-items: center; padding: 0 6px; border: 1px solid var(--bc); border-radius: var(--r-pill); color: var(--bc); background: transparent; font-size: .66rem; font-weight: 600; text-transform: uppercase; letter-spacing: var(--ls-caps); line-height: 1.5; white-space: nowrap; }
 .det.vinto { --bc: var(--crm-vinto); } .det.perso { --bc: var(--crm-perso); } .det.stb { --bc: var(--crm-standby); }
-.det.scad, .det.fermo { --bc: var(--crm-et-deal); background: color-mix(in srgb, var(--crm-et-deal) 12%, transparent); }
+.det.scaduto, .det.fermo { --bc: var(--crm-et-deal); background: color-mix(in srgb, var(--crm-et-deal) 12%, transparent); }
 .det.ferma, .det.conf { --bc: var(--crm-et-ritardo); } .det.sf { --bc: var(--crm-et-manca); } .det.rip { --bc: var(--crm-et-risposta); }
 .block.card.et-vinto { border-left-color: var(--crm-vinto); background: color-mix(in srgb, var(--crm-vinto) 7%, var(--c-bg, #fff)); }
 .block.card.perso { border-left-color: var(--crm-perso); }

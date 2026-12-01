@@ -15,11 +15,11 @@ with sync_playwright() as p:
     pg.goto("file://" + root + "/CRM.html?utente=PA"); pg.wait_for_timeout(900)
     # deal fermi
     R["deal_fermi"] = pg.evaluate("(function(){var n=0,tot=0;CRM_API.deals().forEach(function(d){tot++;if((function(e){return e&&(e.k==='fermo'||e.k==='scad')})(CRM_AZ.etichettaDeal(d.id)))n++});return [n,tot]})()")
-    R["tessere_con_badge_fermo"] = pg.evaluate("document.querySelectorAll('.card .det.fermo, .card .det.scad').length")
+    R["tessere_con_badge_fermo"] = pg.evaluate("document.querySelectorAll('.card .det.fermo, .card .det.scaduto').length")
     fid = pg.evaluate("(function(){var r=CRM_API.deals().filter(function(d){return (function(e){return e&&(e.k==='fermo'||e.k==='scad')})(CRM_AZ.etichettaDeal(d.id))})[0];return r&&r.id})()")
     R["fermo_esempio"] = fid
     pg.click("#bPipeline"); pg.wait_for_timeout(500)
-    R["badge_fermo_in_pipeline"] = pg.evaluate("document.querySelectorAll('.card .det.fermo, .card .det.scad').length")
+    R["badge_fermo_in_pipeline"] = pg.evaluate("document.querySelectorAll('.card .det.fermo, .card .det.scaduto').length")
     pg.evaluate("CRM_API.schedaDeal('%s')" % fid); pg.wait_for_timeout(500)
     R["banner_nella_scheda"] = pg.evaluate("(document.querySelector('#sch .az-fermo')||{}).innerText")
     pg.keyboard.press("Escape"); pg.wait_for_timeout(200)

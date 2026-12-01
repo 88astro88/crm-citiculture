@@ -219,7 +219,7 @@ function valOrd(d, k) {
   return (d[k] || "").toString().toLowerCase();
 }
 function tagStato(s) { return '<span class="tag ' + TIPO[s] + '">' + esc(s) + "</span>"; }
-function scadH(d) { return d.scad ? '<span class="scad ' + (d.scad < OGGI ? "pass" : "") + '">' + it(d.scad) + "</span>" : ""; }
+function scadH(d) { return d.scad ? '<span class="dt-scad ' + (d.scad < OGGI ? "pass" : "") + '">' + it(d.scad) + "</span>" : ""; }
 /* ---- raggruppamenti (stesso motore per elenco e bacheca) */
 var MESI = ["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"];
 function mese(x) { return function (d) { return [d[x] ? d[x].slice(0, 7) : ""]; }; }
@@ -807,7 +807,7 @@ function bloccoChiusura(d) {
 function giorniStato(d, p) { var q = (quando[d.id] && quando[d.id][p]) || d.agg || d.creato || ""; if (!q) return null; return Math.max(0, Math.round((dData(OGGI) - dData(q.slice(0, 10))) / 864e5)); }
 function pRif(d) { var c = ctx(); return (typeof c === "string" && c && d.pl.indexOf(c) >= 0) ? c : d.pl[0]; }
 function etD(d, p) { return window.CRM_AZ && CRM_AZ.etichettaDeal ? CRM_AZ.etichettaDeal(d.id, p) : null; }   // 29/11: etichetta del deal (regole in azioni.js)
-function etH(d, p) { var e = etD(d, p); return e ? '<span class="det ' + e.k + '" title="' + esc(e.tip || e.t) + '">' + esc(e.t) + "</span>" : ""; }
+function etH(d, p) { var e = etD(d, p); return e ? '<span class="det ' + (e.k === "scad" ? "scaduto" : e.k) + '" title="' + esc(e.tip || e.t) + '">' + esc(e.t) + "</span>" : ""; }   /* 1/12: la classe non si chiama più «scad»: i blocchi pubblicità nascondono .scad */
 function etC(d, p) { var e = etD(d, p); return e && (e.k === "vinto" || e.k === "scad" || e.k === "fermo") ? " et-" + e.k : ""; }   // colore della tessera (perso e standby hanno già le loro classi)
 function ggH(d, p) { if (TIPO[st(d, p)] !== "aperto") { var e0 = etH(d, p); return e0 ? '<span class="gg-w">' + e0 + "</span>" : ""; } var n = giorniStato(d, p); var e = etH(d, p), g = n == null ? "" : '<span class="gg' + (n >= 30 ? " vec" : "") + '" title="Nello stato da ' + n + (n === 1 ? " giorno" : " giorni") + '">' + n + " g</span>"; return '<span class="gg-w">' + g + e + "</span>"; }
 function scadTxt(d) { var g = String(d.fine || "").slice(0, 10); if (!g) return "—"; var n = Math.round((dData(OGGI) - dData(g)) / 864e5); return esc(it(g)) + (n > 0 ? ' <span class="hint">superata da ' + n + (n === 1 ? " giorno" : " giorni") + "</span>" : ""); }   // 29/11: scadenza del deal, solo data

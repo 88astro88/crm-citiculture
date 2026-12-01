@@ -870,7 +870,7 @@ function ag2(l) {
     if (m !== mese) { mese = m; h += '<div class="az2-mh">' + (x ? esc(cap2(x.toLocaleDateString("it-IT", { month: "long", year: "numeric" }))) : "Senza data") + "</div>"; }
     var rel = g === t0 ? "Oggi" : g === plus(t0, 1) ? "Domani" : g === plus(t0, -1) ? "Ieri" : "", c = per[g], ord = function (p, q) { return (p.quando || "") < (q.quando || "") ? -1 : 1; };
     h += '<div class="az2-day' + (g === t0 ? " oggi" : "") + (g !== "~" && g > t0 ? " fut" : "") + '" data-g="' + g + '"><div class="az2-dd"><b>' + (x ? x.getDate() : "–") + "</b><span>" + (x ? GG2[(x.getDay() + 6) % 7] : "") + "</span>" + (rel ? "<em>" + rel + "</em>" : "") + "</div>" +
-      '<div class="az2-c az2-att' + (g !== "~" && g < t0 && c.att.some(function (a) { return col2(a) === "dafare"; }) ? " scad" : "") + '" data-k="att">' + c.att.sort(ord).map(function (a) { return riga(a, true); }).join("") + "</div>" +
+      '<div class="az2-c az2-att' + (g !== "~" && g < t0 && c.att.some(function (a) { return col2(a) === "dafare"; }) ? " az2-scaduta" : "") + '" data-k="att">' + c.att.sort(ord).map(function (a) { return riga(a, true); }).join("") + "</div>" +
       (solo ? "" : '<div class="az2-c az2-fatta" data-k="fatta">' + c.fatta.sort(ord).map(function (a) { return riga(a, true); }).join("") + "</div>") + "</div>";
   });
   if (l.length > 400) h += '<p class="hint">Mostrate 400 azioni su ' + l.length + ": restringi i filtri.</p>";

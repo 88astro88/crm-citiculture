@@ -112,6 +112,7 @@ function controllati(u) { return [u.nome].concat((u.vede || []).map(function (s)
    Non peius: i permessi dell'utenza vincono (deal «tutti», o «tutti quelli delle sue pipeline»). */
 function appena(q) { var t = q ? new Date(String(q).replace(" ", "T")).getTime() : NaN; return !isNaN(t) && Date.now() - t < 10 * 60000; }
 function modifica(d, u) {
+  if (window.CRM_DB && CRM_DB.solaLettura) return false;   // 1/12: scheda «Vedi come», sola visualizzazione
   u = u === undefined ? io() : u; if (!u || !d) return false; if (u.ruolo === "superadmin") return true;
   var x = perm(u); if (x.dealVis === "tutti") return true;
   if (d.resp && controllati(u).indexOf(d.resp) >= 0) return true;
@@ -214,12 +215,19 @@ function controllaPw(u, pw) { if (!u || !u.pw) return Promise.resolve(false); re
 function esci() { if (window.CRM_DB) return CRM_DB.esci();   /* 30/11: con Supabase si esce dall'accesso vero (db.js) */
   try { SS.removeItem(KS); } catch (e) {} var u = new URL(location.href); u.searchParams.delete("utente"); location.replace(u.toString()); }
 function cambia(id, pulisci) { try { SS.setItem(KS, id); } catch (e) {} var u = new URL(location.href); u.searchParams.delete("utente"); if (pulisci) u.hash = ""; if (u.toString() === location.href) location.reload(); else location.replace(u.toString()); }   // si ricarica: deal, azioni e conteggi si rifanno con le regole del nuovo utente
+/* 1/12 (decisione di Paolo): «Vedi come…» apre una scheda NUOVA in sola visualizzazione, dove il database applica le regole di quella persona
+   (db.js, ?vedicome=<codice>; migrazione 012). Senza database (CRM.html, offline) resta il modo di prima, nella stessa scheda. */
+function vediCome(x) {
+  if (!window.CRM_DB) { cambia(x.id); return; }
+  var u = new URL(location.href); u.searchParams.delete("utente"); u.searchParams.set("vedicome", x.id); u.hash = "";
+  window.open(u.toString(), "_blank", "noopener");
+}
 if (rIo) rIo.addEventListener("click", function (e) {
   var u = io(), att = U.filter(function (x) { return x.attivo && x.id !== cur; });
   if (!u) { apriLogin(); return; }
   var v = [{ icon: "edit", label: "Cambia password", run: apriPw }];   // il Cestino ha la sua icona, sopra la sigla (29/11 sera)
   if (!isSuper()) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
-  if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { cambia(x.id); } }; }) });
+  if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: window.CRM_DB ? "in una scheda nuova, sola visualizzazione" : "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { vediCome(x); } }; }) });
   v.push("-", { icon: "x", label: "Esci", run: esci });
   openMenu(e, { text: u.nome, tag: nomeTipo(u).toUpperCase() }, v);
 });

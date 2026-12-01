@@ -320,3 +320,7 @@ Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle de
 - **Controllo**: il superadmin dà a un'utenza il controllo di altre persone (es. l'utenza di Caterina controlla Luca, Alberto e Caterina). Sui deal di cui quelle persone sono **responsabili** l'utenza agisce da responsabile: vede e modifica. Dove sono **a supporto**, vede soltanto. Ognuno controlla sempre sé stesso; una persona può essere controllata da più utenze.
 - **Ruolo nel deal**: **responsabile** = titolare dei permessi, modifica tutto; **a supporto** = vede, non modifica (né il deal né le sue azioni).
 - **Non peius**: i permessi dell'utenza vincono sul ruolo. Chi vede «tutti» i deal (Admin) o «tutti quelli delle sue pipeline» (Referente) li modifica anche dove è solo a supporto.
+
+### 11.16 «Vedi come» (1/12/2026, decisione di Paolo)
+
+Solo il superamministratore. Apre **una scheda nuova**, in **sola visualizzazione**, con una barra in cima che lo dice. In quella scheda si vede **esattamente** quello che vede la persona scelta, perché le regole le applica il database con i permessi di quella persona. Non si salva nulla: né la pagina né il database lo permettono. La scheda di partenza resta con l'accesso del superamministratore.

@@ -82,7 +82,7 @@ function tutte() {
 function deal(id) { tutte(); return DM[id]; }
 /* 30/11 notte tardi (011): sui deal che vede soltanto (a supporto) le azioni si aprono ma non si cambiano (CRM_UT.modifica, come il database) */
 function roA(id) { var d = id ? deal(id) : null; return !!(d && window.CRM_UT && CRM_UT.solaLettura && CRM_UT.solaLettura(d)); }
-var MSG_ROA = "Le azioni di questo deal le vedi soltanto: le modifica il responsabile.";
+var MSG_ROA = window.CRM_DB && CRM_DB.solaLettura ? "Vedi come: sola visualizzazione, qui non si modifica nulla." : "Le azioni di questo deal le vedi soltanto: le modifica il responsabile.";   // 1/12: «Vedi come»
 function mod(r, p) { Object.assign(r, p); if (r.imp) ST.ov[r.id] = Object.assign(ST.ov[r.id] || {}, p); else { for (var i = 0; i < ST.nuove.length; i++) if (ST.nuove[i].id === r.id) ST.nuove[i] = r; } salva(); }
 function aggiungi(p) { var r = Object.assign(vuota(), p); r.id = "AZ-N" + ("0000" + (++ST.seq)).slice(-4); r.creata = adesso(); if (!r.autore && window.CRM_UT) r.autore = CRM_UT.ioId();   /* 29/11: firma di chi la registra */ ST.nuove.push(r); tutte(); cache.push(r); salva(); return r; }
 function perDeal(id) { return tutte().filter(function (a) { return a.deal === id; }); }

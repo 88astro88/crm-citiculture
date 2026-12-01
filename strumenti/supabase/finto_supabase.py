@@ -26,11 +26,15 @@ def identita(c):
 
 def servitore(c, AUTH, stato, visto=None):
     visto = visto if visto is not None else {}
+    intest = {}
     def come():
         c.run("savepoint q"); c.run("set local role authenticated")
         c.run("select set_config('request.jwt.claims', :j, true)", j=json.dumps({"sub": AUTH[stato["sigla"]], "role": "authenticated", "email": "x@x"}))
+        c.run("select set_config('request.headers', :h, true)", h=json.dumps(intest))   # 1/12: «Vedi come» (x-crm-vedi-come), come fa PostgREST
     def servi(route):
         u = urlparse(route.request.url); p = u.path
+        intest.clear(); v = route.request.headers.get("x-crm-vedi-come")
+        if v: intest["x-crm-vedi-come"] = v
         def ok(x, st=200): route.fulfill(status=st, content_type="application/json", body=x if isinstance(x, str) and x[:1] in "[{" else json.dumps(x))
         try:
             corpo = {}

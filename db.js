@@ -18,6 +18,10 @@ var VERSIONE = "db.js 2026-11-30 lettura e scrittura";
 var CFG = window.CRM_CONFIG || {};
 var SCHEMA = (location.search.match(/[?&]schema=([a-z_]+)/) || [])[1] || CFG.schema || "public";
 var KA = "crm_auth", KS = "crm_sessione";
+/* 1/12: «Vedi come» (migrazione 012). Il superamministratore apre una scheda nuova con ?vedicome=<codice della persona>: ogni chiamata porta
+   l'intestazione x-crm-vedi-come e il DATABASE applica le regole di quella persona (si vede esattamente quello che vede lei).
+   Sola visualizzazione: la pagina non manda nessun salvataggio e il database rifiuterebbe comunque ogni scrittura. */
+var VC = (function () { var v = ""; try { v = new URLSearchParams(location.search).get("vedicome") || ""; } catch (e) {} return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : ""; })();
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
 var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js"];
@@ -50,6 +54,7 @@ function rinnova() {
   return auth("token?grant_type=refresh_token", { refresh_token: s.refresh_token }).then(function (n) { salvaSessione(n); return sessione(); });
 }
 function esci() {
+  if (VC) { chiudiVC(); return; }   // 1/12: in «Vedi come» si chiude la scheda, non si esce dall'accesso (che è quello del superamministratore)
   var s = sessione(); try { LS.removeItem(KA); SS.removeItem(KS); } catch (e) {}
   var fine = function () { var u = new URL(location.href); u.searchParams.delete("utente"); location.replace(u.toString()); };
   if (s && s.access_token) auth("logout", {}, s.access_token).then(fine, fine); else fine();
@@ -63,6 +68,7 @@ function rest(percorso, opz) {
   return rinnova().then(function (s) {
     var h = { "apikey": CFG.chiavePubblica, "Authorization": "Bearer " + s.access_token, "Accept-Profile": SCHEMA, "Content-Profile": SCHEMA, "Content-Type": "application/json" };
     if (opz.range) { h["Range-Unit"] = "items"; h.Range = opz.range; }
+    if (VC) h["x-crm-vedi-come"] = VC;   // 1/12: «Vedi come»
     return fetch(CFG.url + "/rest/v1/" + percorso, { method: opz.metodo || "GET", headers: h, body: opz.corpo ? JSON.stringify(opz.corpo) : undefined });
   }).then(function (r) { return r.text().then(function (t) { var j = null; try { j = t ? JSON.parse(t) : null; } catch (e) {} if (!r.ok) { var e = new Error((j && (j.message || j.hint)) || ("errore " + r.status) ); e.stato = r.status; throw e; } return j; }); });
 }
@@ -532,9 +538,10 @@ function differenze(B, N) {
 }
 
 /* Salvataggio: dopo ogni gesto, una chiamata sola; una alla volta */
-function programma() { if (!BASE || SV.bloccato) return; clearTimeout(SV.timer); SV.timer = setTimeout(salva, 40); statoSalva("…"); }
+function chiudiVC() { try { window.close(); } catch (e) {} setTimeout(function () { var u = new URL(location.href); u.searchParams.delete("vedicome"); location.replace(u.toString()); }, 300); }
+function programma() { if (VC) { statoSalva("vc"); return; } if (!BASE || SV.bloccato) return; clearTimeout(SV.timer); SV.timer = setTimeout(salva, 40); statoSalva("…"); }
 function salva() {
-  SV.timer = 0; if (SV.bloccato) return;
+  SV.timer = 0; if (SV.bloccato || VC) return;
   if (SV.inCorso) { SV.ancora = true; return; }
   var N, ops;
   try { N = righe(); ops = differenze(BASE, N); } catch (e) { return blocca("errore interno (" + (e.message || e) + ")"); }
@@ -559,6 +566,7 @@ function salva() {
 function blocca(motivo) { SV.bloccato = motivo; statoSalva("errore"); console.error("[db.js] salvataggio non riuscito: " + motivo); }
 function statoSalva(s) {
   var b = $("#dbSola"); if (!b) return; var sp = b.querySelector("span");
+  if (s === "vc") { b.className = "mod"; b.style.pointerEvents = "none"; b.onclick = null; sp.textContent = "Vedi come: sola visualizzazione · questa modifica NON viene salvata"; return; }
   b.className = s === "errore" ? "mod" : s === "attesa" ? "att" : s === "altri" ? "alt" : "";
   if (s === "errore" || s === "altri") {
     sp.textContent = s === "errore" ? "NON SALVATO: " + SV.bloccato + " · clic per ricaricare (l'ultima modifica si perde)" : "Altre persone hanno modificato il CRM · clic per ricaricare";
@@ -584,6 +592,9 @@ var STILE = "#dbV{position:fixed;inset:0;z-index:200;background:var(--c-panel);d
   "#dbV button{margin-top:6px;width:100%;padding:9px;border:0;border-radius:6px;background:var(--c-accent);color:#fff;font:inherit;font-weight:600;cursor:pointer}#dbV button[disabled]{opacity:.6;cursor:wait}" +
   "#dbV .err{color:var(--c-danger);margin:8px 0 0;font-size:var(--fs-sm,13px)}#dbV .alt{background:transparent;color:var(--c-accent-text);border:1px solid var(--c-line-strong)}" +
   "#dbSola{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:2147483000;background:var(--c-panel);border:1px solid var(--c-line-strong);border-radius:999px;padding:5px 14px;font-size:12px;color:var(--c-text);box-shadow:0 2px 10px rgba(0,0,0,.08);pointer-events:none;letter-spacing:.02em}" +
+  "#dbVC{position:fixed;top:0;left:0;right:0;height:36px;z-index:2147483001;display:flex;align-items:center;justify-content:center;gap:14px;padding:0 12px;background:repeating-linear-gradient(-45deg,#b26b00 0 14px,#9a5c00 14px 28px);color:#fff;font-size:13px;font-weight:600;letter-spacing:.02em;box-shadow:0 2px 8px rgba(0,0,0,.25)}" +
+  "#dbVC b{background:#fff;color:#8a4f00;padding:2px 8px;border-radius:4px;font-weight:800}#dbVC button{border:1px solid #fff;background:transparent;color:#fff;border-radius:6px;padding:3px 10px;font:inherit;cursor:pointer}" +
+  "#dbVC button:hover{background:rgba(255,255,255,.18)}body.vedi-come .layout{margin-top:36px;height:calc(100vh - 36px)}body.vedi-come dialog{margin-top:18px}" +
   "#dbSola.mod{border-color:var(--c-danger);color:var(--c-danger);font-weight:600}#dbSola.att{border-color:var(--c-warn,#b26b00);color:var(--c-warn,#b26b00);font-weight:600}#dbSola.alt{border-color:var(--c-accent);color:var(--c-accent-text);font-weight:600}";
 function vista(html) {
   var v = $("#dbV"); if (!v) { var st = document.createElement("style"); st.textContent = STILE; document.head.appendChild(st); v = document.createElement("div"); v.id = "dbV"; document.body.appendChild(v); }
@@ -650,6 +661,12 @@ function recupero(email, fase, msg) {
 }
 
 /* ---------- avvio ---------- */
+function barraVC(nome) {   // 1/12: la barra in cima, sempre visibile, della scheda «Vedi come»
+  var b = document.createElement("div"); b.id = "dbVC"; b.setAttribute("role", "status");
+  b.innerHTML = "<b>VEDI COME</b><span>" + nome.replace(/[&<>"]/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }) + " · sola visualizzazione: qui non si salva nulla</span><button type=\"button\">Chiudi questa scheda</button>";
+  b.querySelector("button").onclick = chiudiVC; document.body.appendChild(b); document.body.classList.add("vedi-come");
+  document.title = "VEDI COME " + nome + " · " + document.title;
+}
 function caricaParti() {
   return PARTI.reduce(function (p, src) {
     return p.then(function () { return new Promise(function (ok, ko) { var s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = function () { ko(new Error("non riesco a caricare " + src)); }; document.body.appendChild(s); }); });
@@ -657,7 +674,7 @@ function caricaParti() {
 }
 function avvia() {
   attesa("Collegamento al database…");
-  var ioCod = "";
+  var ioCod = "", ioNome = "";
   return rpc("crm_collega_utente").then(function (id) {
     if (!id) { var e = new Error("Questo account non corrisponde a nessun utente attivo del CRM. Chiedi al responsabile del programma."); e.utente = true; throw e; }
     attesa("Lettura dei dati…");
@@ -670,12 +687,14 @@ function avvia() {
       var prima = ""; try { prima = SS.getItem(KS) || ""; } catch (e) {}
       var altro = T.utente.filter(function (u) { return u.codice === prima && u.attivo; })[0];
       var guidato = navigator.webdriver && /[?&]utente=/.test(location.search);   // prove automatiche: come in utenti.js, niente «dopo l'accesso» (vista Pipeline)
-      try { if (!(me.ruolo === "superadmin" && altro)) { if (prima !== ioCod && !guidato) SS.setItem("crm_dopo_login", "1"); SS.setItem(KS, ioCod); } } catch (e) {}
+      if (VC) ioNome = me.nome + (me.sigla ? " (" + me.sigla + ")" : "");
+      try { if (!(me.ruolo === "superadmin" && altro)) { if (prima !== ioCod && !guidato && !VC) SS.setItem("crm_dopo_login", "1"); SS.setItem(KS, ioCod); } } catch (e) {}
       return caricaParti();
     });
   }).then(function () {
     var v = $("#dbV"); if (v) v.remove();
     var b = document.createElement("div"); b.id = "dbSola"; b.innerHTML = "<span></span>"; document.body.appendChild(b);
+    if (VC) barraVC(ioNome);
     BASE = righe(); pronto = true; statoSalva("ok");   // la fotografia di partenza: da qui in poi si salvano le differenze
     rpc("crm_ultima_altrui").then(function (q) { ULTIMA = +q || 0; }, function () { ULTIMA = -1; });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) controllaAltri(); });
@@ -688,7 +707,7 @@ function avvia() {
   });
 }
 
-window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: false, _costruisci: costruisci,
+window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: !!VC, vediCome: VC, _costruisci: costruisci,
   /* per le prove: stato del salvataggio e salvataggio immediato */
   salvataggio: function () { return { salvati: salvati, inSospeso: inSospeso(), bloccato: SV.bloccato, inCorso: SV.inCorso }; },
   salvaOra: function () { clearTimeout(SV.timer); SV.timer = 0; salva(); }, _codici: function () { return Object.assign({}, CODICI); }, _righe: function () { return righe(); }, _differenze: function () { return differenze(BASE, righe()); } };

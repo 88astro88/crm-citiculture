@@ -1051,3 +1051,9 @@ body.login-on::after { content: "CRM Citiculture"; position: fixed; top: 18vh; l
 #titolo { display: flex; align-items: center; gap: var(--s-2); white-space: nowrap; }
 #nuovaPip { margin-left: auto; flex: none; font-weight: normal; letter-spacing: 0; }
 body.anag #nuovaPip, body.azi2 #nuovaPip { display: none; }
+
+/* 1/12: matita accanto ai nomi di aziende e contatti (anag.js, nomeEd) */
+.an-ed { white-space: nowrap; }
+button.icon.an-ed-b { width: 20px; height: 20px; margin-left: var(--s-1); vertical-align: middle; color: var(--c-text-3); }
+button.icon.an-ed-b:hover { color: var(--c-accent); }
+button.icon.an-ed-b .ic { width: 14px; height: 14px; }

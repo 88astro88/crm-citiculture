@@ -38,8 +38,8 @@ Oggi nei nostri dati ci sono solo `nome` per azienda (351) e `nome_completo` per
 |---|---|---|---|
 | origine | M (`source`), F | ✔ | tolto il valore di prova «TEST-owner-cascade» |
 | origine dettagliata (Ricerca web / lista storica / LinkedIn…) | F | ✔ | Caterina distingue «Ricerca web» e «LISTA_AGGIUNTIVA» |
-| responsabile | M (`sales_ref`/`lead_ref`) | ✔ | un utente; più collaboratori come per i deal |
-| collaboratori | M (`stakeholders`) | ✔ | |
+| responsabile | M (`sales_ref`/`lead_ref`) | ✔ | un utente; più persone a supporto come per i deal |
+| a supporto | M (`stakeholders`) | ✔ | |
 | etichette | M (`tag`) | ✔ | |
 | gruppi | M (`groups`) | ? | in Mokapen quasi certamente non usato: verificare |
 | creato il / aggiornato il / versione | M, N | ✔ | come per i deal |
@@ -97,7 +97,7 @@ Regola che già usiamo: email e telefoni **generici/centralino** non vanno sul c
 | azienda principale | M (`company_id`) | ✔ | un attributo del legame (`principale`) |
 | altre aziende collegate | M | ✔ | legame con ruolo, dal/al, attivo |
 | origine | M, F | ✔ | |
-| responsabile / collaboratori | M | ✔ | |
+| responsabile / a supporto | M | ✔ | |
 | etichette | M | ✔ | |
 | consensi privacy (4 flag) | M | ✔ | come tabella `consenso` (tipo, sì/no, data); serve per mailing |
 | creato/aggiornato/versione, codice CT-…, id Mokapen | M, N | ✔ | |
@@ -163,4 +163,4 @@ Tutto sta nel browser (`crm_anag`); non c'è ancora nessun dato oltre ai nomi ri
 
 **Creazione al volo da un'azione** (25/11): contatto con nome, cognome, azienda, ruolo; azienda con nome, tipo, settore, città, sito.
 
-**Non realizzato**: nome normalizzato e ricerca dei doppioni, unione di due schede, collaboratori, codici `AZ-…` / `CT-…`, id Mokapen, più indirizzi per azienda, posizione sulla mappa, «aggancio», ruolo del contatto nel deal, ultimo contatto e prossima scadenza calcolati dalle azioni, viste salvate, bacheca per queste aree, importazione dei dati veri (export contatti e aziende da Mokapen, file di Caterina).
+**Non realizzato**: nome normalizzato e ricerca dei doppioni, unione di due schede, persone a supporto, codici `AZ-…` / `CT-…`, id Mokapen, più indirizzi per azienda, posizione sulla mappa, «aggancio», ruolo del contatto nel deal, ultimo contatto e prossima scadenza calcolati dalle azioni, viste salvate, bacheca per queste aree, importazione dei dati veri (export contatti e aziende da Mokapen, file di Caterina).

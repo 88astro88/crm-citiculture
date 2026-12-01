@@ -192,7 +192,7 @@ function blocLeg(t, k) {
   var l = (t === "az" ? IX.byA[k] : IX.byC[k]) || [], altro = t === "az" ? "ct" : "az";
   var lbP = t === "az" ? "Referente principale" : "Azienda principale", lbA = t === "az" ? "Lavora ancora qui" : "Ci lavora ancora";
   var rows = l.map(function (y) { var o = altro === "ct" ? ST.ct[y.c] : ST.az[y.a], ok = altro === "ct" ? y.c : y.a;
-    return '<div class="leg-r" data-lk="' + esc(y.lk) + '"><div class="leg-t"><a href="#" class="lk" data-vai="' + altro + '" data-k="' + esc(ok) + '">' + esc(nomeDi(altro, o)) + '</a><button type="button" class="icon" data-rimleg="' + esc(y.lk) + '" aria-label="Scollega" title="Scollega">' + icon("x") + "</button></div>" +
+    return '<div class="leg-r" data-lk="' + esc(y.lk) + '"><div class="leg-t"><a href="#" class="lk" data-vai="' + altro + '" data-k="' + esc(ok) + '">' + esc(nomeDi(altro, o)) + '</a><button type="button" class="icon an-ed-b" data-anag-ed="' + altro + '" data-anag-k="' + esc(ok) + '" title="' + (altro === "az" ? "Modifica l'azienda" : "Modifica il contatto") + '" aria-label="' + (altro === "az" ? "Modifica l'azienda" : "Modifica il contatto") + '">' + icon("edit", "ic sm") + '</button><span class="grow"></span><button type="button" class="icon" data-rimleg="' + esc(y.lk) + '" aria-label="Scollega" title="Scollega">' + icon("x") + "</button></div>" +
       '<label class="leg-f">Ruolo<input type="text" data-lf="ruolo" value="' + esc(y.ruolo) + '" list="dlRuoli"></label>' +
       '<div class="leg-c"><label class="chk-r"><input type="checkbox" data-lf="princ"' + (y.princ ? " checked" : "") + "><span>" + lbP + '</span></label><label class="chk-r"><input type="checkbox" data-lf="att"' + (y.att ? " checked" : "") + "><span>" + lbA + "</span></label></div>" +
       '<div class="due"><label class="leg-f">Dal<input type="date" data-lf="dal" value="' + esc(y.dal) + '"></label><label class="leg-f">Al<input type="date" data-lf="al" value="' + esc(y.al) + '"></label></div></div>'; }).join("");
@@ -250,7 +250,23 @@ function apri(t, k, nuovo) {
   if (nuovo) { var n = $("#anagB input[data-f=nome]"); n && n.focus(); }
 }
 function pulisciBozza() { var r = rec(); if (r && r._bozza) { delete ST[A.aTipo][A.aperto]; salva(); } }
-dlg.addEventListener("close", function () { pulisciBozza(); A.aperto = null; disegna(); });
+dlg.addEventListener("close", function () { if (dlg.open) return; dlg.dataset.tier = "50"; pulisciBozza(); A.aperto = null; disegna(); });   // 1/12: se è già stata riaperta (matita) non si tocca; torna al livello base
+/* 1/12 (richiesta di Caterina e Paolo): matita accanto al nome di un'azienda o di un contatto, ovunque compaia (scheda del deal, pannello azione,
+   schede di aziende e contatti), per aprirne la scheda e modificarlo. La scheda si apre davanti alla finestra da cui si parte (anche il pannello azione). */
+function nomeEd(t, k) {
+  if (!k) return ""; var lab = t === "az" ? "Modifica l'azienda" : "Modifica il contatto";
+  return '<span class="an-ed">' + esc(k) + '<button type="button" class="icon an-ed-b" data-anag-ed="' + t + '" data-anag-k="' + esc(k) + '" title="' + lab + '" aria-label="' + lab + " " + esc(k) + '">' + icon("edit", "ic sm") + "</button></span>";
+}
+function nomiEd(t, ks) { return (ks || []).filter(Boolean).map(function (k) { return nomeEd(t, k); }).join(", "); }
+function modifica(t, k) {
+  sync(); if (!ST[t][k]) { toast((t === "az" ? "L'azienda" : "Il contatto") + " «" + k + "» non ha più una scheda (eliminat" + (t === "az" ? "a" : "o") + ")."); return; }
+  var c = window.dialogInCima ? dialogInCima() : null;
+  if (dlg.open && c === dlg) { apri(t, k); return; }   // dalla scheda stessa (legami): cambia solo il contenuto
+  dlg.dataset.tier = String(Math.max(50, c ? +c.dataset.tier || 50 : 50));
+  if (dlg.open) { dlg.close(); }
+  delete dlg.dataset.seq; apri(t, k);
+}
+document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-anag-ed]"); if (!b) return; e.preventDefault(); e.stopPropagation(); modifica(b.dataset.anagEd, b.dataset.anagK); }, true);
 function nuovaRiga() {
   var t = A.sez; ST.seq++; var k = "~nuovo" + ST.seq, r = t === "az" ? vuotaAz("") : vuotaCt(""); r.k = k; r.nome = ""; r._bozza = true; r.resp = ""; ST[t][k] = r; apri(t, k, true);
 }
@@ -363,7 +379,7 @@ if (window.CRM_UT) ["az", "ct"].forEach(function (t) { (ST.canc[t] || []).forEac
 window.CRM_ANAG = { stato: function () { return ST; }, altri: function (t, k) { if (!IX) indice(); return IX.altri[t][k] || 0; },   // 30/11: deal di altri responsabili (anche per le prove)
   cancellato: function (t, k) { return (ST.canc[t] || []).indexOf(k) >= 0; },   // 29/11: per il cestino
   ripristina: function (t, k, snap) { if ((ST.canc[t] || []).indexOf(k) < 0) return false; ST.canc[t] = ST.canc[t].filter(function (x) { return x !== k; }); ST[t][k] = snap || (t === "az" ? vuotaAz(k) : vuotaCt(k)); salva(); disegna(); return true; }, righe: righe, apri: apri,
-  tipiAz: TIPI_AZ,
+  tipiAz: TIPI_AZ, nomi: nomiEd, modifica: modifica,   // 1/12: nomi con la matita e apertura della scheda per modificarla
   aziende: function () { sync(); return Object.keys(ST.az).filter(function (k) { return !ST.az[k]._bozza; }).map(function (k) { return [k, nomeDi("az", ST.az[k]) || k]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "it"); }); },
   trovaAz: function (nome) { return simile("az", nome, ""); }, trovaCt: function (nome, cognome) { return simile("ct", (nome + " " + cognome).trim(), ""); },
   /* creazione al volo (da un'azione): solo i campi essenziali */

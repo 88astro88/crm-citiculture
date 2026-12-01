@@ -145,7 +145,7 @@ function diff(a, b, path, out, liv) {
   out.push({ p: path.join(" › "), a: nasc ? (a === undefined ? "" : "•••") : breve(a), b: nasc ? (b === undefined ? "" : "••• (password cambiata)") : breve(b) });
 }
 /* 30/11: con Supabase il registro lo scrive il database (db.js lo legge); qui le tabelle con il loro nome a video */
-var TAB = { deal: "Deal", deal_collaboratore: "Collaboratori dei deal", deal_azienda: "Aziende dei deal", deal_contatto: "Contatti dei deal", deal_etichetta: "Etichette dei deal",
+var TAB = { deal: "Deal", deal_collaboratore: "A supporto dei deal", deal_azienda: "Aziende dei deal", deal_contatto: "Contatti dei deal", deal_etichetta: "Etichette dei deal",
   azione: "Azioni", azione_contatto: "Contatti delle azioni", azione_azienda: "Aziende delle azioni", azione_collegamento: "Collegamenti tra azioni",
   azienda: "Aziende", contatto: "Contatti", azienda_contatto: "Legami azienda-contatto", recapito: "Recapiti", indirizzo: "Indirizzi", valutazione: "Valutazioni",
   rapporto_social: "Rapporti social", consenso: "Consensi", azienda_progetto: "Aziende per pipeline", pipeline: "Pipeline", pipeline_stato: "Stati delle pipeline",

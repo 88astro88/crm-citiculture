@@ -179,7 +179,7 @@ Rotellina **in fondo** alla colonna delle aree. Decisione di Paolo: esiste **per
 
 ### 5.8 Utenti, cestino e registro (29/11 sera)
 
-**Automatismi.** Al primo avvio il CRM chiede «Chi sei?»; poi mostra a ciascuno solo i deal che può vedere (responsabile o collaboratore, creati da lui, responsabili e non assegnati concessi dal superamministratore). Contatti e aziende li vedono tutti; nella scheda i deal degli altri compaiono solo come numero. Ogni azione nuova è firmata; ogni scrittura finisce nel registro; ogni eliminazione (deal, azione, azienda, contatto) finisce nel cestino.
+**Automatismi.** Al primo avvio il CRM chiede «Chi sei?»; poi mostra a ciascuno solo i deal che può vedere (responsabile o a supporto, creati da lui, responsabili e non assegnati concessi dal superamministratore). Contatti e aziende li vedono tutti; nella scheda i deal degli altri compaiono solo come numero. Ogni azione nuova è firmata; ogni scrittura finisce nel registro; ogni eliminazione (deal, azione, azienda, contatto) finisce nel cestino.
 
 **Interattività.** In fondo alla colonna di sinistra, dall'alto: **Cestino** (per tutti), **sigla** di chi usa il CRM (clic → Cambia password, «Vedi come…» per i superamministratori, Esci), rotellina delle Impostazioni. Dopo l'accesso con la password si parte dalla Pipeline. Il **cestino** (per tutti) si filtra per tipo, stato, periodo, testo e, per gli amministratori, per chi; «Ripristina» rimette l'elemento. **Chi** ha eliminato lo vedono solo gli amministratori, tranne quando è stato il superamministratore («il responsabile del programma»). **Utenti** (Impostazioni): elenco e scheda; il superamministratore crea, modifica e disattiva, e sceglie per ognuno quali deal vede. **Registro** (Impostazioni, solo superamministratore): chi, quando, cosa, prima e dopo, con filtri. Regole complete: `MODELLO_E_REGOLE.md` §11.
 
@@ -282,9 +282,9 @@ Per ogni oggetto: **che cos'è**, **funzioni** (cosa ci si può fare), **automat
 
 ### 7.1 Deal
 
-**Che cos'è.** Una trattativa con un'azienda per uno scopo. Sta in una sola pipeline e in uno stato di quella pipeline. Ha titolo, aziende, contatti, responsabile, collaboratori, origine, date, descrizione; dal 29/11, facoltativi, **scadenza** (solo data, ex «Data fine») e **obiettivo economico** (€). 389 importati (`DL-…`) più creati e copie (`NUOVO-…`).
+**Che cos'è.** Una trattativa con un'azienda per uno scopo. Sta in una sola pipeline e in uno stato di quella pipeline. Ha titolo, aziende, contatti, responsabile, persone a supporto, origine, date, descrizione; dal 29/11, facoltativi, **scadenza** (solo data, ex «Data fine») e **obiettivo economico** (€). 389 importati (`DL-…`) più creati e copie (`NUOVO-…`).
 
-**Funzioni.** Creare; aprire la scheda; modificare titolo, responsabile, collaboratori, origine, data fine, descrizione; cambiare stato; chiudere come vinto o perso; riaprire; mettere e togliere lo standby; spostare o duplicare in un'altra pipeline; vedere gli altri deal della stessa azienda o persona; aggiungere azioni. Non si può cancellare.
+**Funzioni.** Creare; aprire la scheda; modificare titolo, responsabile, persone a supporto, origine, data fine, descrizione; cambiare stato; chiudere come vinto o perso; riaprire; mettere e togliere lo standby; spostare o duplicare in un'altra pipeline; vedere gli altri deal della stessa azienda o persona; aggiungere azioni. Non si può cancellare.
 
 **Automatismi.**
 - **Esito** (aperto, vinto, perso): non si imposta, è il tipo dello stato.
@@ -429,7 +429,7 @@ Per ogni oggetto: **che cos'è**, **funzioni** (cosa ci si può fare), **automat
 
 ### 7.8 Utente
 
-**Che cos'è.** Oggi solo un elenco di cinque nomi con sigla, usato per responsabile, collaboratori e assegnatario. Il programma non sa chi lo sta usando.
+**Che cos'è.** Oggi solo un elenco di cinque nomi con sigla, usato per responsabile, persone a supporto e assegnatario. Il programma non sa chi lo sta usando.
 
 **Automatismi e interattività.** Nessuno. L'area Team è un'icona inerte. Fusi orari, preferenze per utente e registro di chi ha fatto cosa arrivano con il database (§9, §10).
 
@@ -577,3 +577,5 @@ Cose decise come utili ma non necessarie: si fanno quando il resto è a posto. O
 |---|---|---|---|
 | **Passaggio tra pannelli** | Quando un pannello si chiude e ne compare un altro (per esempio dopo aver salvato una nuova azione) il cambio è secco. | Un'animazione fluida tra il pannello che si chiude e quello che si apre. | Lista lavori, punto R poi voce 15; spostata qui il 29/11 da Paolo. |
 | **Scheda del deal che cambia tessera** | Con la scheda aperta, cliccando un'altra tessera la scheda salta di colpo al nuovo posto. Era previsto (20/11) che scivolasse per circa un quinto di secondo: nel codice la scheda viene posizionata due volte, prima senza animazione (in `schedaCorpo`) poi con (in `scheda`), e la prima annulla la seconda. Correzione: una riga. | Lo scivolamento previsto. | Segnalato da Claude il 29/11; Paolo: «lascia così», messo qui il 29/11. |
+
+**Aggiunta 1/12: matita su aziende e contatti.** Accanto a ogni nome di azienda o contatto nella scheda del deal, nel pannello azione e nelle schede di aziende e contatti c'è una piccola matita: apre la scheda di quell'azienda o contatto, già modificabile, davanti alla finestra da cui si parte (anche sopra il pannello azione). Esc la chiude e si torna dove si era. Aprirla non salva nulla; si salva cambiando un campo, come sempre nelle schede di aziende e contatti.

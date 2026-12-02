@@ -276,7 +276,7 @@ Offline (oggi) tutto sta nel browser e non c'è password: è un funzionamento «
 1. **Utenti** (`crm_utenti`): nome, sigla (2–3 lettere, unica), email (servirà per il login), **ruolo**, attivo/disattivato (un utente non si cancella, così il registro resta leggibile), visibilità, fuso orario (di partenza Europe/Rome), fascia oraria di lavoro. All'inizio i 5 del report Mokapen; Paolo Astrua è il superamministratore ~~e, dal 29/11 sera, anche **Caterina Massa** (decisione di Paolo; i superamministratori possono essere più di uno)~~ **Superato il 30/11 (decisione di Paolo): l'unico superamministratore è Paolo; Caterina Massa è utente** (già così nel database; la versione offline in `utenti.js` la tiene ancora superamministratrice, verrà sostituita dall'accesso con Supabase). **Dal 30/11 pipeline, stati e categorie li modifica solo il superamministratore.**
 2. **Ruoli**: **superamministratore** (fa tutto, crea e modifica gli utenti e le loro password, legge il registro; compare a tutti come «il responsabile del programma»); **amministratore** (vede le Impostazioni e la finestra Utenti senza poterla modificare, vede nel cestino chi ha eliminato cosa); **utente**.
 3. ~~**Chi sta usando il CRM**: la prima volta il programma chiede «Chi sei?»…~~ **Dal 29/11 sera, accesso con password** (uso transitorio, richiesta di Paolo): una **pagina di accesso** (utente + password) copre il CRM finché non si entra; l'accesso dura finché il browser resta aperto; **Esci** dalla sigla in basso a sinistra. **Dopo l'accesso si parte sempre dall'area Deal, vista Pipeline** (decisione di Paolo, 29/11 sera). Le password **non sono scritte da nessuna parte**: si tengono solo sale e impronta (PBKDF2-SHA256). Le prime due (PA, CM) le ha scelte Paolo; agli altri la dà un superamministratore dalla finestra Utenti; ognuno la cambia da sigla › «Cambia password» (almeno 4 caratteri). Un utente senza password non entra. Il superamministratore può **«Vedi come…»** un altro utente senza la sua password. Limite: i dati restano nel browser, quindi tiene fuori chi non ha la password ma non chi sa usare gli strumenti del browser; la protezione vera arriva con il database. Nell'indirizzo `?utente=PA` entra senza password **solo** in un browser guidato dalle prove automatiche.
-4. **Visibilità dei deal**: il superamministratore vede tutto. Ogni altro utente vede: i deal di cui è **responsabile o a supporto** e quelli che ha **creato**; i deal dei **responsabili** che il superamministratore ha scelto per lui (uno o più); i deal **non assegnati**, se il superamministratore glielo ha concesso. Un deal che non vede, per lui non esiste: elenco, pipeline, bacheca, Azioni, ricerca, conteggi, filtri. Le regole valgono dalla sua apertura successiva del CRM.
+4. *(Superato dall'1/12 sera, quando sarà implementato, dal §11.18.)* **Visibilità dei deal**: il superamministratore vede tutto. Ogni altro utente vede: i deal di cui è **responsabile o a supporto** e quelli che ha **creato**; i deal dei **responsabili** che il superamministratore ha scelto per lui (uno o più); i deal **non assegnati**, se il superamministratore glielo ha concesso. Un deal che non vede, per lui non esiste: elenco, pipeline, bacheca, Azioni, ricerca, conteggi, filtri. Le regole valgono dalla sua apertura successiva del CRM.
 5. **Contatti e aziende**: ognuno li vede **tutti**. Nella scheda, i deal che l'utente non vede compaiono solo come numero («N deal di altri responsabili»), senza dettagli. **Da fare**: le regole sulle anagrafiche che il superamministratore può mettere (**Avverti** / **Impedisci**, voce 11 della lista): tutte partono aperte, è l'amministratore che limita; con «Impedisci» basta il messaggio.
 6. **Modifiche**: ogni utente modifica tutto ciò che vede; ogni modifica resta firmata nel registro.
 7. **Firma**: ogni azione nuova (comprese le Revisioni) porta `autore` = chi l'ha registrata; ogni deal nuovo o duplicato porta `creato_da`.
@@ -304,6 +304,8 @@ Ogni utente ha un profilo che compila i suoi permessi; i permessi si possono poi
 «Non assegnati» e le pipeline dei propri deal restano sempre visibili; i deal non assegnati degli altri solo con il permesso apposito. Le categorie le gestisce solo chi gestisce tutte le pipeline.
 
 ### 11.14 Tipi di utente (30/11/2026, notte tardi, decisione di Paolo)
+> **Superato l'1/12 sera** (da implementare) dal §11.18: i preset restano come posizione di partenza, con gli interruttori del §11.18 punto 8. Descrive ancora il programma di oggi.
+
 Ogni utente ha un **tipo**: sceglierne uno compila i permessi; si possono poi cambiare a mano e il tipo diventa «Personalizzato». Il «ruolo» nella trattativa (responsabile, a supporto) è un'altra cosa e verrà dopo.
 | Tipo | Deal che vede | Pipeline che vede | Gestisce pipeline e categorie | Contatti e aziende | Utenti | Registro | Da sistemare |
 |---|---|---|---|---|---|---|---|
@@ -315,6 +317,8 @@ Ogni utente ha un **tipo**: sceglierne uno compila i permessi; si possono poi ca
 Tutti creano deal. **Registro proprio**: le azioni fatte dall'utente e quelle degli altri sulle sue cose; se le ha fatte il superamministratore si legge solo «fatta da superadmin»; i nomi dei colleghi si vedono (confermato da Paolo il 30/11). Nel cestino chi ha eliminato lo vedono Superadmin e Admin. Gli utenti di prima della 010 restano «Personalizzato» con i permessi che avevano, finché Paolo non sceglie il tipo.
 
 ### 11.15 Persone, accessi e ruolo nel deal (30/11/2026, notte tardi, decisione di Paolo)
+> **Superato l'1/12 sera** (da implementare) dal §11.18: il «controllo» diventa «l'utente gestisce più persone», «a supporto» si divide in collaboratore (Modifica) e a supporto (Vede). Descrive ancora il programma di oggi.
+
 - **Persona** (Marco, Luca, Alberto…): può essere responsabile o a supporto di un deal anche se non entra mai nel CRM (responsabile «nominale»).
 - **Accesso** (utenza): il superadmin lo associa a una persona; tipo di utente e permessi valgono quando quella persona entra.
 - **Controllo**: il superadmin dà a un'utenza il controllo di altre persone (es. l'utenza di Caterina controlla Luca, Alberto e Caterina). Sui deal di cui quelle persone sono **responsabili** l'utenza agisce da responsabile: vede e modifica. Dove sono **a supporto**, vede soltanto. Ognuno controlla sempre sé stesso; una persona può essere controllata da più utenze.
@@ -334,3 +338,124 @@ Solo il superamministratore. Apre **una scheda nuova**, in **sola visualizzazion
 5. **Azienda aggiunta a un deal che ha contatti**: si chiede a quali contatti associarla, mostrando le aziende a cui ognuno è già legato.
 6. **Nuovo deal senza azienda o senza contatto**: si chiede conferma («Sì, lo so» / «No, torno al modulo»). Con azienda e contatti non legati, si chiede l'associazione.
 7. Le risposte «no» si ricordano: la regola automatica «deal con una sola azienda → i suoi contatti sono di quell'azienda» non le scavalca.
+
+### 11.18 Accessi, utenti, persone e ruoli: modello nuovo (1/12/2026 sera, decisioni di Paolo; **da implementare**)
+
+> Supera, quando sarà implementato, i §11.4, §11.13, §11.14 e §11.15. Il diario delle decisioni, con le domande e le risposte, è nella voce 64 di `LISTA_LAVORI_CRM.md`; il piano di lavoro è nella stessa voce.
+
+**1. Le tre cose.**
+- **Utente**: chi entra nel CRM, con login. Ha **un profilo**. Gli utenti li vede e li gestisce **solo il superadmin**.
+- **Persona**: il nome che compare sui deal. **Non ha login.** Tutti gli utenti vedono tutte le persone (per invitarle); crearle, modificarle e disattivarle lo fa **solo il superadmin**. Le persone **non si eliminano**: si disattivano e restano nello storico.
+- **Ruolo**: una persona nel team di un deal: **responsabile** (uno solo, sempre presente), **collaboratore** (n), **a supporto** (n).
+
+**2. Utenti e persone.**
+1. Il legame è **molti a molti**: un utente può gestire più persone, una persona può essere gestita da più utenti.
+2. Ogni utente ha **almeno una persona**, la propria, che nasce con il suo nome e cognome.
+3. L'utente **eredita i ruoli e le eccezioni** delle persone che gestisce.
+4. Una persona senza utente (Luca, Alberto, Marco…) è solo un'etichetta, ma **va affidata a un utente** (di base il superadmin), che agisce per lei. Così ogni responsabile ha qualcuno che lo rappresenta.
+
+**3. Livelli.** **Nessuno · Vede · Modifica · Gestisce**, uguali per deal, azioni, contatti, aziende. Sono sinonimi dei ruoli: **a supporto = Vede**, **collaboratore = Modifica**, **responsabile = Gestisce**. Niente gruppi.
+- **Vede**: vede tutto del deal (dati, tutte le azioni con i dettagli, storico, contatti, aziende) e **non tocca niente**: nessun campo, casella o interruttore, né nel deal né nelle azioni.
+- **Modifica**: compila e modifica tutto il deal e le sue azioni, **cambia lo stato**. Contatti e aziende li vede, li modifica solo se il profilo glielo permette.
+- **Gestisce**: in più invita e toglie persone dal team, cambia il responsabile (indicando sempre il nuovo).
+- **Spostare un deal** in una pipeline che il proprio profilo non vede: non si può.
+- **Azioni passate e future**: nessuna differenza, perché l'eliminazione lascia traccia (cestino e azione di sistema «Azione eliminata», che non si elimina).
+
+**4. Il calcolo.** Su ogni deal il livello di un utente è **il più alto** tra:
+- quello che gli dà il **profilo** (le pipeline: A1, A2, A3);
+- quello che gli danno i **ruoli** delle persone che gestisce.
+
+Il ruolo **non è mai in peius**: alza il livello su quel deal, non toglie mai niente al profilo, e non dà funzioni del profilo (registro, Manutenzione…).
+
+**5. Eredità e corridoio.**
+- **Verso il basso**: il livello su una pipeline vale per tutti i suoi deal e le loro azioni. **Deal e azioni vanno insieme**: non si condivide una singola azione. Invitare una persona da un'azione la invita al deal.
+- **Verso l'alto (corridoio)**: chi ha accesso a un deal vede la sua pipeline **solo in lettura e solo con i deal a cui ha accesso**.
+- **Di lato**: chi ha accesso a un deal ne vede tutti i contatti e le aziende, qualunque sia la sua opzione contatti (**vince il ruolo**). Uscito dal team, non li vede più, salvo quelli creati da lui.
+
+**6. Discrezione.**
+- Ogni numero (conteggi, totali, somme) conta **solo ciò che l'utente vede**. Nelle pipeline viste in parte resta solo il conteggio dei **suoi** deal.
+- Ricerca, Agenda, area Azioni e schede di contatti e aziende contano solo il visibile. «N deal di altri responsabili» sparisce.
+- Dove l'utente può avere parte delle cose, una **«i» cerchiata** spiega al passaggio del mouse: «Questo elemento potrebbe essere interessato anche da operazioni a cui non hai accesso».
+
+**7. Pannello «Gestisci team»** (nel deal e nell'azione).
+1. Mostra il responsabile, i collaboratori e chi è a supporto. Si invita scegliendo le persone, e per ognuna c'è un comando semplice: collaboratore o a supporto.
+2. **Il responsabile** può fare tutto. Lo nomina o lo sostituisce il responsabile stesso, un Admin o il superadmin; si può togliere solo indicando prima il nuovo. **Chi crea un deal ne è il responsabile**, se non ne indica un altro.
+3. **Il collaboratore** modifica quanto il responsabile, ma **non toglie il responsabile e non invita nessuno**. Può **togliere sé stesso**.
+4. Aggiungere, togliere e cambiare il ruolo di collaboratori e a supporto lo fanno il responsabile, l'Admin e il superadmin.
+5. Il **superadmin** assegna accessi a utenti, persone, profili (**una tantum**: a chi ha quel profilo in quel momento) e ruoli. L'**Admin assegna solo ruoli**.
+
+**8. Profili.** Un preset è solo la **posizione di partenza**. I nomi restano: **Superadmin** (solo Paolo), **Admin**, **Referente**, **Utente**, **Freelance**. Se si cambia un interruttore, l'utente resta nel suo preset con il segno «modificato».
+
+| # | Interruttore | Superadmin | Admin | Referente | Utente | Freelance |
+|---|---|---|---|---|---|---|
+| A1 | Livello sulle pipeline | Gestisce tutte | Modifica tutte | Modifica le assegnate | Nessuno (solo i suoi deal) | Gestisce le proprie |
+| A2 | Pipeline che nasceranno | Gestisce | Modifica | Nessuno | Nessuno | Nessuno |
+| A3 | «Non assegnati» | Gestisce | Modifica | Nessuno | Nessuno | Nessuno |
+| A4 | Dove crea deal (nessuna parte / «Non assegnati» / pipeline che vede / tutte) | tutte | tutte | le assegnate | le assegnate | le proprie |
+| A5 | Elimina deal | sì | *da decidere* | *da decidere* | *da decidere* | *da decidere* |
+| B1 | Gestione pipeline | crea, modifica, elimina | modifica, non crea | nessuna | nessuna | le proprie (crea e modifica; gli si assegnano in Gestisce) |
+| B2 | Categorie delle pipeline | tutto | vede, assegna, crea; non modifica né cancella | no | no | no |
+| C1 | Contatti e aziende: vede (creati da lui / a cui ha accesso / tutti) | tutti | tutti | tutti | a cui ha accesso | a cui ha accesso |
+| C2 | Contatti e aziende: modifica | tutti | tutti | tutti (tutto ciò che vede) | creati da lui | *da decidere* |
+| C3 | Contatti e aziende: crea | sì | sì | sì | sì | sì |
+| C4 | Contatti e aziende: elimina | sì | sì | sì | no | *da decidere* |
+| D2 | Registro (nessuno / proprio / tutto) | tutto | proprio | proprio | proprio | proprio |
+| D3 | Cestino: vede chi ha eliminato | sì | sì | no | no | no |
+| D4 | Cestino: ripristina | sì | *da decidere* | *da decidere* | *da decidere* | *da decidere* |
+
+- **Solo del superadmin**, non sono interruttori: utenti; creare e modificare le persone; **Manutenzione** (la lista delle cose da riparare, già «Da sistemare»); esporta dati; veto e registro dei veti; elenco delle eccezioni; parete dei ruoli; «Vedi come».
+- **Le etichette dei deal** non sono un interruttore: la tabella non è usata.
+- **Fuso orario e fascia oraria** sono impostazioni personali, non permessi.
+- **Contatti e aziende importati** (Mokapen) sono del superadmin, che li può modificare; vanno segnalati. La regola «ognuno modifica i suoi» va rivista.
+
+**9. Assegnare le pipeline.**
+- Si assegnano **dalla scheda della pipeline o da quella dell'utente**.
+- **Creare una pipeline obbliga ad assegnarla**, e **creare un utente obbliga a decidere le sue pipeline**.
+- Ogni assegnazione ricorda **chi l'ha data**: quella data dal superadmin la può ridurre o togliere solo lui.
+
+**10. Parete dei ruoli.**
+- È una tabella di interruttori **uguale per tutti** che dice cosa può fare ogni ruolo: modificare i dati, cambiare lo stato, creare ed eliminare azioni, eliminare il deal, invitare, vedere lo storico.
+- La gestisce **solo il superadmin**. Ogni modifica vale per tutti i deal insieme, quindi prima di salvare il programma ne mostra l'effetto («riguarda N deal e M utenti»).
+- I valori di base sono quelli del punto 7. Quelli ancora aperti sono nella voce 64 della lista lavori.
+
+**11. Eccezioni e veto.** Il principio è **fidarsi e guidare, non impedire**.
+1. **Eccezione**: qualcuno dà a una persona un ruolo che supera il profilo del suo utente (per esempio un Freelance fatto collaboratore di un deal non suo). Creare un deal ed esserne responsabile non è un'eccezione.
+2. Le eccezioni **non si bloccano**: si registrano e compaiono nell'elenco del superadmin.
+3. Il superadmin può mettere il **veto**: la modifica viene **annullata** e torna com'era. Da quel momento solo lui può sbloccarla. Tutto resta nel registro e nel **registro dei veti**, visibile solo a lui.
+4. **Veto sulla nomina di un responsabile**: torna responsabile chi aveva fatto la nomina, che riceve il messaggio «Non è stato possibile mantenere questa modifica: «…». Rivolgiti al superadmin».
+
+**12. Casistica.**
+
+| Evento | Chi | Cosa succede, cosa resta |
+|---|---|---|
+| Crea utente | superadmin | Due strade. **Da una persona esistente**: ne eredita i campi come proposta modificabile e i ruoli. **Persona nuova**: nome e cognome obbligatori, e se esistono già il programma lo dice e propone la persona esistente. Poi preset, email e password provvisoria, pipeline. Se la persona era gestita da un altro utente, il programma chiede: «passa al nuovo utente o resta anche a Y?» (§2.1). |
+| Disattiva utente | superadmin | Non entra più. Le sue persone passano in gestione al superadmin, che può affidarle ad altri. Tutto resta alle persone e il registro resta firmato. Si può riattivare. |
+| Elimina utente | superadmin | Come «disattiva» ma non si riattiva; il programma consiglia di disattivare. Il nome resta nel registro e nelle firme. Le persone restano. |
+| Crea persona | superadmin | Nome e cognome, controllo dei doppioni, selettore per affidarla subito a un utente (facoltativo; di base il superadmin). |
+| Affida una persona a un altro utente | superadmin | Il nuovo utente eredita i ruoli; il vecchio li perde, se non li ha per altre vie. I deal non cambiano. |
+| Togli una persona a un utente | superadmin | Se è l'**unica**: non si può, e il programma lo dice: «Non puoi togliere questa persona: l'utente resterebbe senza. Puoi disattivare o eliminare l'utente». |
+| Disattiva persona | superadmin | Si indica **subito** chi la sostituisce nei deal di cui è responsabile: senza sostituto la disattivazione non avviene. Resta in tutti gli storici. |
+| Elimina persona | — | Non si può: si disattiva. |
+| Nomina, cambia o togli il responsabile | responsabile, Admin, superadmin | Si toglie solo indicando il nuovo. Storico e registro. |
+| Aggiungi, togli o cambia collaboratori e a supporto | responsabile, Admin, superadmin; il collaboratore toglie sé stesso | Chi esce perde l'accesso al deal e ai suoi contatti (salvo quelli creati da lui); il suo lavoro resta. |
+| Veto | superadmin | §11. |
+
+**13. Deal senza responsabile.** Non devono esistere: finiscono nella **Manutenzione** del superadmin. Quelli che oggi hanno già una pipeline restano dove sono, per ora.
+
+**14. Quello che vede il superadmin.**
+- Una **scheda per ogni utente e persona**: profilo, eccezioni e revisioni, e i deal in cui è responsabile, collaboratore e a supporto.
+- Gli elenchi dei deal sono **per persona**, perché i ruoli stanno sulle persone.
+- Resta «Vedi come» (§11.16).
+
+**15. Messaggi e registro.**
+- Niente notifiche vere (né email né campanella), per ora: bastano **messaggi e contatori** nel programma dove c'è la lista delle cose da riparare, più il registro. Il messaggio d'invito all'utente invitato rientra qui.
+- Il **registro** registra tutto e va **filtrato bene**: chi, persona, deal, pipeline, operazione, periodo, eccezioni, veti.
+- Da migliorare: oggi la pagina carica solo le ultime 6.000 righe, quindi i filtri vanno fatti fare al database.
+- Più avanti: un sistema di notifiche per il superadmin, per livelli, ruoli, utenti e situazioni.
+
+**16. Conversione dei dati di oggi** (alla prima applicazione).
+- La colonna `auth_id` e i permessi passano dalla persona all'utente.
+- Ogni «controllo» (`utente_visibilita`) diventa «l'utente gestisce quella persona» (Caterina gestisce Luca e Alberto).
+- Gli «a supporto» di oggi diventano **a supporto = Vede**.
+- **Marco**: si toglie l'utente, la persona resta, e le persone che controllava passano al superadmin.
+- Utenti al momento della conversione: **Paolo, Ben, Caterina**.

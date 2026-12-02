@@ -41,6 +41,7 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 | Toccare colori, spazi, componenti, temi | **`STILI.md`**: quale foglio gestisce cosa (`stile/stile-paolo.css` base e temi · `crm-colori.css` colori con un significato · `crm.css` componenti), mappa di `crm.css`, verifica di una pulizia |
 | Lanciare, capire o scrivere una prova | `GUIDA_PROVE.md` |
 | Lavorare agli utenti, all'accesso con password, alla visibilità, al registro, al cestino, all'area «Da sistemare» (oggi, offline) | `MODELLO_E_REGOLE.md` §11, `ARCHITETTURA.md` (`utenti.js`, `CRM_UT`; `dasistemare.js`, `CRM_DS`) |
+| **Nuovo modello di accessi** (utenti e persone separati, profili come posizione di partenza, ruoli responsabile / collaboratore / a supporto, corridoio, eccezioni e veto), deciso l'1/12 sera e **da implementare** | `MODELLO_E_REGOLE.md` §11.18, poi `LISTA_LAVORI_CRM.md` voce 64 (piano di implementazione, punti aperti, diario delle decisioni) |
 | Lavorare al database, a Python, a Supabase, agli utenti, al registro | `PASSAGGIO_PYTHON_SUPABASE.md`, `NOTE_PASSAGGIO_PYTHON.md`, `SCHEMA.md` |
 | Importare o aggiornare i dati da Mokapen | `ARCHITETTURA.md` §2 (`strumenti/genera_crm.py`), `SCHEMA.md` §2 e §3.7, `QUESTIONI_APERTE.md` |
 | Ragionare sulla coltivazione delle aziende (o sul Vivaio) | `COLTIVAZIONE.md` |

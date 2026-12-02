@@ -1,3 +1,6 @@
+# 2/12/2026 (voce 64): prova del MODELLO DI PRIMA degli accessi. Su uno schema con il modello nuovo (migrazioni 013-015) non si applica
+# e si ferma subito: lì valgono prova_modello_accessi.py (database) e prova_accessi_pagina.py (pagina).
+import sys
 # Prova dei profili nella PAGINA online (30/11/2026), schema «prova», transazione annullata alla fine.
 # 1. PA, finestra Utenti: il profilo «Referente» compila i permessi; cambiarne uno rende il profilo «Personalizzato»; si salva nel database
 #    con la pipeline assegnata.
@@ -13,7 +16,10 @@ QUI = os.path.dirname(os.path.abspath(__file__)); CRM = os.path.abspath(os.path.
 ESITO = os.path.join(QUI, "esito_prova_profili_pagina.txt")
 righe = ["Prova dei profili nella pagina online, schema prova - " + datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S"), ""]; errori = []
 URL = "file:///" + CRM.replace("\\", "/") + "/CRM_online.html?schema=prova&utente="
-c = collega(timeout=60); c.run("set search_path to prova"); c.run("begin"); AUTH = identita(c)
+SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "prova"   # 2/12 (voce 64): anche «collaudo»
+c = collega(timeout=60); c.run("set search_path to " + SCHEMA); c.run("begin")
+if c.run("select to_regclass('utenza') is not null")[0][0]: print("NON SI APPLICA: lo schema " + SCHEMA + " ha il modello nuovo degli accessi (013-015). Vedi prova_modello_accessi.py."); c.run("rollback"); sys.exit(0)
+AUTH = identita(c)
 
 
 def chk(nome, ok, dett=""):

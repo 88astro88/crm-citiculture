@@ -6,19 +6,21 @@
 import os, sys, json, subprocess, glob, datetime
 
 QUI = os.path.dirname(os.path.abspath(__file__))
+SCHEMA = "prova"   # 2/12 (voce 64): --schema collaudo per provare il modello nuovo degli accessi
+if "--schema" in sys.argv: i = sys.argv.index("--schema"); SCHEMA = sys.argv[i + 1]; del sys.argv[i:i + 2]
 RADICE = sys.argv[1]; NOMI = sys.argv[2:]
 ESITI = os.path.join(QUI, "esiti_online")
 os.makedirs(ESITI, exist_ok=True)
 for n in NOMI:
     try: os.remove(os.path.join(ESITI, n + ".json"))
     except OSError: pass
-env = dict(os.environ, PYTHONPATH=os.path.join(QUI, "online_shim"), CRM_ONLINE="prova", CRM_ONLINE_ESITI=ESITI, PYTHONIOENCODING="utf-8")
+env = dict(os.environ, PYTHONPATH=os.path.join(QUI, "online_shim"), CRM_ONLINE=SCHEMA, CRM_ONLINE_ESITI=ESITI, PYTHONIOENCODING="utf-8")
 r = subprocess.run([sys.executable, os.path.join(RADICE, "strumenti", "esegui_prove.py"), RADICE] + NOMI, capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=900)
 controlli = {}
 for riga in r.stdout.splitlines():
     p = riga.split(None, 2)
     if len(p) >= 2 and p[0] in ("OK", "FALLITA", "ERRORE", "ATTENZIONE") and p[1] in NOMI: controlli[p[1]] = (p[0], p[2] if len(p) > 2 else "")
-righe = ["Prove sulla pagina online, schema prova - " + datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S")]
+righe = ["Prove sulla pagina online, schema " + SCHEMA + " - " + datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S")]
 tot = {"ok": 0, "rosse": 0}
 for n in NOMI:
     e = {}

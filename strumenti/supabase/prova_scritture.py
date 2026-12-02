@@ -2,15 +2,19 @@
 # Ogni caso: si entra «come» un utente (identità finta), si chiama crm_salva come farebbe la pagina, si guarda se passa o è rifiutato.
 # Tutto in una transazione annullata alla fine. Uso: py -3 prova_scritture.py   Esito in esito_prova_scritture.txt
 import os, sys, json, uuid, datetime
-from db import collega, nascondi
+from db import collega, nascondi, dai_accesso
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 ESITO = os.path.join(QUI, "esito_prova_scritture.txt")
 righe = ["Prova delle regole di scrittura, schema prova - " + datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S"), ""]
 errori = []
-c = collega(); c.run("set search_path to prova"); c.run("begin")
+SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "prova"   # 2/12 (voce 64): anche «collaudo»
+c = collega(); c.run("set search_path to " + SCHEMA); c.run("begin")
 U = {s: {"id": i, "auth": str(uuid.uuid4())} for i, s in c.run("select id, sigla from utente")}
-for s, u in U.items(): c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=u["auth"], i=u["id"])
+for s, u in U.items(): dai_accesso(c, u["auth"], u["id"])
+# 2/12 (voce 64): col modello nuovo (013-015) LB ha un'utenza col preset Utente: crea deal solo nelle pipeline che vede (A4 «visibili»)
+# e modifica solo i contatti propri (C2 «proprie»). Valori di partenza ancora da confermare con Paolo (voce 64).
+NUOVO = c.run("select to_regclass('utenza') is not null")[0][0]
 
 
 def salva(sigla, ops):
@@ -53,10 +57,10 @@ try:
     caso("crea un deal a nome di un altro utente", False, salva("LB", [{"t": "deal", "op": "ins", "tmp": "deal:N", "v": {"titolo": "x", "pipeline_id": p_pia, "stato_id": uno("select id from pipeline_stato where pipeline_id = :p and ruolo = 'prospect'", p=p_pia)[0], "creato_da": pa}}]))
     ok, r = salva("LB", [{"t": "deal", "op": "ins", "tmp": "deal:N", "v": {"titolo": "Nuovo di LB", "pipeline_id": p_pia, "stato_id": uno("select id from pipeline_stato where pipeline_id = :p and ruolo = 'prospect'", p=p_pia)[0], "creato_da": lb, "responsabile_id": lb}},
                          {"t": "deal_contatto", "op": "ins", "v": {"deal_id": {"tmp": "deal:N"}, "contatto_id": uno("select min(id) from contatto")[0], "ordine": 0, "principale": True}}])
-    caso("crea un suo deal con un contatto, in una chiamata (codice DL- dal database)", True, (ok and str(r["tmp"]["deal:N"]["codice"]).startswith("DL-"), str(r)))
+    caso("crea un suo deal con un contatto, in una chiamata (codice DL- dal database)" + (" [modello nuovo: no, PIACENZA non la vede]" if NUOVO else ""), not NUOVO, (ok and str(r["tmp"]["deal:N"]["codice"]).startswith("DL-"), str(r)))
     caso("rinomina una pipeline (solo il superamministratore)", False, salva("LB", [{"t": "pipeline", "op": "upd", "id": p_pia, "v": {"nome": "PIACENZA 2"}}]))
     caso("si fa superamministratore", False, salva("LB", [{"t": "utente", "op": "upd", "id": lb, "v": {"ruolo": "superadmin"}}]))
-    caso("modifica un contatto (contatti e aziende: tutti)", True, salva("LB", [{"t": "contatto", "op": "upd", "id": uno("select min(id) from contatto")[0], "v": {"note": "nota di LB"}}]))
+    caso("modifica un contatto (contatti e aziende: tutti)" + (" [modello nuovo: no, solo i propri]" if NUOVO else ""), not NUOVO, salva("LB", [{"t": "contatto", "op": "upd", "id": uno("select min(id) from contatto")[0], "v": {"note": "nota di LB"}}]))
     caso("chiude un suo deal come perso SENZA motivo", False, salva("LB", [{"t": "deal", "op": "upd", "id": d_lb, "v": {"stato_id": uno("select id from pipeline_stato where pipeline_id = (select pipeline_id from deal where id = :d) and ruolo = 'fail'", d=d_lb)[0]}}]))
     caso("tutto o niente: una modifica buona + una vietata non lasciano nulla", False, salva("LB", [{"t": "deal", "op": "upd", "id": d_lb, "v": {"descrizione": "buona"}}, {"t": "pipeline", "op": "upd", "id": p_pia, "v": {"nome": "X"}}]))
     caso("…e la modifica buona infatti non c'è", True, (uno("select coalesce(descrizione, '') from deal where id = :d", d=d_lb)[0] != "buona", ""))

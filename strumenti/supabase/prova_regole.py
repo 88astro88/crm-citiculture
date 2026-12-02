@@ -2,8 +2,10 @@
 # Per ogni utente si entra nel database «come lui» (ruolo authenticated + identità di Auth finta) e si confronta ciò che vede
 # con la regola vede() di utenti.js, rifatta qui riga per riga. Tutto in una transazione che alla fine si ANNULLA.
 # Uso: py -3 prova_regole.py      Esito in esito_prova_regole.txt
+# 2/12/2026 (voce 64): prova del MODELLO DI PRIMA degli accessi. Su uno schema con il modello nuovo (migrazioni 013-015) non si applica
+# e si ferma subito: lì valgono prova_modello_accessi.py (database) e prova_accessi_pagina.py (pagina).
 import os, sys, json, uuid, datetime
-from db import collega, nascondi
+from db import collega, nascondi, dai_accesso
 
 QUI = os.path.dirname(os.path.abspath(__file__))
 ESITO = os.path.join(QUI, "esito_prova_regole.txt")
@@ -23,13 +25,15 @@ def controlla(nome, atteso, trovato):
     if not ok: errori.append(nome + ": atteso " + str(atteso) + ", trovato " + str(trovato))
 
 
-c = collega(); c.run("set search_path to prova"); c.run("begin")
+SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "prova"   # 2/12 (voce 64): anche «collaudo»
+c = collega(); c.run("set search_path to " + SCHEMA); c.run("begin")
+if c.run("select to_regclass('utenza') is not null")[0][0]: print("NON SI APPLICA: lo schema " + SCHEMA + " ha il modello nuovo degli accessi (013-015). Vedi prova_modello_accessi.py."); c.run("rollback"); sys.exit(0)
 try:
     U = {r[0]: {"id": r[0], "codice": r[1], "ruolo": r[2], "attivo": r[3]} for r in c.run("select id, codice, ruolo, attivo from utente")}
     perc = {u["codice"]: u for u in U.values()}
     # scenario di prova: identità di Auth finte; LB vede i deal di AC; MF vede i «Non assegnati»; AC è collaboratore di un deal non suo
     for u in U.values():
-        u["auth"] = str(uuid.uuid4()); c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=u["auth"], i=u["id"])
+        u["auth"] = str(uuid.uuid4()); dai_accesso(c, u["auth"], u["id"])
     c.run("insert into utente_visibilita values (:a, :b)", a=perc["U-LB"]["id"], b=perc["U-AC"]["id"])
     c.run("update utente set vede_non_assegnati = true where codice = 'U-MF'"); perc["U-MF"]["nonAss"] = True
     d0 = c.run("select id from deal where responsabile_id <> :ac and not exists (select 1 from deal_collaboratore where deal_id = deal.id) limit 1", ac=perc["U-AC"]["id"])[0][0]

@@ -12,7 +12,7 @@ if os.environ.get("CRM_ONLINE"):
     from urllib.parse import urlparse, parse_qs
     QUI = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     sys.path.insert(0, QUI)
-    from db import collega, nascondi
+    from db import collega, nascondi, dai_accesso
     import playwright.sync_api as P
 
     SCHEMA = os.environ["CRM_ONLINE"]
@@ -23,7 +23,10 @@ if os.environ.get("CRM_ONLINE"):
               "azienda": "id", "contatto": "id", "azienda_contatto": "azienda_id,contatto_id", "recapito": "id", "indirizzo": "id", "valutazione": "id",
               "rapporto_social": "utente_id,contatto_id", "consenso": "contatto_id,tipo", "azienda_progetto": "azienda_id,pipeline_id",
               "azione": "id", "azione_contatto": "azione_id,contatto_id", "azione_azienda": "azione_id,azienda_id", "azione_collegamento": "azione_id,gestisce_azione_id",
-              "azione_tipo": "ordine", "registro": "id desc"}
+              "azione_tipo": "ordine", "registro": "id desc",
+              # 2/12 (voce 64): modello nuovo degli accessi; se lo schema non ha queste tabelle la risposta è 404, come in Supabase
+              "utenza": "id", "utenza_persona": "utenza_id,persona_id", "pipeline_accesso": "utenza_id,pipeline_id", "ruolo_parete": "ruolo,permesso",
+              "messaggio": "id desc", "eccezione": "id desc"}
     S = {"c": None, "sigla": "PA", "auth": {}, "email": {}, "salvate": 0, "errori_salva": []}
 
     def db():
@@ -31,7 +34,7 @@ if os.environ.get("CRM_ONLINE"):
             c = collega(timeout=60); c.run("set search_path to " + SCHEMA); c.run("begin")
             for i, sig, em in c.run("select id, sigla, email from utente"):
                 a = str(uuid.uuid4()); S["auth"][sig] = a; S["email"][sig] = em or "prova@prova"
-                c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=a, i=i)
+                dai_accesso(c, a, i)   # 2/12 (voce 64): col modello nuovo anche l'utenza (db.py)
             c.run("savepoint browser")   # ogni browser della prova riparte da qui (come una prova offline riparte da un browser vuoto)
             S["c"] = c
         return S["c"]
@@ -85,7 +88,11 @@ if os.environ.get("CRM_ONLINE"):
                 t = m.group(1); q = {k: v[0] for k, v in parse_qs(u.query).items()}; dove = ""
                 if re.match(r"^eq\.\d+$", q.get("id", "")): dove = " where x.id = " + q["id"][3:]
                 come(c)
-                r = c.run("select coalesce(json_agg(x order by %s), '[]') from %s x%s" % (", ".join("x." + o for o in ORDINI[t].split(",")), t, dove))[0][0]
+                try: r = c.run("select coalesce(json_agg(x order by %s), '[]') from %s x%s" % (", ".join("x." + o for o in ORDINI[t].split(",")), t, dove))[0][0]
+                except Exception as e:
+                    c.run("rollback to savepoint q"); c.run("reset role")
+                    if "does not exist" in str(e): return risposta(route, 404, {"code": "PGRST205", "message": "tabella %s assente" % t})
+                    raise
                 c.run("rollback to savepoint q"); c.run("reset role")
                 return risposta(route, 200, r if isinstance(r, str) else json.dumps(r))
             return risposta(route, 404, {"message": "non previsto: " + p})

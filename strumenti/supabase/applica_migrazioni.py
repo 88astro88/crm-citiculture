@@ -3,6 +3,7 @@
 # Uso:  py -3 applica_migrazioni.py                  schema public (dati veri)
 #       py -3 applica_migrazioni.py --schema prova   schema di prova (decisione di Paolo del 30/11)
 #       … --elenco                                    dice solo cosa è fatto e cosa manca
+#       … --fino N                                    si ferma alla migrazione N compresa (2/12: per lo schema collaudo)
 import os, sys, re, glob, datetime
 from db import collega, nascondi
 
@@ -36,6 +37,8 @@ try:
     files = sorted(glob.glob(os.path.join(QUI, "migrazioni", "[0-9][0-9][0-9]_*.sql")))
     for f in files:
         nome = os.path.basename(f); n = int(nome[:3])
+        if "--fino" in sys.argv and n > int(sys.argv[sys.argv.index("--fino") + 1]):
+            righe.append("non ora    " + nome); continue
         if n in fatte:
             righe.append("già fatta  " + nome); continue
         if "--elenco" in sys.argv:

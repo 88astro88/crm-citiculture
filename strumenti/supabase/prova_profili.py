@@ -1,3 +1,6 @@
+# 2/12/2026 (voce 64): prova del MODELLO DI PRIMA degli accessi. Su uno schema con il modello nuovo (migrazioni 013-015) non si applica
+# e si ferma subito: lì valgono prova_modello_accessi.py (database) e prova_accessi_pagina.py (pagina).
+import sys
 # Prova dei profili (30/11/2026): «Freelance» e «Referente», regole del database (migrazione 009), solo sullo schema «prova».
 # Freelance (utente nuovo, come Ben): all'inizio non vede niente; crea la sua pipeline, i suoi contatti e il suo deal; vede solo i suoi;
 #   non tocca le pipeline degli altri né le categorie; non crea deal nelle pipeline che non vede.
@@ -9,7 +12,9 @@ from db import collega, nascondi
 
 QUI = os.path.dirname(os.path.abspath(__file__)); ESITO = os.path.join(QUI, "esito_prova_profili.txt")
 righe = ["Prova dei profili, schema prova - " + datetime.datetime.now().strftime("%d/%m/%Y %H:%M:%S"), ""]; errori = []
-c = collega(); c.run("set search_path to prova"); c.run("begin")
+SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "prova"   # 2/12 (voce 64): anche «collaudo»
+c = collega(); c.run("set search_path to " + SCHEMA); c.run("begin")
+if c.run("select to_regclass('utenza') is not null")[0][0]: print("NON SI APPLICA: lo schema " + SCHEMA + " ha il modello nuovo degli accessi (013-015). Vedi prova_modello_accessi.py."); c.run("rollback"); sys.exit(0)
 
 
 def come(a):

@@ -37,3 +37,14 @@ def nascondi(t):
         if x:
             t = t.replace(x, "•••")
     return t
+
+
+def dai_accesso(c, auth, persona, crea=True):
+    """Prove: dà a una persona un'identità di Auth finta (dentro la transazione della prova). Col modello nuovo degli accessi
+    (migrazioni 013-015, 2/12/2026) l'accesso è dell'utenza: si scrive anche lì, se la persona ne ha una."""
+    c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=auth, i=persona)
+    if c.run("select to_regclass('utenza') is not null")[0][0]:
+        if crea and not c.run("select 1 from utenza where persona_id = :i", i=persona):   # senza utenza: la prova gliene dà una, preset Utente
+            z = c.run("insert into utenza (persona_id, attivo, preset) select id, attivo, 'utente' from utente where id = :i returning id", i=persona)[0][0]
+            c.run("select crm_applica_preset(:z, 'utente')", z=z); c.run("insert into utenza_persona (utenza_id, persona_id) values (:z, :i) on conflict do nothing", z=z, i=persona)
+        c.run("update utenza set auth_id = cast(:a as uuid) where persona_id = :i", a=auth, i=persona)

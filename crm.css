@@ -1074,3 +1074,8 @@ button.icon.ace-x:hover { color: var(--c-danger); }
 .ace-dom { border: 1px solid var(--c-accent); background: var(--c-accent-soft, var(--c-hover)); border-radius: var(--r-m); padding: var(--s-2) var(--s-3); display: grid; gap: var(--s-2); }
 .ace-dom p { margin: 0; color: var(--c-text); }
 #nuovoChk { margin: 0; }
+
+/* 2/12 (voce 64): team del deal nella scheda (solo online, modello nuovo degli accessi): una riga per persona con il suo ruolo */
+.tm-c { display: grid; gap: var(--s-1); }
+.tm-r { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
+.tm-r select { min-width: 140px; }

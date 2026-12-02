@@ -14,7 +14,7 @@
    Nessuna libreria esterna: le chiamate a Supabase sono fetch semplici (Auth: /auth/v1, dati: /rest/v1). */
 (function () {
 "use strict";
-var VERSIONE = "db.js 2026-11-30 lettura e scrittura";
+var VERSIONE = "db.js 2026-12-02 modello nuovo degli accessi";
 var CFG = window.CRM_CONFIG || {};
 var SCHEMA = (location.search.match(/[?&]schema=([a-z_]+)/) || [])[1] || CFG.schema || "public";
 var KA = "crm_auth", KS = "crm_sessione";
@@ -25,6 +25,8 @@ var VC = (function () { var v = ""; try { v = new URLSearchParams(location.searc
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
 var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js"];
+/* 2/12 (voce 64): se il database ha il modello nuovo degli accessi (migrazioni 013-015) si carica anche accessi.js, prima di utenti.js */
+var ACC = null;
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */
 var DATI = ["crm_pipe", "crm_spostamenti", "crm_quando", "crm_campi", "crm_nuovi", "crm_sosp", "crm_chiusure", "crm_forzature", "crm_ordine",
   "crm_eliminati", "crm_utenti", "crm_utente", "crm_registro", "crm_cestino", "crm_split_v1", "crm_anag", "crm_azioni", "crm_ut_v2",
@@ -88,10 +90,19 @@ function funzione(nome, corpo) {
 }
 /* 30/11 (Paolo): il superamministratore crea l'accesso di un utente o gli dà una password nuova (funzione «crm-accessi»).
    Prima si aspetta la fine dei salvataggi: l'utente appena creato nella finestra Utenti deve essere già nel database. */
-function impostaAccesso(email, pw) {
+function attendiSalvataggio() {   // la fine dei salvataggi in corso
   return new Promise(function (ok, ko) {
     var n = 0; (function aspetta() { if (SV.bloccato) return ko(new Error("salvataggio bloccato: ricarica la pagina")); if (!inSospeso()) return ok(); if (++n > 150) return ko(new Error("salvataggio troppo lento: riprova")); setTimeout(aspetta, 100); })();
-  }).then(function () { return funzione("crm-accessi", { azione: "imposta_accesso", email: email, password: pw, schema: SCHEMA }); });
+  });
+}
+function impostaAccesso(email, pw) {
+  return attendiSalvataggio().then(function () { return funzione("crm-accessi", { azione: "imposta_accesso", email: email, password: pw, schema: SCHEMA }); });
+}
+/* 2/12 (voce 64): le scritture della finestra «Persone e accessi» del modello nuovo (utenze, persone gestite, pipeline assegnate),
+   dei messaggi e delle eccezioni: subito, in una chiamata crm_salva a sé, dopo gli altri salvataggi */
+function salvaAcc(ops) {
+  if (VC) return Promise.reject(new Error("Vedi come: sola visualizzazione"));
+  return attendiSalvataggio().then(function () { return rpc("crm_salva", { ops: ops }); });
 }
 var TABELLE = { utente: "id", utente_visibilita: "utente_id,responsabile_id", utente_pipeline: "utente_id,pipeline_id", pipeline_categoria: "ordine,id", pipeline: "ordine,id", pipeline_stato: "pipeline_id,ordine",
   deal: "id", deal_collaboratore: "deal_id,utente_id", deal_azienda: "deal_id,ordine", deal_contatto: "deal_id,ordine", deal_etichetta: "deal_id,nome",
@@ -112,6 +123,26 @@ function registroDb() {   // le ultime MAXR righe, dalla più recente (solo il s
   var righe = [];
   function pagina(da) { return rest("registro?select=*&order=id.desc", { range: da + "-" + (da + 999) }).then(function (l) { l = l || []; righe = righe.concat(l); return l.length === 1000 && righe.length < MAXR ? pagina(da + 1000) : righe.slice(0, MAXR); }); }
   return pagina(0);
+}
+
+/* 2/12 (voce 64, modello nuovo degli accessi): se il database ha le tabelle nuove (013-015) si leggono anche le utenze (la propria;
+   il superadmin tutte), le persone per cui agiscono, le pipeline assegnate, la parete dei ruoli, i messaggi e (superadmin) le eccezioni.
+   Se non le ha (schema non ancora aggiornato) la pagina resta com'era. */
+function leggiAcc(io) {
+  return tutta("utenza", "id").then(function (z) {
+    var A = { utenze: z || [], io: (z || []).filter(function (x) { return x.persona_id === io; })[0] || null, ioPersona: io };
+    var l = [tutta("utenza_persona", "utenza_id,persona_id").then(function (x) { A.up = x; }), tutta("pipeline_accesso", "utenza_id,pipeline_id").then(function (x) { A.pa = x; }),
+      tutta("ruolo_parete", "ruolo,permesso").then(function (x) { A.parete = x; }), tutta("messaggio", "id.desc").then(function (x) { A.messaggi = x; }),
+      A.io && A.io.superadmin ? tutta("eccezione", "id.desc").then(function (x) { A.eccezioni = x; }) : Promise.resolve(A.eccezioni = [])];
+    return Promise.all(l).then(function () { return A; });
+  }, function (e) { if (e.stato === 404 || /PGRST205|utenza/i.test(e.message || "")) return null; throw e; });
+}
+function preparaAcc(T) {   // i dati del modello nuovo per accessi.js (window.CRM_DB.acc)
+  var per = {}, pip = {}, dl = {};
+  T.utente.forEach(function (u) { per[u.id] = { id: u.id, codice: u.codice, nome: u.nome, sigla: u.sigla, attivo: u.attivo }; });
+  T.pipeline.forEach(function (p) { pip[p.id] = p.nome; });
+  T.deal.forEach(function (d) { dl[d.id] = { codice: d.codice, titolo: d.titolo }; });
+  window.CRM_DB.acc = Object.assign({}, ACC, { persone: per, pipNome: pip, deal: dl, na: NA_NOME });
 }
 
 /* ---------- dal database alla forma di oggi ---------- */
@@ -147,7 +178,7 @@ function costruisci(T, io) {
     /* 30/11: profilo e permessi (migrazione 009) */
     tipo: u.tipo_utente || "personalizzato", dealVis: u.deal_visibilita || "propri", pipVis: u.pipeline_visibilita || "tutte", pipGest: u.pipeline_gestione || "nessuna",
     anagVis: u.anagrafiche_visibilita || "tutte", creaDeal: u.crea_deal !== false, utentiGest: u.utenti_gestione || "nessuna", registroVis: u.registro_visibilita || "proprio",
-    daSistemare: !!u.da_sistemare, cestinoAutori: !!u.cestino_autori, accesso: !!u.auth_id,   /* 30/11 (011): la persona ha l'accesso al CRM */
+    daSistemare: !!u.da_sistemare, cestinoAutori: !!u.cestino_autori, accesso: T.utenza ? T.utenza.some(function (z) { return z.persona_id === u.id && !!z.auth_id; }) : !!u.auth_id,   /* 30/11 (011): la persona ha l'accesso al CRM */
     pipeline: (upip[u.id] || []).map(function (x) { return P[x.pipeline_id] ? P[x.pipeline_id].nome : ""; }).filter(Boolean) }; });
 
   /* deal → CRM_DATI.deals (importati da Mokapen) e crm_nuovi (creati e copie), più le chiavi sovrapposte */
@@ -164,6 +195,7 @@ function costruisci(T, io) {
     if (d.obiettivo_eur != null) x.obiettivo = Number(d.obiettivo_eur);
     if (d.creato_da) x.creato_da = codU(d.creato_da);
     if (d.copia_di_deal_id) x.copia_di = codD(d.copia_di_deal_id);
+    if (T.utenza) { var ru = {}; (collab[d.id] || []).forEach(function (r) { if (r.ruolo === "collaboratore") ru[nomeU(r.utente_id)] = "collaboratore"; }); x.ruoli = ru; }   // 2/12 (voce 64): collaboratore o a supporto
     if (d.idm) deals.push(x); else nuovi.push(x);
     quando[d.codice] = {}; quando[d.codice][p.nome] = roma(d.stato_dal);
     if (d.standby) sosp[d.codice] = d.standby_motivo || "";
@@ -444,7 +476,8 @@ function righe() {
       posizione: pos >= 0 ? pos : null, creato_da: rUc(d.creato_da), creato_il: d.creato || null, eliminato_il: null, eliminato_da: null, eliminato_motivo: null };
     if (elimX) { r.eliminato_il = stamp("deal:" + d.id, elimX.q); r.eliminato_da = rUc(elimX.u) || rUc(IO.codice); r.eliminato_motivo = nz(elimX.m); }
     R.deal[d.id] = r; var o = { r: "deal", k: d.id };
-    uniq(d.collab).forEach(function (n) { var u = rU(n); if (u) R.deal_collaboratore[d.id + "|" + u.k] = { deal_id: o, utente_id: u }; });
+    uniq(d.collab).forEach(function (n) { var u = rU(n); if (!u) return; var r = { deal_id: o, utente_id: u }; if (ACC) r.ruolo = (d.ruoli || {})[n] === "collaboratore" ? "collaboratore" : "supporto";   // 2/12 (voce 64)
+      R.deal_collaboratore[d.id + "|" + u.k] = r; });
     uniq(d.az).forEach(function (k, i) { R.deal_azienda[d.id + "|" + k] = { deal_id: o, azienda_id: { r: "azienda", k: k }, ordine: i }; });
     uniq(d.ct).forEach(function (k, i) { R.deal_contatto[d.id + "|" + k] = { deal_id: o, contatto_id: { r: "contatto", k: k }, ordine: i, principale: i === 0 }; });
     uniq(d.tag).forEach(function (t) { R.deal_etichetta[d.id + "|" + t] = { deal_id: o, nome: t }; });
@@ -525,6 +558,23 @@ function differenze(B, N) {
       if (Object.keys(rimanda).length) dopo.push(b ? { t: t, op: "upd", id: ID[t][k], v: rimanda } : { t: t, op: "upd", idtmp: t + ":" + k, v: rimanda });
     });
   });
+  /* 2/12 (voce 64): chi passa la mano si aggiunge PRIMA al team (come collaboratore) e POI cambia il responsabile: le regole di lettura del
+     database non vedrebbero, nella stessa istruzione, la riga che si aggiunge da solo. Quindi le aggiunte al team di quei deal vanno prima. */
+  var passa = {}; ops.forEach(function (o) { if (o.t === "deal" && o.op === "upd" && o.v && Object.prototype.hasOwnProperty.call(o.v, "responsabile_id")) passa[o.id] = 1; });
+  if (Object.keys(passa).length) {
+    var primaOps = [], resto = [];
+    ops.forEach(function (o) { var did = o.t === "deal_collaboratore" ? (o.op === "ins" ? o.v.deal_id : o.k && o.k.deal_id) : null; (typeof did === "number" && passa[did] ? primaOps : resto).push(o); });
+    ops = primaOps.concat(resto);
+  }
+  /* 2/12 notte (Paolo): «Disconnettimi». Chi passa la mano e non resta nel team: il database non lascia cambiare il responsabile di un deal
+     che poi non si vedrebbe più. Quindi, in questa stessa chiamata: si aggiunge a supporto (prima), cambia il responsabile, si toglie (alla fine). */
+  var via = [];
+  if (window.CRM_ACC && CRM_ACC.miaCod) Object.keys(N.deal).forEach(function (k) {
+    var b = B.deal[k], n = N.deal[k], vr = b && b.responsabile_id;
+    if (!vr || !vr.k || uguali(vr, n.responsabile_id) || !(ID.deal && ID.deal[k]) || !CRM_ACC.miaCod(vr.k) || N.deal_collaboratore[k + "|" + vr.k]) return;
+    var uid = valore("utente_id", vr); if (typeof uid === "number") via.push({ deal_id: ID.deal[k], utente_id: uid });
+  });
+  if (via.length) ops = via.map(function (x) { return { t: "deal_collaboratore", op: "ins", v: { deal_id: x.deal_id, utente_id: x.utente_id, ruolo: "supporto" } }; }).concat(ops);
   ops = ops.concat(dopo);
   TAB_ORD.slice().reverse().forEach(function (t) {
     Object.keys(B[t]).forEach(function (k) {
@@ -534,7 +584,7 @@ function differenze(B, N) {
     });
   });
   if (errRif.length) { var e = new Error("riferimenti non risolti: " + errRif.slice(0, 5).join(", ")); throw e; }
-  return ops;
+  return ops.concat(via.map(function (x) { return { t: "deal_collaboratore", op: "del", v: x }; }));
 }
 
 /* Salvataggio: dopo ogni gesto, una chiamata sola; una alla volta */
@@ -668,7 +718,7 @@ function barraVC(nome) {   // 1/12: la barra in cima, sempre visibile, della sch
   document.title = "VEDI COME " + nome + " · " + document.title;
 }
 function caricaParti() {
-  return PARTI.reduce(function (p, src) {
+  return (ACC ? PARTI.slice(0, 1).concat(["accessi.js"], PARTI.slice(1)) : PARTI).reduce(function (p, src) {
     return p.then(function () { return new Promise(function (ok, ko) { var s = document.createElement("script"); s.src = src; s.async = false; s.onload = ok; s.onerror = function () { ko(new Error("non riesco a caricare " + src)); }; document.body.appendChild(s); }); });
   }, Promise.resolve());
 }
@@ -678,17 +728,23 @@ function avvia() {
   return rpc("crm_collega_utente").then(function (id) {
     if (!id) { var e = new Error("Questo account non corrisponde a nessun utente attivo del CRM. Chiedi al responsabile del programma."); e.utente = true; throw e; }
     attesa("Lettura dei dati…");
-    return rest("utente?select=ruolo&id=eq." + id).then(function (r) { return leggiTutto(r && r[0] ? r[0].ruolo : ""); }).then(function (T) {
+    return leggiAcc(id).then(function (acc) {
+      ACC = acc; if (acc) return acc.io && acc.io.superadmin ? "superadmin" : "";   // 2/12 (voce 64): chi è il superadmin lo dice l'utenza
+      return rest("utente?select=ruolo&id=eq." + id).then(function (r) { return r && r[0] ? r[0].ruolo : ""; });
+    }).then(leggiTutto).then(function (T) {
       var me = T.utente.filter(function (u) { return u.id === id; })[0]; ioCod = me.codice;
+      if (ACC) T.utenza = ACC.utenze;
       costruisci(T, me);
       preparaId(T, me);
+      if (ACC) preparaAcc(T);
       installaMemoria();
       /* chi usa il CRM: chi è entrato. Il superamministratore può «Vedi come…» un altro utente (utenti.js), che resta finché non esce. */
       var prima = ""; try { prima = SS.getItem(KS) || ""; } catch (e) {}
       var altro = T.utente.filter(function (u) { return u.codice === prima && u.attivo; })[0];
       var guidato = navigator.webdriver && /[?&]utente=/.test(location.search);   // prove automatiche: come in utenti.js, niente «dopo l'accesso» (vista Pipeline)
       if (VC) ioNome = me.nome + (me.sigla ? " (" + me.sigla + ")" : "");
-      try { if (!(me.ruolo === "superadmin" && altro)) { if (prima !== ioCod && !guidato && !VC) SS.setItem("crm_dopo_login", "1"); SS.setItem(KS, ioCod); } } catch (e) {}
+      var sup = ACC ? !!(ACC.io && ACC.io.superadmin) : me.ruolo === "superadmin";
+      try { if (!(sup && altro)) { if (prima !== ioCod && !guidato && !VC) SS.setItem("crm_dopo_login", "1"); SS.setItem(KS, ioCod); } } catch (e) {}
       return caricaParti();
     });
   }).then(function () {
@@ -708,6 +764,8 @@ function avvia() {
 }
 
 window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: !!VC, vediCome: VC, _costruisci: costruisci,
+  /* 2/12 (voce 64): per accessi.js */
+  attendiSalvataggio: attendiSalvataggio, salvaAcc: salvaAcc, rpc: rpc, idDi: function (t, k) { return (ID[t] || {})[k] || null; }, ricarica: function () { statoSalva("altri"); },
   /* per le prove: stato del salvataggio e salvataggio immediato */
   salvataggio: function () { return { salvati: salvati, inSospeso: inSospeso(), bloccato: SV.bloccato, inCorso: SV.inCorso }; },
   salvaOra: function () { clearTimeout(SV.timer); SV.timer = 0; salva(); }, _codici: function () { return Object.assign({}, CODICI); }, _righe: function () { return righe(); }, _differenze: function () { return differenze(BASE, righe()); } };

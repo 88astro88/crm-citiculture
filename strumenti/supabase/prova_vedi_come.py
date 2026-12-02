@@ -3,7 +3,7 @@
 # Controlla anche: scritture rifiutate con l'intestazione; un utente non superadmin che manda l'intestazione viene respinto.
 # Uso: py -3 prova_vedi_come.py [--schema prova]
 import sys, json, uuid
-from db import collega, nascondi
+from db import collega, nascondi, dai_accesso
 
 SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "public"
 TAB = ["pipeline", "pipeline_stato", "deal", "deal_collaboratore", "deal_azienda", "deal_contatto", "deal_etichetta", "azione", "azione_collegamento",
@@ -14,7 +14,7 @@ try:
     c.run("set search_path to " + SCHEMA); c.run("begin")
     AUTH = {}
     for i, s in c.run("select id, sigla from utente"):
-        AUTH[s] = str(uuid.uuid4()); c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=AUTH[s], i=i)
+        AUTH[s] = str(uuid.uuid4()); dai_accesso(c, AUTH[s], i)
     sup = c.run("select sigla from utente where ruolo = 'superadmin' and attivo order by id limit 1")[0][0]
     persone = c.run("select sigla, codice, ruolo from utente where attivo order by id")
 

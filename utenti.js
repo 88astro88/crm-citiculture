@@ -72,19 +72,24 @@ try { LS.removeItem(KI); } catch (e) {}
 try { if (cur && SS.getItem("crm_dopo_login")) { SS.removeItem("crm_dopo_login"); _set.call(LS, "crm_area", "deal"); var vz = leggi("crm_vista", {}); vz.vista = "pipeline"; scriviZitto("crm_vista", vz); } } catch (e) {}   // la scelta senza password del primo giro non vale più
 if (!byId(cur) || !byId(cur).attivo) cur = "";
 function io() { return byId(cur); }
+/* 2/12 (voce 64): online con il modello nuovo degli accessi (migrazioni 013-015) i permessi li calcola accessi.js (CRM_ACC), come il database.
+   Le funzioni qui sotto passano la mano a CRM_ACC per chi sta usando il CRM; offline (o su un database non ancora aggiornato) restano come sono. */
+var ACC = window.CRM_ACC || null;
+function mio(u) { return u === undefined || u === io(); }
 function haAccesso(u) { return !!u && (window.CRM_DB ? !!u.accesso : !!u.pw); }   // 30/11 (011): la persona ha un'utenza (online: account di Supabase; offline: password)
 /* 30/11 (profili): cosa può fare chi usa il CRM. p undefined = qualcosa (almeno le proprie); p null = una pipeline nuova */
 function puoPipeline(p) {
+  if (ACC) return ACC.puoPipeline(p);
   var u = io(); if (!u) return false; if (u.ruolo === "superadmin") return true; var g = perm(u).pipGest;
   if (g === "tutte") return true; if (g !== "proprie") return false;
   return p === undefined || p === null || (p !== NA_PIPE && creatorePip(p) === u.id);
 }
-function puoCategorie() { var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).pipGest === "tutte"); }
-function puoCreareDeal() { var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).creaDeal); }
-function isSuper(u) { u = u === undefined ? io() : u; return !!u && u.ruolo === "superadmin"; }
-function isAdmin(u) { u = u === undefined ? io() : u; return !!u && (u.ruolo === "superadmin" || perm(u).utentiGest !== "nessuna"); }   // 30/11: chi vede almeno gli utenti
-function puoDaSistemare() { var u = io(); return !!u && perm(u).daSistemare; }
-function vedeAutori() { var u = io(); return !!u && perm(u).cestinoAutori; }   // nel cestino vede chi ha eliminato
+function puoCategorie() { if (ACC) return ACC.puoCategorie(); var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).pipGest === "tutte"); }
+function puoCreareDeal() { if (ACC) return ACC.puoCreareDeal(); var u = io(); return !!u && (u.ruolo === "superadmin" || perm(u).creaDeal); }
+function isSuper(u) { if (ACC && mio(u)) return ACC.isSuper(); u = u === undefined ? io() : u; return !!u && u.ruolo === "superadmin"; }
+function isAdmin(u) { if (ACC && mio(u)) return ACC.isAdmin(); u = u === undefined ? io() : u; return !!u && (u.ruolo === "superadmin" || perm(u).utentiGest !== "nessuna"); }   // 30/11: chi vede almeno gli utenti
+function puoDaSistemare() { if (ACC) return ACC.puoDaSistemare(); var u = io(); return !!u && perm(u).daSistemare; }
+function vedeAutori() { if (ACC) return ACC.vedeAutori(); var u = io(); return !!u && perm(u).cestinoAutori; }   // nel cestino vede chi ha eliminato
 
 /* ---- visibilità dei deal. Il superamministratore vede tutto. Gli altri vedono: i deal di cui sono responsabili o collaboratori o che hanno creato;
    i deal dei responsabili che il superamministratore ha scelto per loro («vede»); i deal non assegnati, se ha acceso «Non assegnati».
@@ -95,6 +100,7 @@ function pipConcessa(u, p) {   // 30/11: pipeline concessa dai permessi (senza �
   return x.pipVis === "tutte" ? true : x.pipVis === "assegnate" ? x.pipeline.indexOf(p) >= 0 : creatorePip(p) === u.id;
 }
 function vede(d, u) {
+  if (ACC && mio(u)) return ACC.vede(d);
   u = u === undefined ? io() : u; if (!u || !d) return false; if (u.ruolo === "superadmin") return true;
   if (perm(u).dealVis === "tutti") return true;
   if (d.resp === u.nome || (d.collab || []).indexOf(u.nome) >= 0 || (d.creato_da && d.creato_da === u.id)) return true;
@@ -113,6 +119,7 @@ function controllati(u) { return [u.nome].concat((u.vede || []).map(function (s)
 function appena(q) { var t = q ? new Date(String(q).replace(" ", "T")).getTime() : NaN; return !isNaN(t) && Date.now() - t < 10 * 60000; }
 function modifica(d, u) {
   if (window.CRM_DB && CRM_DB.solaLettura) return false;   // 1/12: scheda «Vedi come», sola visualizzazione
+  if (ACC && mio(u)) return ACC.modifica(d);
   u = u === undefined ? io() : u; if (!u || !d) return false; if (u.ruolo === "superadmin") return true;
   var x = perm(u); if (x.dealVis === "tutti") return true;
   if (d.resp && controllati(u).indexOf(d.resp) >= 0) return true;
@@ -197,7 +204,7 @@ if (rCest) { rCest.innerHTML = icon("trash"); rCest.addEventListener("click", fu
 function disegnaIo() {
   var u = io(); if (!rIo) return;
   rIo.innerHTML = '<span class="io-sig">' + esc(u ? u.sigla : "?") + "</span>";
-  rIo.title = u ? u.nome + " · " + nomeTipo(u) + " (clic: password, il mio registro, esci)" : "Scegli chi sei";
+  rIo.title = u ? u.nome + " · " + (ACC ? ACC.nomeProfilo() : nomeTipo(u)) + " (clic: password, il mio registro, esci)" : "Scegli chi sei";
   rIo.setAttribute("aria-label", rIo.title);
   if (rImp) {
     if (isAdmin() || puoDaSistemare()) { rImp.removeAttribute("aria-disabled"); rImp.title = "Impostazioni"; }
@@ -223,19 +230,22 @@ function vediCome(x) {
   window.open(u.toString(), "_blank", "noopener");
 }
 if (rIo) rIo.addEventListener("click", function (e) {
-  var u = io(), att = U.filter(function (x) { return x.attivo && x.id !== cur; });
+  var u = io(), att = U.filter(function (x) { return x.attivo && x.id !== cur && (!ACC || ACC.conUtenza(x.id)); });   // 2/12: «Vedi come» solo chi ha un'utenza
   if (!u) { apriLogin(); return; }
-  var v = [{ icon: "edit", label: "Cambia password", run: apriPw }];   // il Cestino ha la sua icona, sopra la sigla (29/11 sera)
-  if (!isSuper()) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
+  var v = [{ icon: "edit", label: "Cambia password", run: apriPw }];
+  if (ACC) v.unshift({ icon: "alert", label: "Messaggi", hint: ACC.nonLetti() ? String(ACC.nonLetti()) + " nuovi" : "", run: ACC.apriMessaggi });   // 2/12 (voce 64): inviti nei deal, veti   // il Cestino ha la sua icona, sopra la sigla (29/11 sera)
+  if (!isSuper() && !(ACC && ACC.registro() === "nessuno")) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
   if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: window.CRM_DB ? "in una scheda nuova, sola visualizzazione" : "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { vediCome(x); } }; }) });
   v.push("-", { icon: "x", label: "Esci", run: esci });
-  openMenu(e, { text: u.nome, tag: nomeTipo(u).toUpperCase() }, v);
+  openMenu(e, { text: u.nome, tag: (ACC ? ACC.nomeProfilo() : nomeTipo(u)).toUpperCase() }, v);
 });
 if (rImp) rImp.addEventListener("click", function (e) {
   if (!isAdmin() && !puoDaSistemare()) return;
   openMenu(e, "Impostazioni", [
     puoDaSistemare() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
-    isAdmin() ? { icon: "persone", label: "Persone e accessi", run: apriUt } : null,
+    (ACC ? isSuper() : isAdmin()) ? { icon: "persone", label: "Persone e accessi", run: apriUt } : null,
+    ACC && isSuper() ? { icon: "alert", label: "Eccezioni", hint: ACC.eccAperte() ? String(ACC.eccAperte()) + " da vedere" : "", run: ACC.apriEccezioni } : null,   // 2/12 (voce 64)
+    ACC && isSuper() ? { icon: "eye", label: "Da controllare", hint: "contatti e aziende cambiati da altri", run: ACC.apriControllo } : null,   // 2/12 notte: solo consultazione
     isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },
     isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Il mio registro", hint: "dal menu della sigla", run: apriReg }
@@ -301,7 +311,7 @@ if (chiD) {
 
 /* Utenti: elenco + scheda. Gli amministratori la vedono; solo il superamministratore modifica, crea e disattiva. */
 var utD = $("#utD"), UT = { sel: "", bozza: null };
-function apriUt() { if (!isAdmin()) return; UT.sel = UT.sel || cur; UT.bozza = null; disegnaUt(); if (!utD.open) { utD.classList.add("center"); openDialog(utD); } }
+function apriUt() { if (ACC) { ACC.apriUtenti(); return; } if (!isAdmin()) return; UT.sel = UT.sel || cur; UT.bozza = null; disegnaUt(); if (!utD.open) { utD.classList.add("center"); openDialog(utD); } }
 function disegnaUt() {
   var ed = isSuper(), x = UT.bozza || byId(UT.sel) || U[0];
   /* 30/11 notte tardi (011): sono PERSONE; l'accesso al CRM (utenza) è un'altra cosa, che il superadmin associa a una persona */
@@ -457,6 +467,7 @@ function disegnaCest() {
     '<label>Dal<input type="date" data-cs="da" value="' + esc(CS.da) + '"></label><label>Al<input type="date" data-cs="a" value="' + esc(CS.a) + '"></label>' +
     '<label class="grow">Cerca<input type="search" data-cs="t" value="' + esc(CS.t) + '" placeholder="nome, motivo…"></label></div>' +
     '<p class="hint">' + l.length + (l.length === 1 ? " elemento" : " elementi") + "." + (adm ? "" : " Chi ha eliminato un elemento lo vedono solo gli amministratori, tranne quando è stato il responsabile del programma.") + "</p>" +
+    (ACC && isSuper() && window.CRM_DB && CRM_DB.rpc ? '<p><button type="button" class="small danger" id="cesSvuota">' + icon("trash", "ic sm") + " Svuota cestino</button> <span class=\"hint\">Solo tu: elimina per sempre tutto ciò che è nel cestino. Resta il registro.</span></p>" : "") +   // 2/12 notte (Paolo)
     '<div class="reg-w"><table class="reg-t ces-t"><thead><tr><th>Tipo</th><th>Elemento</th><th>Eliminato il</th><th>Da</th><th>Motivo</th><th>Stato</th><th></th></tr></thead><tbody>' +
     (l.map(function (x) {
       return "<tr><td>" + esc(TIPI[x.tipo] || x.tipo) + "</td><td>" + esc(x.t || x.rif) + "</td><td>" + esc(itDT(x.q)) + "</td><td>" + esc(chiTesto(x.u) || "—") + '</td><td class="reg-v">' + esc(x.m || "—") + "</td><td>" +
@@ -464,6 +475,15 @@ function disegnaCest() {
         (x.stato === "cestino" ? '<button type="button" class="small" data-rip="' + esc(x.id) + '">' + icon("undo", "ic sm") + " Ripristina</button>" : "") + "</td></tr>"; }).join("") || '<tr><td colspan="7" class="hint">Il cestino è vuoto.</td></tr>') +
     "</tbody></table></div>";
   $("#cesB").innerHTML = h;
+}
+/* 2/12 notte (Paolo): il cestino lo svuota solo il superadmin, e svuotare è un'eliminazione DEFINITIVA (crm_svuota_cestino, 015) */
+function svuotaCest() {
+  if (!(ACC && isSuper()) || !window.CRM_DB || !CRM_DB.rpc) return;
+  if (!confirm("Svuotare il cestino?\n\nDeal, azioni, aziende e contatti eliminati spariscono PER SEMPRE dal database: non si potranno più ripristinare. Resta solo la traccia nel registro.")) return;
+  CRM_DB.attendiSalvataggio().then(function () { return CRM_DB.rpc("crm_svuota_cestino", {}); }).then(function (r) {
+    r = r || {}; toast("Cestino svuotato: " + (r.deal || 0) + " deal, " + (r.azioni || 0) + " azioni, " + (r.aziende || 0) + " aziende, " + (r.contatti || 0) + " contatti. Ricarico…", null, 6000);
+    setTimeout(function () { location.reload(); }, 1500);
+  }, function (e) { toast("Il cestino non è stato svuotato: " + (e && e.message || e), null, 10000); });
 }
 function ripristina(id) {
   var x = C.filter(function (y) { return y.id === id; })[0]; if (!x || x.stato !== "cestino") return; var ok = false;
@@ -475,7 +495,7 @@ function ripristina(id) {
 }
 if (cesD) {
   $("#cesB").addEventListener("input", function (e) { var k = e.target.dataset.cs; if (!k) return; CS[k] = e.target.value; disegnaCest(); var n = $('#cesB [data-cs="' + k + '"]'); if (n && n.type === "search") { n.focus(); n.setSelectionRange(n.value.length, n.value.length); } });
-  $("#cesB").addEventListener("click", function (e) { var b = e.target.closest("[data-rip]"); if (b) ripristina(b.dataset.rip); });
+  $("#cesB").addEventListener("click", function (e) { var b = e.target.closest("[data-rip]"); if (b) ripristina(b.dataset.rip); if (e.target.closest("#cesSvuota")) svuotaCest(); });
   cesD.tryClose = function () { cesD.close(); };
 }
 [["#utX", utD], ["#regX", regD], ["#cesX", cesD]].forEach(function (p) { var b = $(p[0]); if (b && p[1]) { b.innerHTML = icon("x"); b.addEventListener("click", function () { p[1].close(); }); makeDraggable(p[1]); } });
@@ -487,6 +507,8 @@ window.CRM_UT = { puoPipeline: puoPipeline, puoCategorie: puoCategorie, puoCrear
   esporta: esporta, esci: esci, io: io, ioId: function () { return cur; }, utenti: function () { return U.slice(); }, byId: byId, perSigla: perSigla, perNome: perNome,
   isSuper: function () { return isSuper(); }, isAdmin: function () { return isAdmin(); }, vede: function (d) { return vede(d); }, modifica: function (d) { return modifica(d); }, solaLettura: function (d) { return !!d && !modifica(d); }, nonAssegnato: nonAssegnato,
   cestina: cestina, annullaCest: annullaCest, haRif: haRif, chiTesto: chiTesto, registro: function () { return R.slice(); }, cestino: function () { return C.slice(); },
-  apriCestino: apriCest, apriUtenti: apriUt, apriRegistro: apriReg, RUOLI: RUOLI
+  apriCestino: apriCest, apriUtenti: apriUt, apriRegistro: apriReg, RUOLI: RUOLI,
+  /* 2/12 (voce 64): per accessi.js (le persone si salvano come sempre, dalla chiave crm_utenti) */
+  _U: function () { return U; }, _salvaU: salvaU, ridisegnaIo: disegnaIo
 };
 })();

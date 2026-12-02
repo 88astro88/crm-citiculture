@@ -5,7 +5,7 @@
 import os, sys, json, uuid, re, datetime
 from urllib.parse import urlparse, parse_qs
 from playwright.sync_api import sync_playwright
-from db import collega, nascondi
+from db import collega, nascondi, dai_accesso
 
 QUI = os.path.dirname(os.path.abspath(__file__)); CRM = os.path.abspath(os.path.join(QUI, "..", ".."))
 ESITO = os.path.join(QUI, "esito_prova_accessi.txt")
@@ -16,10 +16,11 @@ ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "utente_pipeline": "
           "rapporto_social": "utente_id,contatto_id", "consenso": "contatto_id,tipo", "azienda_progetto": "azienda_id,pipeline_id",
           "azione": "id", "azione_contatto": "azione_id,contatto_id", "azione_azienda": "azione_id,azienda_id", "azione_collegamento": "azione_id,gestisce_azione_id",
           "azione_tipo": "ordine", "registro": "id desc"}
-c = collega(timeout=60); c.run("set search_path to prova"); c.run("begin")
+SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "prova"   # 2/12 (voce 64): anche «collaudo»
+c = collega(timeout=60); c.run("set search_path to " + SCHEMA); c.run("begin")
 AUTH = {}
 for i, s in c.run("select id, sigla from utente"):
-    AUTH[s] = str(uuid.uuid4()); c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=AUTH[s], i=i)
+    AUTH[s] = str(uuid.uuid4()); dai_accesso(c, AUTH[s], i)
 VISTO = {"recover": [], "verify": [], "user": [], "funzione": []}
 CODICE = "246810"
 

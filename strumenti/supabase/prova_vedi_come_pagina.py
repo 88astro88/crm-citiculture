@@ -18,7 +18,9 @@ c = collega(timeout=120); c.run("set search_path to " + SCHEMA); c.run("begin")
 try:
     AUTH = identita(c)
     sup = c.run("select sigla from utente where ruolo = 'superadmin' and attivo order by id limit 1")[0][0]
-    persone = c.run("select sigla, codice, nome from utente where attivo and ruolo <> 'superadmin' order by id")
+    # 2/12 (voce 64): col modello nuovo (013-015) «Vedi come» vale per chi ha un'utenza attiva
+    persone = c.run("""select sigla, codice, nome from utente u where attivo and ruolo <> 'superadmin'
+                       and (to_regclass('utenza') is null or exists (select 1 from utenza z where z.persona_id = u.id and z.attivo and not z.superadmin)) order by id""")
     with sync_playwright() as pw:
         br = pw.chromium.launch()
         def pagina(sigla, url):

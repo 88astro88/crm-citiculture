@@ -5,22 +5,26 @@
 #   stato = {"sigla": "PA"}; ctx.route("https://*.supabase.co/**", servitore(c, AUTH, stato, visto))
 import json, re, uuid
 from urllib.parse import urlparse, parse_qs
-from db import nascondi
+from db import nascondi, dai_accesso
 
 ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "utente_pipeline": "utente_id,pipeline_id", "pipeline_categoria": "ordine,id", "pipeline": "ordine,id",
           "pipeline_stato": "pipeline_id,ordine", "deal": "id", "deal_collaboratore": "deal_id,utente_id", "deal_azienda": "deal_id,ordine", "deal_contatto": "deal_id,ordine",
           "deal_etichetta": "deal_id,nome", "azienda": "id", "contatto": "id", "azienda_contatto": "azienda_id,contatto_id", "recapito": "id", "indirizzo": "id",
           "valutazione": "id", "rapporto_social": "utente_id,contatto_id", "consenso": "contatto_id,tipo", "azienda_progetto": "azienda_id,pipeline_id",
           "azione": "id", "azione_contatto": "azione_id,contatto_id", "azione_azienda": "azione_id,azienda_id", "azione_collegamento": "azione_id,gestisce_azione_id",
-          "azione_tipo": "ordine", "registro": "id desc"}
+          "azione_tipo": "ordine", "registro": "id desc",
+          # 2/12 (voce 64): tabelle del modello nuovo degli accessi; se lo schema non le ha, la risposta è 404 come in Supabase
+          "utenza": "id", "utenza_persona": "utenza_id,persona_id", "pipeline_accesso": "utenza_id,pipeline_id", "ruolo_parete": "ruolo,permesso",
+          "messaggio": "id desc", "eccezione": "id desc"}
+SCRIVONO = ("crm_salva", "crm_veto", "crm_sblocca", "crm_svuota_cestino")   # funzioni che scrivono: il loro effetto resta (dentro la transazione della prova)
 SESSIONE = "localStorage.setItem('crm_auth', JSON.stringify({access_token:'f',refresh_token:'f',expires_at:4102444800,email:'x@x'}))"
 
 
-def identita(c):
+def identita(c, crea=True):
     """Un'identità di Auth finta per ogni utente dello schema prova (dentro la transazione)."""
     a = {}
-    for i, s in c.run("select id, sigla from utente"):
-        a[s] = str(uuid.uuid4()); c.run("update utente set auth_id = cast(:a as uuid) where id = :i", a=a[s], i=i)
+    for i, s in c.run("select id, sigla from utente"):   # 2/12 (voce 64): col modello nuovo anche l'utenza (db.dai_accesso)
+        a[s] = str(uuid.uuid4()); dai_accesso(c, a[s], i, crea)
     return a
 
 
@@ -48,6 +52,9 @@ def servitore(c, AUTH, stato, visto=None):
                 try:
                     if f == "crm_salva":
                         r = c.run("select crm_salva(cast(:j as jsonb))", j=json.dumps(corpo.get("ops", [])))[0][0]; c.run("release savepoint q"); visto.setdefault("salva", []).append(corpo)
+                    elif f in SCRIVONO:   # con argomenti per nome (crm_veto, crm_sblocca)
+                        arg = {k: v for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
+                        r = c.run("select %s(%s)" % (f, ", ".join("%s => :%s" % (k, k) for k in arg)), **arg)[0][0]; c.run("release savepoint q"); visto.setdefault(f, []).append(corpo)
                     elif f in ("crm_deal_altri", "crm_cestino_ripristini", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
                     else: r = c.run("select %s()" % f)[0][0]; c.run("rollback to savepoint q")
                     c.run("reset role")
@@ -60,7 +67,12 @@ def servitore(c, AUTH, stato, visto=None):
             m = re.match(r"^/rest/v1/([a-z_]+)$", p)
             if m and m.group(1) in ORDINI:
                 t = m.group(1); q = {k: v[0] for k, v in parse_qs(u.query).items()}; dove = " where x.id = " + q["id"][3:] if re.match(r"^eq\.\d+$", q.get("id", "")) else ""
-                come(); r = c.run("select coalesce(json_agg(x order by %s), '[]') from %s x%s" % (", ".join("x." + o for o in ORDINI[t].split(",")), t, dove))[0][0]
+                come()
+                try: r = c.run("select coalesce(json_agg(x order by %s), '[]') from %s x%s" % (", ".join("x." + o for o in ORDINI[t].split(",")), t, dove))[0][0]
+                except Exception as e:
+                    c.run("rollback to savepoint q"); c.run("reset role")
+                    if "does not exist" in str(e): return ok({"message": "tabella %s assente" % t, "code": "PGRST205"}, 404)
+                    raise
                 c.run("rollback to savepoint q"); c.run("reset role"); return ok(r if isinstance(r, str) else json.dumps(r))
             ok({"message": "non previsto"}, 404)
         except Exception as e:

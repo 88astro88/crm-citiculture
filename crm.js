@@ -92,7 +92,7 @@ function forzaSt(d, p, s) {   // come setSt, ma ricorda sempre lo stato scelto e
 /* ---- campi cambiati trascinando nella bacheca (responsabile): per ora restano in questo browser */
 var campi = {}; try { campi = JSON.parse(localStorage.getItem("crm_campi") || "{}") || {}; } catch (e) { campi = {}; }
 function salvaCampi() { try { localStorage.setItem("crm_campi", JSON.stringify(campi)); } catch (e) {} }
-var KCAMPI = ["resp", "pl", "collab", "ct", "az", "titolo", "origine", "fine", "desc", "obiettivo"];   // «fine» = scadenza del deal (29/11), «obiettivo» = obiettivo economico in euro (29/11), facoltativi
+var KCAMPI = ["resp", "pl", "collab", "ct", "az", "titolo", "origine", "fine", "desc", "obiettivo", "ruoli"];   // 2/12 (voce 64): «ruoli» = chi del team è collaboratore (gli altri sono a supporto), solo online   // «fine» = scadenza del deal (29/11), «obiettivo» = obiettivo economico in euro (29/11), facoltativi
 function applicaCampi() { deals.forEach(function (d) { KCAMPI.forEach(function (k) { if (d["_o" + k] === undefined) d["_o" + k] = (k === "pl" && !d._nuovo) ? d.pl.map(function (x) { return PP.ren[x] || x; }) : d[k]; var m = campi[d.id]; d[k] = (m && m[k] !== undefined) ? m[k] : d["_o" + k]; }); prepara(d); }); }
 function setCampoQ(d, k, v) {   // senza salvare né ridisegnare (per più modifiche di fila)
   campi[d.id] = campi[d.id] || {}; if (JSON.stringify(v) === JSON.stringify(d["_o" + k])) delete campi[d.id][k]; else campi[d.id][k] = v;
@@ -371,9 +371,12 @@ NF.pip.addEventListener("change", function () { riempiStatiNuovo(NF.stato.value)
 function apriNuovo(pre) {
   if (window.CRM_UT && !CRM_UT.puoCreareDeal()) { toast("Non puoi creare deal: chiedi al responsabile del programma."); return; }   // 30/11 (profili)
   pre = pre || {};
-  opts(NF.pip, pipNomi(), ""); opts(NF.resp, M.utenti.map(function (u) { return u.nome; }), "—");
+  var pipOk = pipNomi().filter(function (p) { return !window.CRM_ACC || CRM_ACC.puoCreareIn(p); });   // 2/12 (voce 64, A4): solo dove può creare deal
+  if (!pipOk.length) { toast(window.CRM_UT && CRM_UT.puoPipeline(null) ? "Per creare un deal ti serve prima una tua pipeline: creala da «Gestisci pipeline» (la rotellina), poi crea il deal lì."   // 2/12 (Paolo): avvisare chi, come Ben, crea deal solo nelle sue pipeline
+    : "Non c'è una pipeline dove tu possa creare deal: chiedi al responsabile del programma.", null, 10000); return; }
+  opts(NF.pip, pipOk, ""); opts(NF.resp, M.utenti.map(function (u) { return u.nome; }), "—");
   NF.titolo.value = ""; NF.titolo.setCustomValidity(""); NF.az.value = NF.ct.value = NF.origine.value = NF.desc.value = "";
-  NF.pip.value = pre.pip || S.pip || pipNomi()[0]; riempiStatiNuovo(pre.stato); NF.resp.value = pre.resp || ""; NF.scad.value = pre.scad || "";
+  NF.pip.value = pipOk.indexOf(pre.pip || S.pip) >= 0 ? (pre.pip || S.pip) : pipOk[0]; riempiStatiNuovo(pre.stato); NF.resp.value = pre.resp || ""; NF.scad.value = pre.scad || "";
   nbar.hidden = true; nd.style.left = nd.style.top = ""; nd.classList.add("center");
   NCK = null; $("#nuovoChk").hidden = true; var dlA = $("#nAzL"); if (dlA) dlA.innerHTML = (ANAG() ? ANAG().aziende() : []).map(function (x) { return '<option value="' + esc(x[1]) + '">'; }).join("");   // 1/12
   if (!nd.open) openDialog(nd); else NF.titolo.focus();
@@ -592,7 +595,8 @@ function menuDeal(e, d) {
   if (altre.length) items.push({ icon: "move", label: "Sposta in un'altra pipeline", sub: sub("sposta") }, { icon: "plus", label: "Duplica in un'altra pipeline", sub: sub("duplica") });
   else items.push(puoPipeline() ? { icon: "move", label: "Nessun'altra pipeline", hint: "creane una", run: function () { apriPip(null); } } : { icon: "move", label: "Nessun'altra pipeline", disabled: true, hint: "le crea il responsabile del programma" });
   if (window.CRM_AZ && window.CRM_AZ.gestisci) items.push({ icon: "flag", label: "Stato", sub: statoSub(d) });
-  items.push("-", { icon: "trash", label: "Elimina…", danger: true, run: function () { eliminaDeal(d); } });
+  if (window.CRM_ACC && !CRM_ACC.puoEliminare(d)) items.push("-", { icon: "trash", label: "Elimina…", disabled: true, hint: "lo elimina il responsabile" });   // 2/12 notte: vince il ruolo
+  else items.push("-", { icon: "trash", label: "Elimina…", danger: true, run: function () { eliminaDeal(d); } });
   openMenu(e, d.titolo, items);
 }
 /* sottomenu «Stato» del tasto destro: Standby, Vinto, Perso sull'intero deal, con gli stessi flussi della tendina «Stato del deal» (motivo, cifra, Revisione) */
@@ -608,6 +612,7 @@ function statoSub(d) {
 }
 /* elimina il deal: conferma, poi sparisce da tutte le viste (con le sue azioni); si può annullare dal messaggio in basso */
 function eliminaDeal(d) {
+  if (window.CRM_ACC && !CRM_ACC.puoEliminare(d)) { toast("Questo deal lo elimina il responsabile."); return; }
   var n = window.CRM_AZ ? window.CRM_AZ.perDeal(d.id).length : 0, cp = deals.filter(function (x) { return x.copia_di === d.id; }).length;
   mostraAv('<p class="desc">«' + esc(d.titolo) + "» · " + esc(d.pl.join(", ")) + '</p><div class="av-r fail"><strong>Stai per eliminare il deal.</strong><p>Sparisce dall\'elenco, dalla pipeline, dalla bacheca, dall\'area Azioni' + (n ? " insieme alle sue " + n + (n === 1 ? " azione" : " azioni") : "") + " e dai legami con contatti e aziende (che restano)." + (cp ? " Le sue " + cp + (cp === 1 ? " copia resta" : " copie restano") + " al loro posto." : "") + " Subito dopo puoi annullare dal messaggio in basso; più avanti lo ripristini dal cestino.</p></div>", "Sì, elimina il deal", function (m) {
     var i = deals.indexOf(d); if (i < 0) return;
@@ -717,7 +722,39 @@ rd.addEventListener("click", function (e) {
 });
 $("#relX").addEventListener("click", function () { rd.close(); });
 var schMod = null, schSnap = "", schCb = null;   // schMod = id del deal in modifica (matita); schSnap = valori all'apertura della modifica
-function schVals() { var v = {}; [].forEach.call($("#schB").querySelectorAll("[data-ed]"), function (e) { if (e.dataset.ed === "collab") v.collab = [].map.call(e.querySelectorAll("input:checked"), function (c) { return c.value; }); else v[e.dataset.ed] = e.value; }); return v; }
+function schVals() { var v = {}; [].forEach.call($("#schB").querySelectorAll("[data-ed]"), function (e) { if (e.dataset.ed === "collab") v.collab = [].map.call(e.querySelectorAll("input:checked"), function (c) { return c.value; });
+  else if (e.dataset.ed === "team") { v.collab = []; v.ruoli = {}; [].forEach.call(e.querySelectorAll("select[data-tm]"), function (x) { if (!x.value) return; v.collab.push(x.dataset.tm); if (x.value === "collaboratore") v.ruoli[x.dataset.tm] = "collaboratore"; }); }
+  else v[e.dataset.ed] = e.value; }); return v; }
+/* 2/12 (voce 64, solo online con il modello nuovo): il TEAM del deal. Ognuno è collaboratore (modifica) o a supporto (vede).
+   Lo cambia chi gestisce il team (di base il responsabile; un Admin; il superadmin); gli altri possono solo togliere sé stessi. */
+var RUOLI_T = { collaboratore: "Collaboratore", supporto: "A supporto" };
+function ruoloDi(d, n) { return d.collab.indexOf(n) < 0 ? "" : (d.ruoli || {})[n] === "collaboratore" ? "collaboratore" : "supporto"; }
+function teamTxt(d) { return esc(d.collab.map(function (n) { return n + " (" + RUOLI_T[ruoloDi(d, n)].toLowerCase() + ")"; }).join(", ") || "—"); }
+function teamH(d, utenti) {
+  var gt = CRM_ACC.gestisceTeam(d);
+  var righe = utenti.filter(function (n) { return n !== d.resp && (gt || ruoloDi(d, n)); }).map(function (n) {
+    var v = ruoloDi(d, n), mia = CRM_ACC.mia(n), dis = !gt && !(mia && v);
+    var opz = gt ? ["", "collaboratore", "supporto"] : ["", v];
+    return '<label class="tm-r"><span>' + esc(n) + '</span><select data-tm="' + esc(n) + '" aria-label="Ruolo di ' + esc(n) + '"' + (dis ? " disabled" : "") + ">" +
+      opz.map(function (o) { return '<option value="' + o + '"' + (o === v ? " selected" : "") + ">" + (o ? RUOLI_T[o] : "—") + "</option>"; }).join("") + "</select></label>";
+  }).join("");
+  return '<div class="sp-c tm-c" data-ed="team">' + (righe || '<span class="hint">Nessuno.</span>') + "</div>" +
+    (gt ? "" : '<p class="hint">Il team lo cambia il responsabile' + (d.resp ? " (" + esc(d.resp) + ")" : "") + ": tu puoi solo toglierti.</p>") + mioRuoloH(d);
+}
+/* 2/12 notte (Paolo): chi passa la mano (cambia il responsabile da sé a un altro) sceglie il suo ruolo nel deal: Collaboratore (preselezionato),
+   A supporto, oppure «Disconnettimi del tutto» (con avviso). Compare solo quando nella scheda il responsabile cambia. */
+var MIO_R = { collaboratore: "Collaboratore (vede e modifica)", supporto: "A supporto (vede)", via: "Disconnettimi del tutto" };
+function mioRuoloH(d) {
+  if (!d.resp || !CRM_ACC.mia(d.resp)) return "";
+  return '<label class="tm-r tm-mio" hidden><span>Il tuo ruolo dopo il passaggio</span><select data-ed="mioRuolo" aria-label="Il tuo ruolo dopo il passaggio">' +
+    Object.keys(MIO_R).map(function (k) { return '<option value="' + k + '">' + MIO_R[k] + "</option>"; }).join("") + "</select></label>";
+}
+document.addEventListener("change", function (e) {
+  var t = e.target; if (!window.CRM_ACC || !t.closest || !t.closest("#schB")) return;
+  if (t.matches("select[data-ed=resp]")) { var d = byId(aperto), l = $("#schB .tm-mio"); if (d && l) { l.hidden = !(d.resp && t.value !== d.resp); if (l.hidden) l.querySelector("select").value = "collaboratore"; } }
+  if (t.matches("select[data-ed=mioRuolo]") && t.value === "via")
+    alert("Disconnettendoti esci dal team di questo deal: non lo vedrai più, a meno che il tuo profilo non te lo faccia vedere. Per rientrare dovrà invitarti il nuovo responsabile.");
+});
 function schSporco() { return !!schMod && schSnap !== "" && JSON.stringify(schVals()) !== schSnap; }
 function schAgg() {   // in modifica: il resto della scheda si spegne (si rifarebbe da capo e perderebbe le modifiche), lo sfondo è inerte
   var ed = !!schMod; document.body.classList.toggle("sch-mod", ed);
@@ -736,7 +773,18 @@ function schSalva() {
   if (ACE && ACE.dom.length) { a.innerHTML = "<p><strong>Rispondi prima alla domanda su azienda e contatti.</strong></p>"; a.hidden = false; nudge(dlg); var qd = dlg.querySelector(".ace-dom"); if (qd) qd.scrollIntoView({ block: "nearest" }); return false; }   // 1/12
   var legami = ACE && ACE.id === d.id ? aceSalva(d) : null;
   var dsc = (v.desc || "").trim(), dOrig = String(d._odesc || "").replace(/&nbsp;/g, " ").trim(), fOrig = String(d._ofine || "").slice(0, 10);
-  setCampoQ(d, "titolo", t); setCampoQ(d, "resp", v.resp || ""); setCampoQ(d, "collab", v.collab || []); setCampoQ(d, "origine", (v.origine || "").trim());
+  var collab = v.collab || [];
+  if (window.CRM_ACC && v.ruoli) {   // 2/12 notte (Paolo): chi passa la mano sceglie il suo ruolo (Collaboratore, A supporto, Disconnettimi); il responsabile non sta anche nel team
+    var nr = v.resp || "", ru = v.ruoli, mr = v.mioRuolo || "collaboratore";
+    if (d.resp && nr !== d.resp && CRM_ACC.mia(d.resp)) {
+      if (mr === "via") { collab = collab.filter(function (n) { return n !== d.resp; }); delete ru[d.resp]; }   // db.js lo manda in tre passi (a supporto, nuovo responsabile, via)
+      else { if (collab.indexOf(d.resp) < 0) collab.push(d.resp); if (mr === "collaboratore") ru[d.resp] = "collaboratore"; else delete ru[d.resp]; }
+    }
+    collab = collab.filter(function (n) { return n !== nr; }); delete ru[nr];
+    Object.keys(ru).forEach(function (n) { if (collab.indexOf(n) < 0) delete ru[n]; });
+    setCampoQ(d, "ruoli", ru);
+  }
+  setCampoQ(d, "titolo", t); setCampoQ(d, "resp", v.resp || ""); setCampoQ(d, "collab", collab); setCampoQ(d, "origine", (v.origine || "").trim());
   setCampoQ(d, "fine", (v.fine || "") === fOrig ? d._ofine : (v.fine || "")); setCampoQ(d, "desc", dsc === dOrig ? d._odesc : dsc);
   var ob = String(v.obiettivo == null ? "" : v.obiettivo).trim(), obN = ob === "" ? "" : String(Math.max(0, Math.round(+ob) || 0)); setCampoQ(d, "obiettivo", obN === String(d._oobiettivo == null ? "" : d._oobiettivo) ? d._oobiettivo : obN);
   salvaCampi(); applicaCampi(); if (legami) legami(); schMod = null; schedaCorpo(d); disegna(); toast("Deal salvato"); return true;
@@ -853,7 +901,9 @@ function schedaCorpo(d) {
   var sp = sosp[d.id] !== undefined;
   var bloccoSosp = sp ? '<p class="sosp-mot"><b>Motivo dello standby:</b> ' + esc(sosp[d.id]) + "</p>" : "";   // lo standby si mette e si toglie dalla barra «Stato» in fondo alla finestra
   $("#schBar").innerHTML = RO ? "" : window.CRM_AZ && CRM_AZ.dealBar ? CRM_AZ.dealBar(d.id) : "";
-  $("#schB").innerHTML = '<div class="sosp-conf" id="schAvv" role="alertdialog" aria-label="Modifiche non salvate" hidden></div><div class="pl-tab"><span class="pl-lab">Pipeline</span><span class="pl-lab">Stato</span>' + pl + '</div>' + (RO ? '<p class="sch-ro-n">' + icon("eye", "ic sm") + (window.CRM_DB && CRM_DB.solaLettura ? " Vedi come: sola visualizzazione, qui non si modifica nulla." : " Vedi questo deal ma non lo modifichi: lo modifica il responsabile" + (d.resp ? " (" + esc(d.resp) + ")" : "") + ".") + "</p>" : '<div class="pl-az"><button type="button" class="small" data-sp="sposta">Sposta in un\'altra pipeline…</button><button type="button" class="small" data-sp="duplica">Duplica…</button></div>') + relBtn(d) + '<div class="sch-dlw"><dl class="dl">' + (ED ? '<dt>Titolo</dt><dd><input type="text" data-ed="titolo" maxlength="200" value="' + esc(d.titolo) + '"></dd>' : "") + "<dt>Responsabile</dt><dd>" + (ED ? '<select data-ed="resp"><option value="">— nessuno —</option>' + optH(utenti, d.resp) + "</select>" : esc(d.resp || "—")) + "</dd><dt>A supporto</dt><dd>" + (ED ? '<div class="sp-c" data-ed="collab">' + utenti.map(function (u) { return chkH("ed-collab", u, d.collab.indexOf(u) >= 0); }).join("") + "</div>" : esc(d.collab.join(", ") || "—")) +
+  $("#schB").innerHTML = '<div class="sosp-conf" id="schAvv" role="alertdialog" aria-label="Modifiche non salvate" hidden></div><div class="pl-tab"><span class="pl-lab">Pipeline</span><span class="pl-lab">Stato</span>' + pl + '</div>' + (RO ? '<p class="sch-ro-n">' + icon("eye", "ic sm") + (window.CRM_DB && CRM_DB.solaLettura ? " Vedi come: sola visualizzazione, qui non si modifica nulla." : " Vedi questo deal ma non lo modifichi: lo modifica il responsabile" + (d.resp ? " (" + esc(d.resp) + ")" : "") + ".") + "</p>" : '<div class="pl-az"><button type="button" class="small" data-sp="sposta">Sposta in un\'altra pipeline…</button><button type="button" class="small" data-sp="duplica">Duplica…</button></div>') + relBtn(d) + '<div class="sch-dlw"><dl class="dl">' + (ED ? '<dt>Titolo</dt><dd><input type="text" data-ed="titolo" maxlength="200" value="' + esc(d.titolo) + '"></dd>' : "") + "<dt>Responsabile</dt><dd>" + (ED ? '<select data-ed="resp"' + (window.CRM_ACC && !CRM_ACC.puoResp(d) ? " disabled" : "") + '><option value="">— nessuno —</option>' + optH(utenti, d.resp) + "</select>" : esc(d.resp || "—")) +
+    (window.CRM_ACC ? "</dd><dt>Team</dt><dd>" + (ED ? teamH(d, utenti) : teamTxt(d)) :
+    "</dd><dt>A supporto</dt><dd>" + (ED ? '<div class="sp-c" data-ed="collab">' + utenti.map(function (u) { return chkH("ed-collab", u, d.collab.indexOf(u) >= 0); }).join("") + "</div>" : esc(d.collab.join(", ") || "—"))) +
     "</dd>" + "</dd><dt>" + (ED ? "Azienda" : "Aziende") + "</dt><dd>" + (ED ? '<div class="ace" id="aceAzW">' + aceAzH() + '</div><input type="hidden" data-ed="ace" id="aceV" value="' + esc(JSON.stringify([ACE.az, ACE.ct, ACE.leg])) + '">' : (nomiAn("az", d.az) || "—")) +
     "</dd><dt>Contatti</dt><dd>" + (ED ? '<div class="ace" id="aceCtW">' + aceCtH() + "</div>" : (nomiAn("ct", d.ct) || "—")) +
     "</dd><dt>Origine</dt><dd>" + (ED ? '<input type="text" data-ed="origine" maxlength="120" value="' + esc(d.origine || "") + '">' : esc(d.origine || "—")) + "</dd><dt>Creato</dt><dd>" + esc(it(d.creato) || "—") + "</dd><dt>Aggiornato</dt><dd>" + esc(it(d.agg) || "—") +
@@ -987,7 +1037,7 @@ function optH(vals, sel) { return vals.map(function (v) { return "<option" + (v 
 function chkH(name, v, on) { return '<label class="chk-r"><input type="checkbox" name="' + name + '" value="' + esc(v) + '"' + (on ? " checked" : "") + "><span>" + esc(v) + "</span></label>"; }
 function spVals(name) { return [].slice.call(sf.querySelectorAll('input[name="' + name + '"]:checked')).map(function (i) { return i.value; }); }
 function apriSposta(d, modo, pre) {
-  var src = pSorg(d), altre = pipNomi().filter(function (x) { return x !== src; });
+  var src = pSorg(d), altre = pipNomi().filter(function (x) { return x !== src && (!window.CRM_ACC || (modo === "duplica" ? CRM_ACC.puoCreareIn(x) : CRM_ACC.profilo(x) >= 1)); });   // 2/12 (voce 64): dove il profilo lo permette
   if (!altre.length) { toast("Non c'è un'altra pipeline: creane una da «Gestisci pipeline»."); return; }
   spCtx = { id: d.id, modo: modo, src: src };
   var dup = modo === "duplica", utenti = M.utenti.map(function (u) { return u.nome; }), chiuso = esito(d, src) !== "aperto";
@@ -1006,6 +1056,10 @@ function apriSposta(d, modo, pre) {
     (!dup ? '<label>Perché cambi pipeline? <span class="hint">(obbligatorio: resta nello storico del deal come «Revisione»)</span><textarea name="motivo" rows="3" maxlength="400" placeholder="Es.: dopo il primo contatto è emerso che interessa il corso, non il prodotto"></textarea></label>' : "") +
     '<p class="sosp-err" id="spErr" role="alert" hidden></p>' +
     '<div class="buttons"><span class="spacer"></span><button type="button" id="spAnn">Annulla</button><button type="submit" class="primary" id="spOk">' + (dup ? "Duplica" : "Sposta") + "</button></div>";
+  if (window.CRM_ACC && !dup) {   // 2/12 (voce 64): responsabile e team li cambia chi gestisce il team
+    if (!CRM_ACC.puoResp(d)) sf.elements.resp.disabled = true;
+    if (!CRM_ACC.gestisceTeam(d)) [].forEach.call(sf.querySelectorAll('input[name="collab"]'), function (i) { i.disabled = true; });
+  }
   sd.style.left = sd.style.top = ""; sd.classList.add("center"); openDialog(sd);
 }
 sf.addEventListener("change", function (e) {
@@ -1032,6 +1086,9 @@ sf.addEventListener("submit", function (e) {
   if (o.modo === "sposta") {
     var mot = (E.motivo ? E.motivo.value : "").trim(); if (!mot) { var er = $("#spErr"); er.textContent = "Spiega perché cambi pipeline: resterà nello storico del deal."; er.hidden = false; E.motivo.focus(); return; }
     var da0 = st(d, o.src), eC = esito(d, o.src), f0 = foto(d), pl = uniq(d.pl.map(function (x) { return x === o.src ? dest : x; }));
+    if (window.CRM_ACC && d.resp && resp !== d.resp && CRM_ACC.mia(d.resp)) {   // 2/12 notte: chi passa la mano spostando il deal resta collaboratore
+      var ru0 = Object.assign({}, d.ruoli || {}); if (collab.indexOf(d.resp) < 0) collab.push(d.resp); ru0[d.resp] = "collaboratore"; setCampoQ(d, "ruoli", ru0); }
+    if (window.CRM_ACC) collab = collab.filter(function (n) { return n !== resp; });
     setCampoQ(d, "pl", pl); setCampoQ(d, "resp", resp); setCampoQ(d, "collab", collab); setCampoQ(d, "ct", ct); salvaCampi();
     if (mod[d.id]) { delete mod[d.id][o.src]; if (!Object.keys(mod[d.id]).length) delete mod[d.id]; }
     if (quando[d.id]) { delete quando[d.id][o.src]; if (!Object.keys(quando[d.id]).length) delete quando[d.id]; }
@@ -1628,7 +1685,7 @@ window.CRM_API = { segnoFiltri: segnoFiltri, scheda: function (id) { scheda(id);
   },
   eliminaMolti: function (ids, m) {
     var io = window.CRM_UT ? CRM_UT.ioId() : "", fatti = [];
-    ids.map(byId).filter(Boolean).forEach(function (d) { var i = deals.indexOf(d); if (i < 0) return; deals.splice(i, 1); elimObj[d.id] = d; elim.push({ id: d.id, q: adesso(), u: io, m: m });
+    ids.map(byId).filter(function (d) { return d && (!window.CRM_ACC || CRM_ACC.puoEliminare(d)); }).forEach(function (d) { var i = deals.indexOf(d); if (i < 0) return; deals.splice(i, 1); elimObj[d.id] = d; elim.push({ id: d.id, q: adesso(), u: io, m: m });
       fatti.push({ d: d, i: i, c: window.CRM_UT ? CRM_UT.cestina({ tipo: "deal", rif: d.id, t: d.titolo, m: m, resp: d.resp, collab: d.collab || [], na: CRM_UT.nonAssegnato(d), cd: d.creato_da || "" }) : "" }); });
     if (!fatti.length) return null; salvaElim(); aggiornaDati(); disegna(); document.dispatchEvent(new Event("crm-stato"));
     return function () { fatti.slice().reverse().forEach(function (f) { elim = elim.filter(function (x) { return x.id !== f.d.id; }); deals.splice(Math.min(f.i, deals.length), 0, f.d); if (f.c) CRM_UT.annullaCest(f.c); });

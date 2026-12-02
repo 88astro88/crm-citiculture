@@ -459,3 +459,13 @@ Il ruolo **non è mai in peius**: alza il livello su quel deal, non toglie mai n
 - Gli «a supporto» di oggi diventano **a supporto = Vede**.
 - **Marco**: si toglie l'utente, la persona resta, e le persone che controllava passano al superadmin.
 - Utenti al momento della conversione: **Paolo, Ben, Caterina**.
+
+**Aggiunta 2/12/2026 notte (decisioni di Paolo, fatte nel database e nella pagina; voce 64):**
+- **Chi passa la mano** sceglie il suo ruolo nel deal: Collaboratore (preselezionato), A supporto, oppure «Disconnettimi del tutto» (con avviso). Nessuna aggiunta automatica.
+- **Corridoio**: restringe la vista, non dà permessi (niente deal creati in una pipeline vista solo come corridoio).
+- **A5**: vince il ruolo. Il collaboratore non elimina il deal anche se il profilo lo permetterebbe.
+- **Freelance**: C2 «quelli a cui ha accesso»; C4 «i propri» (eliminare = mettere nel cestino).
+- **Cestino**: ognuno ripristina ciò che ha eliminato e ciò a cui ha accesso (D4 sì); **solo il superadmin lo svuota**, e svuotare elimina del tutto (resta il registro).
+- **Da controllare** (superadmin): modifiche ed eliminazioni di contatti e aziende fatte da altri. Solo consultazione: nessun pulsante, nessuna azione automatica.
+- **Pipeline assegnate**: le cambia solo il superadmin. **Persone e accessi**: solo il superadmin.
+- **Caterina** è Admin.

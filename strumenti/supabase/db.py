@@ -27,7 +27,10 @@ def collega(timeout=30):
     if not cert:
         raise SystemExit("Manca il certificato di Supabase (prod-ca-2021.crt) accanto agli script.")
     ctx = ssl.create_default_context(cafile=cert[0])
-    return pg.Connection(user=unquote(u.username), password=pw, host=u.hostname, port=u.port or 5432,
+    # 3/12: CRM_DB_PORTA=6543 usa il Transaction pooler (stesso server) quando la rete blocca la 5432. Lì lo stato della sessione
+    # non resta tra una transazione e l'altra: fare tutto dentro begin … commit, con «set local».
+    porta = int(os.environ.get("CRM_DB_PORTA") or u.port or 5432)
+    return pg.Connection(user=unquote(u.username), password=pw, host=u.hostname, port=porta,
                          database=u.path.lstrip("/") or "postgres", ssl_context=ctx, timeout=timeout)
 
 

@@ -219,7 +219,12 @@ Un'azione programmata conta come gestione anche se poi va in ritardo: il collega
 
 L'**etichetta del deal** (29/11, decisione di Paolo) è una sola, scelta in quest'ordine: 1) **VINTO** / **PERSO** (deal chiuso); 2) **STANDBY**; 3) **DEAL SCADUTO**: l'ultima azione è in debito e la scadenza del deal (`fine`) è superata; 4) **DEAL FERMO**: l'ultima azione è in debito e il deal sta nello stato da più giorni della durata massima dello stato; 5) l'etichetta dell'ultima azione in debito: **AZIONE FERMA**, **ATTENDE RISPOSTA**, **IN RITARDO**, **MANCA FOLLOW-UP**; 6) niente. Se valgono sia «scaduto» sia «fermo», vince **DEAL SCADUTO**.
 - **Ultima azione** = la più recente per data e ora, programmate comprese, escluse le Revisioni e le eliminate.
-- **Un'azione programmata nel futuro non salva il deal** (limite A): se la scadenza o la durata massima sono già superate, l'etichetta resta DEAL SCADUTO / DEAL FERMO.
+- ~~**Un'azione programmata nel futuro non salva il deal** (limite A): se la scadenza o la durata massima sono già superate, l'etichetta resta DEAL SCADUTO / DEAL FERMO.~~ **Superato il 3/12 (decisioni di Paolo):**
+  - i limiti del deal si controllano **sempre**, anche se il deal non ha azioni o ha solo un'azione da fare oggi;
+  - **in agenda** = almeno un'azione da fare in uscita con data da oggi in poi (le ricevute non contano; `inAgenda`);
+  - scadenza superata: con agenda **CHECK DATE** (etichetta tratteggiata, arancio chiaro, icona calendario; riquadro «Check date» nella scheda con «Sposta la scadenza», che apre la matita sulla scadenza), senza agenda **DEAL SCADUTO**;
+  - durata massima superata: con agenda **niente**, senza agenda **DEAL FERMO**;
+  - ordine: VINTO/PERSO · STANDBY · DEAL SCADUTO / CHECK DATE · DEAL FERMO · etichetta dell'ultima azione · niente. CHECK DATE non è un debito: nell'Agenda non porta nulla tra le «Da gestire».
 - **Caso particolare**: deal attivo, ultima azione senza debito (per esempio una risposta negativa dopo una riapertura) e nulla in programma → **MANCA FOLLOW-UP**.
 - I deal non attivi («Non assegnati») mostrano solo VINTO, PERSO o STANDBY.
 - **Aspetto**: VINTO bordo sinistro verde, etichetta verde e leggera tinta; PERSO bordo rosso, etichetta rossa, testo spento; STANDBY righe violette (come prima) ed etichetta violetta; DEAL SCADUTO / DEAL FERMO arancio scuro, bordo e etichetta; le etichette d'azione con gli stessi colori dell'Agenda. Al passaggio del mouse il dettaglio (per esempio «Nello stato «Triage» da 40 g (max 30) · Ultima azione: in ritardo (12/11/2026)»). Le stesse informazioni restano nella scheda del deal; per DEAL SCADUTO / DEAL FERMO la scheda mostra il riquadro con «Fissa un'azione».

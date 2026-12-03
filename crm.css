@@ -995,7 +995,12 @@ body.sch-mod .layout > :not(dialog) { pointer-events: none; }
 .block.card.perso { border-left-color: var(--crm-perso); }
 .block.card.perso .card-s, .block.card.perso .card-r { color: var(--c-text-3); }
 .block.card.et-scad, .block.card.et-fermo { border-left-color: var(--crm-et-deal); }
-.block.card.et-vinto.sel, .block.card.et-scad.sel, .block.card.et-fermo.sel { border-left-color: var(--c-accent); }
+/* 3/12: CHECK DATE (scadenza passata ma azione in agenda): stessa famiglia di DEAL SCADUTO, più chiara e tratteggiata */
+.det.chkdate { --bc: var(--crm-et-check); border-style: dashed; gap: 3px; } .det.chkdate .ic { width: 11px; height: 11px; }
+.block.card.et-chk { border-left-color: var(--crm-et-check); border-left-style: dashed; }
+.az-fermo.az-chk { border: 1px dashed var(--crm-et-check); background: color-mix(in srgb, var(--crm-et-check) 8%, transparent); }
+.az-fermo.az-chk b { color: var(--crm-et-check); display: inline-flex; align-items: center; gap: 6px; } .az-fermo.az-chk b .ic { width: 16px; height: 16px; }
+.block.card.et-vinto.sel, .block.card.et-scad.sel, .block.card.et-fermo.sel, .block.card.et-chk.sel { border-left-color: var(--c-accent); }
 
 /* 29/11: aree inattive della colonna di sinistra (Vivaio, Team, Impostazioni): spente, senza effetto al passaggio; Impostazioni sta in fondo */
 .rail-b[aria-disabled="true"] { opacity: .45; }

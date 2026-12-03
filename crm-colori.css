@@ -12,6 +12,7 @@
   --crm-et-risposta: #8c7cf0;       /* ATTENDE RISPOSTA, filtro «Senza risposta» */
   /* etichette del deal */
   --crm-et-deal: #b4530a;           /* DEAL SCADUTO, DEAL FERMO */
+  --crm-et-check: #d9822b;          /* CHECK DATE (3/12): scadenza passata ma azione in agenda */
   --crm-vinto: var(--c-ok);         /* VINTO */
   --crm-perso: var(--c-danger);     /* PERSO */
   --crm-standby: var(--c-sosp);     /* STANDBY (le righe violette usano --c-sosp / --c-sosp-bg) */
@@ -30,6 +31,7 @@
 }
 [data-theme="dark"] {
   --crm-et-deal: #f59e4b;
+  --crm-et-check: #fbbf7a;
   --crm-revisione: #a78bfa;
   --c-aperta: #78B0F5;
   --crm-col-pros-fondo: #3B4048; --crm-col-pros-testo: #F2F4F7;

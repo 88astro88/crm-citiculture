@@ -111,13 +111,18 @@ function etichettaDeal(id, p) {
   var u = ultimaAz(id), deb = debitoAz(u), fu = u && progr(u);
   if (!deb && !fu && senzaSeguito(id)) deb = { k: "sf", t: "Manca follow-up" };   // ultima azione senza debito ma nulla in programma (es. fail dopo una riapertura)
   var dU = u ? (deb ? "Ultima azione: " + deb.t.toLowerCase() + " (" + fmt(u.quando) + ")" : "Ultima azione: " + fmt(u.quando)) : "Nessuna azione";
-  if (deb || fu) {   // limite A: un'azione programmata nel futuro non salva il deal se i limiti sono già superati
-    var g = String(d.fine || "").slice(0, 10);
-    if (g && g < oggi()) return { k: "scad", t: "Deal scaduto", tip: "Scadenza del deal superata (" + it(g) + ") · " + dU };
-    var mx = API.maxStato ? API.maxStato(p, s) : 0, n = API.giorniStato ? API.giorniStato(id) : null;
-    if (mx && n != null && n > mx) return { k: "fermo", t: "Deal fermo", tip: "Nello stato «" + s + "» da " + n + " g (max " + mx + ") · " + dU };
-  }
+  /* 3/12 (Paolo): i limiti del deal si controllano sempre, anche senza azioni o con l'azione di oggi.
+     In agenda = un'azione da fare in uscita con data da oggi in poi. Scadenza superata: con agenda «CHECK DATE», senza «DEAL SCADUTO».
+     Durata massima superata: con agenda niente, senza «DEAL FERMO». */
+  var ag = inAgenda(id), g = String(d.fine || "").slice(0, 10);
+  if (g && g < oggi()) return ag ? { k: "chk", t: "Check date", tip: "Scadenza del deal superata (" + it(g) + ") ma c'è un'azione in agenda il " + fmt(ag.quando) + ": la scadenza va controllata", g: g, ag: ag.quando }
+                              : { k: "scad", t: "Deal scaduto", tip: "Scadenza del deal superata (" + it(g) + ") · " + dU };
+  var mx = API.maxStato ? API.maxStato(p, s) : 0, n = API.giorniStato ? API.giorniStato(id) : null;
+  if (!ag && mx && n != null && n > mx) return { k: "fermo", t: "Deal fermo", tip: "Nello stato «" + s + "» da " + n + " g (max " + mx + ") · " + dU };
   return deb ? { k: deb.k, t: deb.t, tip: dU } : null;
+}
+function inAgenda(id) {   // 3/12: la prima azione da fare in uscita del deal con data da oggi in poi (null se non ce n'è)
+  var m = null; perDeal(id).forEach(function (a) { if (a.ann || a.tipo === "forz" || a.dir === "in" || a.esec === "fatta" || !a.quando || a.quando.slice(0, 10) < oggi()) return; if (!m || a.quando < m.quando) m = a; }); return m;
 }
 function senzaSeguito(id) {   // ultima azione fatta di un deal aperto che non ha più nulla in programma (né uscite da fare né ricevute aperte); null se il deal è chiuso, in standby o ha già un seguito
   var d = deal(id); if (!d || !d.pl || !d.pl.length) return null; var p = d.pl[0];
@@ -402,7 +407,8 @@ function blocco(id) {
   var l = perDeal(id).filter(function (a) { return !a.ann; }), fare = l.filter(function (a) { var f = fase(a); return f === "pianificata" || f === "da_confermare"; }).sort(ordAsc),
     sto = l.filter(function (a) { var f = fase(a); return f === "fatta"; }).sort(ordDesc), conf = fare.filter(ritardo).length;
   var vis = fare.slice(0, 2); vis = vis.concat(sto.slice(0, 4 - vis.length)); vis.sort(ordDesc);   // dalla più recente alla meno recente
-  var ed = etichettaDeal(id), banner = ed && (ed.k === "scad" || ed.k === "fermo") ? '<div class="az-fermo" role="status"><b>' + esc(ed.t) + '</b><span>' + esc(ed.tip) + '. Prosegui il lavoro o fissa il prossimo passo.</span><button type="button" class="small primary" data-az-panel="' + esc(id) + '">Fissa un\'azione</button></div>' : "";
+  var ed = etichettaDeal(id), banner = ed && (ed.k === "scad" || ed.k === "fermo") ? '<div class="az-fermo" role="status"><b>' + esc(ed.t) + '</b><span>' + esc(ed.tip) + '. Prosegui il lavoro o fissa il prossimo passo.</span><button type="button" class="small primary" data-az-panel="' + esc(id) + '">Fissa un\'azione</button></div>'
+    : ed && ed.k === "chk" ? '<div class="az-fermo az-chk" role="status"><b>' + icon("calendar", "ic") + 'Check date</b><span>La scadenza del deal (' + esc(it(ed.g)) + ") è passata, ma c'è un'azione in agenda il " + esc(fmt(ed.ag)) + ": il lavoro prosegue oltre la data prevista. Probabilmente la scadenza va aggiornata.</span>" + (roA(id) ? "" : '<button type="button" class="small" data-sch-scad="1">Sposta la scadenza</button>') + "</div>" : "";   // 3/12: CHECK DATE
   return banner + '<div class="az-head"><h2>Ultime azioni</h2><button type="button" class="az-big" data-az-panel="' + esc(id) + '" title="' + l.length + " azioni" + (fare.length ? " · " + fare.length + " DA FARE" : "") + (conf ? " · " + conf + " in ritardo" : "") + '">' + icon("bolt", "ic") + "Aggiungi/Gestisci azioni</button></div>" +
     '<div class="az-tl">' + (vis.map(mini).join("") || '<div class="hint">Nessuna azione registrata.</div>') + "</div>";
 }
@@ -1055,7 +1061,7 @@ window.CRM_AZ = { dealBar: dealBox, gestisci: gestisciDeal, manca: function (id)
   },
   annullata: function (id) { tutte(); return cache.some(function (x) { return x.id === id && x.ann; }); },   // 29/11: per il cestino
   ripristina: function (id, der) { tutte(); var ok = false; cache.forEach(function (x) { if ((x.id === id || (der || []).indexOf(x.id) >= 0) && x.ann) { mod(x, { ann: false }); ok = ok || x.id === id; } }); if (ok) ridisegnaTutto(); return ok; },
-  etichettaDeal: etichettaDeal, ultimaAz: function (id) { return ultimaAz(id); },
+  etichettaDeal: etichettaDeal, ultimaAz: function (id) { return ultimaAz(id); }, inAgenda: function (id) { return inAgenda(id); },
   elimina: function (id) { var a = azione(id); if (a) { mod(a, { ann: true }); riapriDa(a); } }, dettaglio: dettaglioAz, aggiornaTesto: function (id, testo) { var a = azione(id); if (!a) return false; mod(a, { testo: testo }); return true; }, blocco: blocco, prossima: prossima, tutte: tutte, perDeal: perDeal, nuova: apriPannello, fase: fase, tipi: TIPI, stato: function () { return ST; } };
 try { if (!localStorage.getItem("crm_azdata_v1")) { var sv = oggi() + " 23:00"; tutte().forEach(function (x) { if (x.esec === "pianificata" && !x.quando) mod(x, { quando: sv }); }); localStorage.setItem("crm_azdata_v1", "1"); } } catch (e) {}
 try { if (!localStorage.getItem("crm_azdata_v2")) { var nw = adesso(); tutte().forEach(function (x) { if (x.ann) return;

@@ -32,6 +32,7 @@ Dopo una modifica agli stili: `strumenti/stili/css_morte.py crm.css` deve dire �
 | `--crm-et-manca` | `--c-danger` | del tema | MANCA FOLLOW-UP |
 | `--crm-et-risposta` | `#8c7cf0` | uguale | ATTENDE RISPOSTA; filtro «Senza risposta» |
 | `--crm-et-deal` | `#b4530a` | `#f59e4b` | DEAL SCADUTO, DEAL FERMO (etichetta e bordo della tessera) |
+| `--crm-et-check` | `#d9822b` | `#fbbf7a` | CHECK DATE (3/12): etichetta, bordo e riquadro tratteggiati |
 | `--crm-vinto` | `--c-ok` | del tema | VINTO (etichetta, bordo e tinta della tessera) |
 | `--crm-perso` | `--c-danger` | del tema | PERSO (etichetta e bordo della tessera) |
 | `--crm-standby` | `--c-sosp` | del tema | STANDBY (le righe diagonali usano `--c-sosp` e `--c-sosp-bg`) |

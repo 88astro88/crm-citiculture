@@ -973,6 +973,10 @@ document.addEventListener("click", function (e) {   // in modifica lo sfondo è 
 }, true);   // punto unico di chiusura
 dlg.addEventListener("change", function (e) { var s = e.target.closest("select[data-pip]"); if (s && aperto) sposta(byId(aperto), s.dataset.pip, s.value); });
 $("#schX").addEventListener("click", function () { dlg.tryClose(); });
+dlg.addEventListener("click", function (e) {   // 3/12: «Sposta la scadenza» del riquadro CHECK DATE: apre la matita col cursore sulla scadenza
+  if (!e.target.closest("[data-sch-scad]") || !aperto || schMod) return; var d = byId(aperto); if (!d || ro(d)) return;
+  schMod = aperto; ACE = null; schedaCorpo(d); var f = dlg.querySelector("[data-ed=fine]"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); }
+});
 
 /* ---- chiusure: un deal vinto o perso registra il perché (e, se vinto, la cifra). Per ora restano in questo browser. */
 var chius = {}; try { chius = JSON.parse(localStorage.getItem("crm_chiusure") || "{}") || {}; } catch (e) { chius = {}; }
@@ -1012,8 +1016,8 @@ function bloccoChiusura(d) {
 function giorniStato(d, p) { var q = (quando[d.id] && quando[d.id][p]) || d.agg || d.creato || ""; if (!q) return null; return Math.max(0, Math.round((dData(OGGI) - dData(q.slice(0, 10))) / 864e5)); }
 function pRif(d) { var c = ctx(); return (typeof c === "string" && c && d.pl.indexOf(c) >= 0) ? c : d.pl[0]; }
 function etD(d, p) { return window.CRM_AZ && CRM_AZ.etichettaDeal ? CRM_AZ.etichettaDeal(d.id, p) : null; }   // 29/11: etichetta del deal (regole in azioni.js)
-function etH(d, p) { var e = etD(d, p); return e ? '<span class="det ' + (e.k === "scad" ? "scaduto" : e.k) + '" title="' + esc(e.tip || e.t) + '">' + esc(e.t) + "</span>" : ""; }   /* 1/12: la classe non si chiama più «scad»: i blocchi pubblicità nascondono .scad */
-function etC(d, p) { var e = etD(d, p); return e && (e.k === "vinto" || e.k === "scad" || e.k === "fermo") ? " et-" + e.k : ""; }   // colore della tessera (perso e standby hanno già le loro classi)
+function etH(d, p) { var e = etD(d, p); return e ? '<span class="det ' + (e.k === "scad" ? "scaduto" : e.k === "chk" ? "chkdate" : e.k) + '" title="' + esc(e.tip || e.t) + '">' + (e.k === "chk" ? icon("calendar", "ic") : "") + esc(e.t) + "</span>" : ""; }   /* 1/12: la classe non si chiama più «scad»: i blocchi pubblicità nascondono .scad */
+function etC(d, p) { var e = etD(d, p); return e && (e.k === "vinto" || e.k === "scad" || e.k === "fermo" || e.k === "chk") ? " et-" + e.k : ""; }   // colore della tessera (perso e standby hanno già le loro classi)
 function ggH(d, p) { if (TIPO[st(d, p)] !== "aperto") { var e0 = etH(d, p); return e0 ? '<span class="gg-w">' + e0 + "</span>" : ""; } var n = giorniStato(d, p); var e = etH(d, p), g = n == null ? "" : '<span class="gg' + (n >= 30 ? " vec" : "") + '" title="Nello stato da ' + n + (n === 1 ? " giorno" : " giorni") + '">' + n + " g</span>"; return '<span class="gg-w">' + g + e + "</span>"; }
 function scadTxt(d) { var g = String(d.fine || "").slice(0, 10); if (!g) return "—"; var n = Math.round((dData(OGGI) - dData(g)) / 864e5); return esc(it(g)) + (n > 0 ? ' <span class="hint">superata da ' + n + (n === 1 ? " giorno" : " giorni") + "</span>" : ""); }   // 29/11: scadenza del deal, solo data
 function obTxt(d) { var v = d.obiettivo; if (v === "" || v == null) return "—"; return "€ " + esc(Number(v).toLocaleString("it-IT")); }

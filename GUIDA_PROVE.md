@@ -91,7 +91,7 @@ Stato al 28/11 sera: **45 su 45 OK**. Esito dell'ultimo lancio completo: in fond
 | `avanzamento_colonne` | La freccia avanza di una colonna alla volta; a sinistra torna all'inizio. |
 | `selezione` | Tessera selezionata con la scheda aperta; selezione tolta alla chiusura. |
 | `scheda_agganciata` | Scheda agganciata alla tessera senza coprirla; segue il cambio di tessera; chiusura con clic nel vuoto ed Esc. |
-| `scheda_modifica` | Scheda deal con occhio / matita / Salva; campi modificabili; avviso con modifiche non salvate; persistenza. |
+| `scheda_modifica` | Scheda deal con occhio / matita / Salva; campi modificabili; avviso con modifiche non salvate; persistenza; dal 3/12 (controlli 15–19) standby dalla barra in modifica senza perdere i campi scritti. |
 | `nuovo_da_area` | Nuovo deal con doppio clic o menu su una colonna della pipeline o della bacheca, precompilato; in Elenco il doppio clic apre la scheda. |
 | `relazioni` | Un deal ha una sola pipeline; copie («copia di»); pulsante «PRESENTE IN … ALTRI DEAL» e popup. |
 | `bacheca_raggruppamenti` | Tre pulsanti vista su una riga; colonne della bacheca; gruppi comprimibili. |
@@ -117,7 +117,7 @@ Stato al 28/11 sera: **45 su 45 OK**. Esito dell'ultimo lancio completo: in fond
 |---|---|
 | `gestisci_deal` | La tendina dello stato del deal nel pannello azione agisce sull'intero deal. |
 | `standby_azione` | Standby dal pannello azione: motivo obbligatorio, nota «Deal in standby», deal fuori da «senza follow-up», «Standby tolto». |
-| `standby_scheda` | Tendina «Stato del deal» in fondo alla scheda; standby con motivo e nota. |
+| `standby_scheda` | Tendina «Stato del deal» in fondo alla scheda; standby con motivo e nota; dal 3/12 la barra funziona anche con la scheda in modifica. |
 | `menu_deal` (29/11) | Tasto destro sul deal: «Apri deal»; sottomenu «Stato» (Standby, Vinto, Perso) attivo sui deal aperti e spento sui chiusi; Standby col motivo e la Revisione; Perso apre la chiusura; «Elimina…» ultima e in rosso, conferma senza motivo, rinuncia, eliminazione (anche delle azioni a video), «Annulla», eliminazione che resta dopo il ricaricamento. Stampa `FALLITI: []`. **Non ancora lanciata**: la lancia Paolo con le altre (lista lavori, AR). |
 
 ### Azioni: modulo e regole (12; 13 dal 29/11)

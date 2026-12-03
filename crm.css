@@ -850,7 +850,7 @@ button.ev.az2-ev { justify-content: flex-start !important; text-align: left; } .
 #sch[open] { display: flex; flex-direction: column; } #sch .dlg-body { flex: 1 1 auto; min-height: 0; overflow: auto; }
 .sch-bar { flex: 0 0 auto; border-top: 1px solid var(--c-line); padding: var(--s-2) var(--s-4); background: var(--c-panel); }
 .sch-bar:empty { display: none; } .sch-bar .az-dbx { border: 0; padding: 0; background: transparent; }
-body.sch-mod .sch-bar { pointer-events: none; opacity: .5; }
+/* 3/12: la barra «Stato del deal» resta attiva anche in modifica (decisione di Paolo) */
 .sosp-mot { margin: 0 0 var(--s-3); padding: var(--s-2) var(--s-3); border-left: 3px solid var(--c-sosp); background: var(--c-sosp-bg); border-radius: 0 var(--r-s, 4px) var(--r-s, 4px) 0; font-size: var(--fs-s); }
 /* filtri e interruttori stanno in un gruppo: se non c'è spazio, le due spunte vanno a capo sotto i filtri, con lo stesso bordo sinistro */
 #vAz2 .az2-fg {  min-width: 0; display: flex;  align-items: center;   }

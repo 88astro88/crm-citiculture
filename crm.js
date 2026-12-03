@@ -887,6 +887,7 @@ function aceSalva(d) {   // dentro schSalva: crea le schede nuove, scrive aziend
 function schedaCorpo(d) {
   var RO = ro(d); if (RO && schMod === d.id) schMod = null;
   var ED = schMod === d.id, utenti = M.utenti.map(function (u) { return u.nome; });
+  var tieni = ED && aperto === d.id && schSnap !== "" ? schCampi() : null, snap0 = schSnap;   // 3/12: in modifica la scheda si può ridisegnare (stato del deal dalla barra in fondo): i campi scritti e non salvati restano
   if (ED) aceInit(d); else ACE = null;
   var trio = '<span class="az-vmw"><span class="az-vm" role="group" aria-label="Visualizza o modifica"><button type="button" data-sv="v" class="' + (ED ? "" : "on") + '" title="Visualizza" aria-label="Visualizza">' + icon("eye", "ic") + '</button><button type="button" data-sv="m" class="' + (ED ? "on" : "") + '" title="Modifica" aria-label="Modifica">' + icon("edit", "ic") + '</button></span>' + (ED ? '<button type="button" class="az-sv" id="schSalva" title="Salva (Invio)" aria-label="Salva">' + icon("save", "ic") + "</button>" : "") + "</span>";
   if (RO) trio = '<span class="sch-ro" title="' + esc(MSG_RO) + '">' + icon("eye", "ic") + " Solo lettura</span>";
@@ -908,8 +909,19 @@ function schedaCorpo(d) {
     "</dd><dt>Contatti</dt><dd>" + (ED ? '<div class="ace" id="aceCtW">' + aceCtH() + "</div>" : (nomiAn("ct", d.ct) || "—")) +
     "</dd><dt>Origine</dt><dd>" + (ED ? '<input type="text" data-ed="origine" maxlength="120" value="' + esc(d.origine || "") + '">' : esc(d.origine || "—")) + "</dd><dt>Creato</dt><dd>" + esc(it(d.creato) || "—") + "</dd><dt>Aggiornato</dt><dd>" + esc(it(d.agg) || "—") +
     "</dd><dt>Scadenza</dt><dd>" + (ED ? '<input type="date" data-ed="fine" value="' + esc(String(d.fine || "").slice(0, 10)) + '"> <span class="hint">facoltativa</span>' : scadTxt(d)) + "</dd><dt>Obiettivo economico</dt><dd>" + (ED ? '<input type="number" data-ed="obiettivo" min="0" step="1" value="' + esc(d.obiettivo == null ? "" : d.obiettivo) + '"> € <span class="hint">facoltativo</span>' : obTxt(d)) + "</dd><dt>Nello stato</dt><dd>" + ggTxt(d, pRif(d)) + "</dd>" + copieH(d) + "<dt>Id</dt><dd>" + esc(d.id) + (d.idm ? " · Mokapen " + esc(d.idm) : " · creato qui") + "</dd></dl>" + trio + "</div>" + bloccoChiusura(d) + bloccoSosp + (window.CRM_AZ ? window.CRM_AZ.blocco(d.id) : "<h2>Azioni</h2>" + az) + (ED ? '<h2>Descrizione</h2><textarea data-ed="desc" rows="6">' + esc(String(d.desc || "").replace(/&nbsp;/g, " ")) + "</textarea>" : (d.desc ? '<h2>Descrizione</h2><div class="desc">' + esc(String(d.desc).replace(/&nbsp;/g, " ")) + "</div>" : ""));
-  schAgg();
+  if (tieni) { schRimetti(tieni); schAgg(); schSnap = snap0; } else schAgg();
   if (dlg.open) agganciaScheda(false);
+}
+function schCampi() {   // valori dei campi in modifica, per rimetterli dopo un ridisegno
+  var r = []; [].forEach.call($("#schB").querySelectorAll("input, select, textarea"), function (e) { var w = e.closest("[data-ed]"); if (!w || e.type === "hidden") return;
+    r.push({ k: w.dataset.ed + "|" + (e.dataset.tm || "") + "|" + (e.type === "checkbox" ? e.value : ""), v: e.value, c: e.checked }); });
+  return r;
+}
+function schRimetti(r) {
+  var m = {}; r.forEach(function (x) { m[x.k] = x; });
+  [].forEach.call($("#schB").querySelectorAll("input, select, textarea"), function (e) { var w = e.closest("[data-ed]"); if (!w || e.type === "hidden") return;
+    var x = m[w.dataset.ed + "|" + (e.dataset.tm || "") + "|" + (e.type === "checkbox" ? e.value : "")]; if (!x) return; if (e.type === "checkbox") e.checked = x.c; else e.value = x.v; });
+  var rs = $("#schB select[data-ed=resp]"), l = $("#schB .tm-mio"), d = byId(aperto); if (rs && l && d) l.hidden = !(d.resp && rs.value !== d.resp);
 }
 function nomiAn(t, ks) { return window.CRM_ANAG && CRM_ANAG.nomi ? CRM_ANAG.nomi(t, ks) : esc((ks || []).join(", ")); }   // 1/12: aziende e contatti con la matita per modificarli (anag.js)
 function scheda(id) {

@@ -36,6 +36,6 @@ with sync_playwright() as p:
     chk("10b Esc chiude solo il menu, non la scheda", pg.evaluate("document.querySelector('#sch').open && document.querySelector('#schBar .dbx-menu').hidden"))
     # modifica della scheda: la barra si spegne
     pg.click("#sch [data-sv=m]"); pg.wait_for_timeout(300)
-    chk("11 in modifica della scheda la barra è inerte", pg.evaluate("getComputedStyle(document.querySelector('#schBar')).pointerEvents") == "none")
+    chk("11 in modifica della scheda la barra resta attiva (3/12)", pg.evaluate("getComputedStyle(document.querySelector('#schBar')).pointerEvents") != "none")
 chk("nessun errore in console", not ERR)
 f = [n for n, v in OK if not v]; print("FALLITI:", f); print(len(OK), "controlli | errori:", ERR[:3])

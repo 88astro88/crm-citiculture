@@ -31,7 +31,7 @@ Stato al **4/12/2026 sera**.
 - **2** = le prossime;
 - **3** = quando c'è tempo.
 
-**La priorità è una proposta di Claude del 4/12: la decide Paolo.** Quando la conferma o la cambia, qui si scrive «(confermata da Paolo, data)».
+**Priorità confermate da Paolo il 4/12/2026** («l'importante è che ci sia segnato tutto, poi lo rivediamo mano a mano»). Le voci aggiunte dopo hanno la priorità **proposta** finché Paolo non la conferma; si segna «(proposta)» accanto al numero.
 
 | Pr. | Tipo | Voce | Cosa | Perché questa priorità |
 |---|---|---|---|---|
@@ -39,6 +39,8 @@ Stato al **4/12/2026 sera**.
 | 1 | Correzione | — | Legami mancanti del punto Piacenza (elenco da mostrare a Paolo) | Ci sono azioni che mostrano MANCA FOLLOW-UP per errore. |
 | 1 | Miglioramento | 72 | Outlook: costruire la parte su Supabase mentre si aspetta il consenso di Elena | Può andare avanti in parallelo all'attesa. |
 | 1 | Miglioramento | — | Copia notturna del database | Oggi la copia si fa a mano, prima delle operazioni grosse. |
+| 1 (proposta) | Correzione | 63 | Chiedere a Caterina se tra le 8:30 e le 15 dell'1/12 ha visto «NON SALVATO» | Se sì, ha perso dati da rifare. |
+| 1 (proposta) | Miglioramento | 72 | Rispondere per scritto alle tre domande di Elena, con l'elenco di chi deve potersi collegare a Outlook | Senza risposta l'app resta ferma. |
 | 2 | Correzione | T | 16 deal «Non assegnati», poi la regola «Pipeline = Tutte esclude i Non assegnati» | Chiude il lavoro del 4/12. |
 | 2 | Correzione | D | Prova `barra_filtri`, controllo 3c | Da capire se sbaglia la prova o il programma. |
 | 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
@@ -46,11 +48,16 @@ Stato al **4/12/2026 sera**.
 | 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
 | 2 | Miglioramento | 33 | Import ed export, con l'assegnazione forzata (niente azioni senza data né deal senza pipeline) | Prima vanno prese le decisioni (sezione C). |
 | 2 | Possibilità | 68 | San Luigi e Politecnico | Da decidere: tocca 347 deal. |
+| 2 (proposta) | Correzione | — | Casi dubbi sui deal (`CASI_DUBBI_DEAL.md`): 8 deal forse nella pipeline sbagliata, 23 deal senza nessuna informazione | Da rivedere insieme. |
+| 2 (proposta) | Correzione | AI | 49 azioni con «data presunta» (40 completate, 9 da fare) | Le date vere le sa chi ha lavorato il deal. |
+| 2 (proposta) | Correzione | — | Marco Fontebasso vede 371 deal perché controlla altre persone: è voluto? | Basta un sì o un no. |
 | 3 | Miglioramento | 73.5 | Adattività per il telefono | Prima le decisioni su cosa si fa dal telefono. |
 | 3 | Miglioramento | 11 | Regole «Avverti / Impedisci» sulle anagrafiche | Da rivedere col modello accessi nuovo. |
 | 3 | Miglioramento | 11 | Uso vero di fusi e fasce orarie | Oggi tutti lavorano con l'ora italiana. |
 | 3 | Miglioramento | 40 | Categorie delle pipeline nelle Impostazioni | Il permesso c'è già; manca solo dove sta il comando. |
 | 3 | Miglioramento | 36 | Eliminare il campo Etichetta | Solo dopo l'ultima importazione da Mokapen. |
+| 3 (proposta) | Correzione | 67 | Sedi messe il 4/12 a 66 aziende, prese da conoscenza generale: verificarle | Servono solo se si usano per decidere la pipeline. |
+| 3 (proposta) | Miglioramento | 57 | Priorità di Mokapen (Alta / Media / Bassa) non caricata: manca il campo nel database | Da decidere se serve. |
 | 3 | Possibilità | — | Domanda di collegamento quando si crea o si modifica un'azione | Sospesa da Paolo il 3/12. |
 | 3 | Possibilità | — | «Da gestire»: confermare che basta la catena dell'1/12 | Basta un sì o un no. |
 | 3 | Possibilità | 25 | Navigazione fissa (prova, sezione D) | Non prioritaria (Paolo, 4/12). |
@@ -113,6 +120,11 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
   - tessere (65); cartella di lavoro riportata in `99 APPLICATIVI\CRM` (66);
   - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
   - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
+
+## G. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
+
+- **Connettore Microsoft 365 di Claude**: autorizzato da Elena per Paolo e Alberto. Va scollegato e ricollegato, poi va fatta la prova che chiede lei: cercare un documento su SharePoint e far creare una bozza di email senza inviarla.
+- **ChatGPT Business**: l'autorizzazione su Microsoft va avviata dal pannello del workspace e poi approvata da Elena, in una chiamata di circa 15 minuti.
 
 ## F. Non qui: nel documento delle ipotesi
 

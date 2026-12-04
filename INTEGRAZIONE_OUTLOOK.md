@@ -6,6 +6,12 @@ un'app da far autorizzare da Outlook».
 
 **Stato**: guida per registrare l'app su Microsoft. Niente ancora costruito nel CRM. **Nessun segreto in questo file.**
 
+**App registrata il 4/12/2026** da Paolo (tenant singolo Citiculture, piattaforma Web, URI di ritorno del §2). Codici pubblici (non segreti):
+- ID applicazione (client): `388a4c45-9e94-4940-8748-e63daa857251`
+- ID directory (tenant): `fee2ea84-e48a-4298-b528-f7316f8f734d`
+
+Da fare ancora sul portale: segreto client (§2.5, solo in Supabase), permessi (§2.6) e consenso amministratore (§2.7).
+
 ## 1. Come funziona, in breve
 
 - **L'app.** Su Microsoft si registra un'app, «CRM Citiculture», nel tenant Microsoft 365 di Citiculture.

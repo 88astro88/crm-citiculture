@@ -170,3 +170,5 @@ Aggiunta 30/11/2026 (notte tardi): migrazione `011_persone_controllo.sql`: `uten
 Aggiunta 1/12/2026: nessun cambio di struttura. Dati di `public` sostituiti con la ricarica da Mokapen (`import_lotto` con fonte `mokapen`, corrispondenze in `import_mappa` con `id_esterno` = `mokapen:<id>`; azioni `mokapen:AC-…`).
 
 Aggiunta 1/12/2026 (migrazione 012, «Vedi come»): funzioni `crm_io_vero()`, `crm_vedi_come()` (intestazione `x-crm-vedi-come`, solo superadmin), `crm_io()` ridefinita come `coalesce(crm_vedi_come(), crm_io_vero())`; nove funzioni di regola leggono l'utente da `crm_io()`; trigger per istruzione `crm_vedi_come_sola_lettura` su tutte le tabelle (scritture rifiutate in «Vedi come»). Nessuna tabella o colonna nuova.
+
+Aggiunta 4/12/2026: nessun cambio di struttura. Dati: 285 deal spostati dalla pipeline «Non assegnati» alle pipeline vere; prime righe nella tabella `indirizzo` (66 aziende, città e provincia).

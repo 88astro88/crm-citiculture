@@ -5,6 +5,7 @@ connessione.txt
 .env*
 # Dati esportati dal browser e preparati per il database (dati personali)
 strumenti/supabase/import/*.json
+strumenti/supabase/import/*.csv
 # Esiti delle prove e dei comandi
 esito_*.txt
 strumenti/supabase/esiti_online/

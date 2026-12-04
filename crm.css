@@ -1097,3 +1097,15 @@ button.icon.ace-x:hover { color: var(--c-danger); }
 .card-e { margin-left: auto; display: inline-flex; justify-content: flex-end; text-align: right; }
 .card .card-l { color: color-mix(in srgb, var(--c-text-2) 60%, var(--c-text)); }
 .block.card.perso .card-l, .block.card.perso .card-av { color: var(--c-text-3); }
+
+/* 4/12 (Paolo): team del deal, un campo per ruolo con una tendina di caselle (crm.js, teamH) */
+.tm-c { display: grid; gap: var(--s-2); }
+.tm-ruolo { display: grid; gap: 2px; }
+.tm-lab { font-size: var(--fs-s); color: var(--c-text-2); }
+.tm-dd { position: relative; }
+.tm-dd > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); min-height: var(--h-ctl);
+  padding: var(--s-1) var(--s-2); border: 1px solid var(--c-line-strong); border-radius: var(--r-m); background: var(--c-bg); color: var(--c-text); }
+.tm-dd > summary::-webkit-details-marker { display: none; }
+.tm-dd > summary::after { content: "▾"; color: var(--c-text-3); flex: none; }
+.tm-dd[open] > summary { border-color: var(--c-accent); }
+.tm-pop { display: grid; gap: var(--s-1); margin-top: var(--s-1); padding: var(--s-2); border: 1px solid var(--c-line); border-radius: var(--r-m); background: var(--c-elev); box-shadow: var(--shadow-2); max-height: 240px; overflow: auto; }

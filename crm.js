@@ -728,24 +728,35 @@ rd.addEventListener("click", function (e) {
 $("#relX").addEventListener("click", function () { rd.close(); });
 var schMod = null, schSnap = "", schCb = null;   // schMod = id del deal in modifica (matita); schSnap = valori all'apertura della modifica
 function schVals() { var v = {}; [].forEach.call($("#schB").querySelectorAll("[data-ed]"), function (e) { if (e.dataset.ed === "collab") v.collab = [].map.call(e.querySelectorAll("input:checked"), function (c) { return c.value; });
-  else if (e.dataset.ed === "team") { v.collab = []; v.ruoli = {}; [].forEach.call(e.querySelectorAll("select[data-tm]"), function (x) { if (!x.value) return; v.collab.push(x.dataset.tm); if (x.value === "collaboratore") v.ruoli[x.dataset.tm] = "collaboratore"; }); }
+  else if (e.dataset.ed === "team") { v.collab = []; v.ruoli = {}; [].forEach.call(e.querySelectorAll("input[data-tr]:checked"), function (x) { if (v.collab.indexOf(x.value) >= 0) return; v.collab.push(x.value); if (x.dataset.tr === "collaboratore") v.ruoli[x.value] = "collaboratore"; }); }   // 4/12: un campo per ruolo, caselle nella tendina
   else v[e.dataset.ed] = e.value; }); return v; }
 /* 2/12 (voce 64, solo online con il modello nuovo): il TEAM del deal. Ognuno è collaboratore (modifica) o a supporto (vede).
    Lo cambia chi gestisce il team (di base il responsabile; un Admin; il superadmin); gli altri possono solo togliere sé stessi. */
 var RUOLI_T = { collaboratore: "Collaboratore", supporto: "A supporto" };
 function ruoloDi(d, n) { return d.collab.indexOf(n) < 0 ? "" : (d.ruoli || {})[n] === "collaboratore" ? "collaboratore" : "supporto"; }
 function teamTxt(d) { return esc(d.collab.map(function (n) { return n + " (" + RUOLI_T[ruoloDi(d, n)].toLowerCase() + ")"; }).join(", ") || "—"); }
+/* 4/12 (Paolo): un campo per ogni ruolo ripetibile (Collaboratori, A supporto) con una tendina di caselle per scegliere le persone;
+   il Responsabile resta un campo singolo. Una persona sta in un solo ruolo: spuntarla in uno la toglie dall'altro. */
+var RUOLI_TL = { collaboratore: ["Collaboratori", "vedono e modificano"], supporto: ["A supporto", "vedono"] };
+function tmSom(l) { return l.length ? esc(l.join(", ")) : '<span class="hint">— nessuno —</span>'; }
 function teamH(d, utenti) {
-  var gt = CRM_ACC.gestisceTeam(d);
-  var righe = utenti.filter(function (n) { return n !== d.resp && (gt || ruoloDi(d, n)); }).map(function (n) {
-    var v = ruoloDi(d, n), mia = CRM_ACC.mia(n), dis = !gt && !(mia && v);
-    var opz = gt ? ["", "collaboratore", "supporto"] : ["", v];
-    return '<label class="tm-r"><span>' + esc(n) + '</span><select data-tm="' + esc(n) + '" aria-label="Ruolo di ' + esc(n) + '"' + (dis ? " disabled" : "") + ">" +
-      opz.map(function (o) { return '<option value="' + o + '"' + (o === v ? " selected" : "") + ">" + (o ? RUOLI_T[o] : "—") + "</option>"; }).join("") + "</select></label>";
-  }).join("");
-  return '<div class="sp-c tm-c" data-ed="team">' + (righe || '<span class="hint">Nessuno.</span>') + "</div>" +
+  var gt = CRM_ACC.gestisceTeam(d), cand = utenti.filter(function (n) { return n !== d.resp; });
+  var riga = function (r) {
+    var sel = cand.filter(function (n) { return ruoloDi(d, n) === r; }), vis = gt ? cand : sel;
+    var box = vis.map(function (n) { var on = ruoloDi(d, n) === r, dis = !gt && !(CRM_ACC.mia(n) && on);
+      return '<label class="chk-r"><input type="checkbox" data-tr="' + r + '" value="' + esc(n) + '"' + (on ? " checked" : "") + (dis ? " disabled" : "") + "><span>" + esc(n) + "</span></label>"; }).join("");
+    return '<div class="tm-ruolo"><span class="tm-lab">' + RUOLI_TL[r][0] + ' <span class="hint">' + RUOLI_TL[r][1] + '</span></span><details class="tm-dd"><summary data-som="' + r + '">' + tmSom(sel) + "</summary>" +
+      '<div class="tm-pop">' + (box || '<span class="hint">Nessuno.</span>') + "</div></details></div>";
+  };
+  return '<div class="tm-c" data-ed="team">' + riga("collaboratore") + riga("supporto") + "</div>" +
     (gt ? "" : '<p class="hint">Il team lo cambia il responsabile' + (d.resp ? " (" + esc(d.resp) + ")" : "") + ": tu puoi solo toglierti.</p>") + mioRuoloH(d);
 }
+document.addEventListener("change", function (e) {   // 4/12: spuntare in un ruolo toglie dall'altro; i riepiloghi delle tendine si aggiornano
+  var t = e.target; if (!t.matches || !t.matches("#schB input[data-tr]")) return; var box = t.closest("[data-ed=team]");
+  if (t.checked) [].forEach.call(box.querySelectorAll('input[data-tr]:not([data-tr="' + t.dataset.tr + '"])'), function (x) { if (x.value === t.value && !x.disabled) x.checked = false; });
+  ["collaboratore", "supporto"].forEach(function (r) { var s = box.querySelector('summary[data-som="' + r + '"]'); if (s) s.innerHTML = tmSom([].map.call(box.querySelectorAll('input[data-tr="' + r + '"]:checked'), function (x) { return x.value; })); });
+});
+document.addEventListener("click", function (e) { [].forEach.call(document.querySelectorAll(".tm-dd[open]"), function (x) { if (!x.contains(e.target)) x.open = false; }); });   // 4/12: un clic fuori chiude la tendina
 /* 2/12 notte (Paolo): chi passa la mano (cambia il responsabile da sé a un altro) sceglie il suo ruolo nel deal: Collaboratore (preselezionato),
    A supporto, oppure «Disconnettimi del tutto» (con avviso). Compare solo quando nella scheda il responsabile cambia. */
 var MIO_R = { collaboratore: "Collaboratore (vede e modifica)", supporto: "A supporto (vede)", via: "Disconnettimi del tutto" };

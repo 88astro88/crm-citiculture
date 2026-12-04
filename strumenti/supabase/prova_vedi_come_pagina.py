@@ -8,9 +8,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from db import collega, nascondi
 from finto_supabase import identita, servitore, attendi, PRONTA, SESSIONE
+PAGINA = "file:///" + os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/").replace(" ", "%20") + "/CRM_online.html"   # 4/12: la cartella di lavoro, non più C:/dev/crm
 
 SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "public"
-BASE = "file:///C:/dev/crm/CRM_online.html?schema=" + SCHEMA
+BASE = PAGINA + "?schema=" + SCHEMA
 QUANTI = """(function(){var A=window.CRM_ANAG?CRM_ANAG.stato():{az:{},ct:{}};return {deal:CRM_API.deals().length, pipeline:CRM_API.pipeline().join('|'),
   aziende:Object.keys(A.az).length, contatti:Object.keys(A.ct).length, azioni:(function(){var s=CRM_AZ.stato();return Object.keys(s.az||s).length})()}})()"""
 esito, sbagli = [], 0

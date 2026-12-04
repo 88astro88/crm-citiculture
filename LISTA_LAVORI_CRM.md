@@ -254,6 +254,9 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
 
 69. ~~**Spostare un deal chiuso senza riaprirlo** (Paolo, 4/12: «spostare un deal lo riapre tranne se lo metto come vinto, perso o in standby ALTROVE»)~~ **Fatto il 4/12**: menu «Sposta» del tasto destro con Vinto, Perso e «Standby…» sotto ogni pipeline; finestra «Sposta» con stati chiusi e casella «In standby» (motivo obbligatorio) e un avviso che dice cosa succede. `crm.js`: `chiusiDi`, `statiSpH`, `spAvviso`, `spEsegui` (copia `strumenti/crm_v8.bak`). Prova `strumenti/supabase/prova_sposta_chiuso.py` (14 controlli) OK; menu_deal, standby_scheda, standby_azione, gestisci_deal, scheda_modifica, relazioni OK.
 
+70. ~~**Team del deal: un campo per ruolo** (Paolo, 4/12: «così è una merda»: una tendina per persona, nomi spezzati lettera per lettera)~~ **Fatto il 4/12**: nella scheda in modifica il Team ha due campi, «Collaboratori» (vedono e modificano) e «A supporto» (vedono), ognuno una tendina che si apre su un elenco di caselle con le persone; spuntare una persona in un ruolo la toglie dall'altro; il Responsabile resta un campo singolo. Chi non gestisce il team vede solo i presenti e può togliere solo sé stesso. `crm.js` `teamH`, `tmSom`, `schVals` (copie `strumenti/crm_v9.bak`, `crm_css_v8.bak`). Prova `strumenti/supabase/prova_team_deal.py` OK; `prova_accessi_pagina.py` aggiornata alle caselle, OK.
+    - **Prove che aprivano la vecchia cartella**: `prova_accessi_pagina.py`, `prova_scheda_contatti.py` e `prova_vedi_come_pagina.py` aprivano `C:/dev/crm/CRM_online.html` (codice vecchio); ora aprono la cartella in cui si trovano.
+
 D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, barra e giorni in cima scorrendo) anche con i file di prima della modifica dell'1/12: non dipende dalla rinomina.
 ### Già fatte in questo giro (per memoria)
 - ~~Agenda a due colonne uguali (attive + Fatte), Fatte visibili di default~~

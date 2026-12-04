@@ -6,6 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from db import collega, nascondi
 from finto_supabase import identita, servitore, attendi, PRONTA, SESSIONE
+PAGINA = "file:///" + os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/").replace(" ", "%20") + "/CRM_online.html"   # 4/12: la cartella di lavoro, non più C:/dev/crm
 
 SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "public"
 SP = os.environ.get("CRM_SHOT", "")
@@ -23,7 +24,7 @@ try:
         ctx = br.new_context(viewport={"width": 1400, "height": 1000}); ctx.add_init_script(SESSIONE)
         ctx.route("https://*.supabase.co/**", servitore(c, AUTH, {"sigla": sup}, visto)); pg = ctx.new_page()
         pg.on("pageerror", lambda e: err.append(str(e)[:200]))
-        pg.goto("file:///C:/dev/crm/CRM_online.html?schema=%s&utente=%s" % (SCHEMA, sup)); attendi(pg, PRONTA, 120)
+        pg.goto(PAGINA + "?schema=%s&utente=%s" % (SCHEMA, sup)); attendi(pg, PRONTA, 120)
         J = pg.evaluate
         # un deal con una sola azienda e almeno un contatto; un contatto esistente non legato a quell'azienda
         d0 = J("""(function(){var d=CRM_API.deals().filter(function(d){return d.az.length===1&&d.ct.length>=1})[0];

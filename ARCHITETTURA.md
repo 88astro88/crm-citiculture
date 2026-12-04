@@ -414,3 +414,7 @@ Progetto deciso e provato da Claude in autonomia (richiesta di Paolo del 30/11: 
 ### 15.10 Spostare un deal chiuso (4/12/2026, regola di Paolo)
 
 `crm.js`: `chiusiDi(p)` (stati Vinto e Perso della pipeline), `statiSpH(p, modo, sel)` (tendina degli stati della finestra «Sposta»: aperti e, solo spostando, il gruppo «Chiuso»), `spAvviso()` (riga `#spAvv` che spiega l'effetto), `spEsegui(...)` (lo spostamento, dopo l'eventuale `chiediChiusura`): stato aperto → `chius` tolto e standby tolto; Vinto/Perso → `chius` tenuto se l'esito non cambia, altrimenti scritto con `applicaChius` (il Perso registra anche la nota); casella `standby` → `sosp[id]` col motivo. L'annullamento rimette chiusura, standby e nota. Menu del tasto destro (`menuDeal`): sotto ogni pipeline di «Sposta» le voci aperte, poi Vinto, Perso, «Standby…».
+
+### 15.11 Team del deal, un campo per ruolo (4/12/2026, richiesta di Paolo)
+
+`crm.js` `teamH(d, utenti)`: dentro `[data-ed=team]` una riga per ruolo ripetibile (`RUOLI_TL`: collaboratore, supporto), ognuna un `<details class="tm-dd">` con `summary[data-som=<ruolo>]` (riepilogo, `tmSom`) e caselle `input[data-tr=<ruolo>][value=<persona>]`. `schVals` legge le caselle spuntate (collab = tutti, ruoli = i collaboratori). Un ascoltatore sul documento toglie la persona dall'altro ruolo e aggiorna i riepiloghi; un clic fuori chiude la tendina. Stili `.tm-ruolo`, `.tm-lab`, `.tm-dd`, `.tm-pop` in fondo a `crm.css`. Le vecchie `select[data-tm]` non esistono più.

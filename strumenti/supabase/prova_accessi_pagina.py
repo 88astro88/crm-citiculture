@@ -17,9 +17,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 from db import collega, nascondi
 from finto_supabase import identita, servitore, attendi, PRONTA, SESSIONE
+PAGINA = "file:///" + os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))).replace("\\", "/").replace(" ", "%20") + "/CRM_online.html"   # 4/12: la cartella di lavoro, non più C:/dev/crm
 
 SCHEMA = sys.argv[sys.argv.index("--schema") + 1] if "--schema" in sys.argv else "collaudo"
-BASE = "file:///C:/dev/crm/CRM_online.html?schema=" + SCHEMA
+BASE = PAGINA + "?schema=" + SCHEMA
 esito, sbagli = [], 0
 def segna(bene, testo):
     global sbagli
@@ -63,7 +64,8 @@ try:
         # 2. CM: AC collaboratore, BM a supporto, dalla scheda
         ctx, pg, visto, err, ok = pagina("CM")
         pg.evaluate("CRM_API.scheda(%s)" % json.dumps(cod1)); pg.wait_for_timeout(300); pg.click("#schB [data-sv=m]"); pg.wait_for_timeout(200)
-        pg.evaluate("""(function(v){Object.keys(v).forEach(function(n){var s=document.querySelector('#schB select[data-tm="'+n+'"]'); s.value=v[n]; s.dispatchEvent(new Event('change',{bubbles:true}));});})(%s)"""
+        # 4/12: il team ha un campo per ruolo con caselle (input[data-tr=<ruolo>][value=<persona>])
+        pg.evaluate("""(function(v){Object.keys(v).forEach(function(n){var s=document.querySelector('#schB input[data-tr="'+v[n]+'"][value="'+n+'"]'); s.checked=true; s.dispatchEvent(new Event('change',{bubbles:true}));});})(%s)"""
                     % json.dumps({nome["AC"]: "collaboratore", nome["BM"]: "supporto"}))
         pg.click("#schSalva"); sv = salvato(pg)
         team = dict(c.run("select u.sigla, x.ruolo from deal_collaboratore x join utente u on u.id = x.utente_id where x.deal_id = :d", d=d1))
@@ -72,7 +74,7 @@ try:
         segna(msg == 1, "a BM arriva il messaggio d'invito (%d)" % msg)
         # BM collaboratore sul secondo deal: oltre il suo profilo (Freelance) → eccezione
         pg.evaluate("CRM_API.scheda(%s)" % json.dumps(cod2)); pg.wait_for_timeout(300); pg.click("#schB [data-sv=m]"); pg.wait_for_timeout(200)
-        pg.evaluate("""(function(n){var s=document.querySelector('#schB select[data-tm="'+n+'"]'); s.value='collaboratore'; s.dispatchEvent(new Event('change',{bubbles:true}));})(%s)""" % json.dumps(nome["BM"]))
+        pg.evaluate("""(function(n){var s=document.querySelector('#schB input[data-tr="collaboratore"][value="'+n+'"]'); s.checked=true; s.dispatchEvent(new Event('change',{bubbles:true}));})(%s)""" % json.dumps(nome["BM"]))
         pg.click("#schSalva"); sv = salvato(pg)
         ecc = c.run("select id, ruolo, livello_profilo from eccezione where deal_id = :d and persona_id = :bm", d=d2, bm=pid["BM"])
         segna(not sv["bloccato"] and len(ecc) == 1 and ecc[0][1] == "collaboratore", "BM collaboratore oltre il profilo: eccezione %s" % ecc)

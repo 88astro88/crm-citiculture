@@ -1,5 +1,7 @@
 # Adattività e mobile: capitolo aperto
 
+> **Programmatico** (4/12/2026): cosa fare e cosa decidere per tablet e telefono. Com'è oggi l'adattamento agli schermi: `STILI.md` §6. Attenzione: il §1 qui sotto dice che il menu va sopra il contenuto sotto gli 860 px; nel codice la soglia è **720 px** (`stile/stile-paolo.css`) e a 860 px cambia solo il pannello azione.
+
 Aperto il 4/12/2026 su richiesta di Paolo: «apri un capitolo adattività, che ci riguarda anche per il mobile». Raccoglie i problemi del CRM alle varie larghezze di schermo, dal telefono al monitor grande, e il piano per risolverli. Si aggiorna man mano; le voci risolte si barrano con la data.
 
 ## 1. Da dove partiamo

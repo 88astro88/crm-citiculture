@@ -1,5 +1,7 @@
 # CAMPI_CONTATTI_AZIENDE.md — lista dei campi per Contatti e Aziende (BOZZA 2, 23/11/2026)
 
+> **Programmatico** (4/12/2026): proposta dei campi di contatti e aziende (23/11), con le domande ancora aperte. Quali campi esistono davvero oggi: `MODELLO_E_REGOLE.md` (contatti e aziende) e `SCHEMA.md` (tabelle `azienda`, `contatto`, `recapito`, `indirizzo`…). Il §5 «Cosa è realizzato oggi (29/11)» è superato.
+
 > **Nota del 29/11/2026.** Bozza ricontrollata sul codice (`anag.js`): le proposte restano proposte, le domande in fondo restano aperte tranne dove è scritto «deciso». In coda c'è la sezione 5, «Cosa è realizzato oggi», campo per campo. Numeri verificati: 351 aziende e 357 contatti. Copia di prima: `strumenti/doc_prima_29-11/CAMPI_CONTATTI_AZIENDE.md`.
 
 > **Decisioni di Paolo del 23/11:** data di nascita tenuta; il ruolo sta sul legame azienda↔contatto; **valutazione a tre punteggi da 1 (peggiore) a 5 (migliore): Pertinenza, Potenziale, Raggiungibilità; il totale è il prodotto dei tre (1–125)**, per aziende e contatti (nessun voto = non valutato). Tabelle, viste e gestore sono stati realizzati subito (v1, vedi `GUIDA_CRM.md` §16); i miglioramenti vengono dopo. Le altre proposte di questo file sono state portate come proposte (le domande in fondo restano aperte per la revisione).

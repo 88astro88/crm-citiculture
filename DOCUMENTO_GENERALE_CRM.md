@@ -1,587 +1,373 @@
-# CRM Citiculture — documento generale di sviluppo e implementazione
+# CRM Citiculture — documento generale: che cos'è e cosa vede chi lo usa
 
-Scritto il 29/11/2026, su richiesta di Paolo. Ogni affermazione sul programma è stata controllata sul codice di oggi (`CRM.html`, `crm.js`, `anag.js`, `azioni.js`, `crm.css`, `stile/`). Le parti sul futuro sono indicate come **decisione**, **indicazione** o **proposta**.
+> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/DOCUMENTO_GENERALE_CRM_fino_al_2026-12-04.md`.
 
-**A cosa serve.** È il documento da cui si capisce tutto il progetto in una lettura: con che cosa è fatto, com'è organizzato, come si comporta, dove deve andare. Gli altri documenti approfondiscono un pezzo ciascuno (§11).
+È il documento da cui si capisce il CRM in una lettura e la fonte su **cosa vede e cosa fa chi lo usa**: aree, viste, schede, finestre, avvisi, mouse, tastiera, automatismi visibili. Le regole fini (quando un'azione è in ritardo, chi può fare cosa, come si calcolano le etichette) stanno in `MODELLO_E_REGOLE.md`; come è fatto il codice in `ARCHITETTURA.md`.
 
-**Come è fatto.** 1 il progetto in breve · 2 linguaggi e tecniche · 3 alberatura · 4 come gira oggi · 5 aree e funzioni · 6 interazione: regole comuni · 7 oggetti e funzioni, con automatismi e interattività · 8 automatismi del sistema · 9 implementazione futura: web e client desktop · 10 cose da fare, progetti, passi futuri · 11 dove approfondire.
-
-**Due parole usate in tutto il documento.**
-- **Automatismi**: ciò che il programma fa da solo, senza che nessuno lo chieda, come conseguenza di un gesto o del tempo che passa.
-- **Interattività**: come risponde lo schermo a ciò che fai. Cosa è cliccabile e cosa no, cosa si apre e cosa si chiude, quali avvisi compaiono, cosa blocca e cosa lascia passare.
+Due parole usate in tutto il documento:
+- **automatismo**: ciò che il programma fa da solo, come conseguenza di un gesto o del tempo che passa;
+- **interattività**: come risponde lo schermo (cosa è cliccabile, cosa si apre, quali avvisi compaiono, cosa blocca).
 
 ---
 
-## 1. Il progetto in breve
+## 1. Il CRM in breve
 
-- **Che cos'è.** Il CRM interno di Citiculture, pensato per sostituire Mokapen (decisione del 20/11).
-- **Com'è oggi.** Una pagina che si apre con doppio clic su `CRM.html`. Nessun server, nessuna installazione, nessun login. I dati di partenza sono i 389 deal del report Mokapen del 28/10/2026; tutto ciò che l'utente cambia resta nel suo browser.
-- **Cosa fa.** Quattro aree: **Deal** (Elenco, Pipeline, Bacheca), **Azioni** (Agenda, Settimana, Mese), **Contatti**, **Aziende**. Una quinta, Team, è prevista e non c'è ancora.
-- **Cosa manca per usarlo davvero in più persone.** Un posto condiviso per i dati, gli utenti, il registro di chi ha fatto cosa, l'importazione dei dati veri di contatti e aziende (§9, §10).
-- **Numeri di oggi.** 396 deal (344 «Non assegnati»), 7 pipeline, 159 azioni, 351 aziende, 357 contatti, 45 prove automatiche.
+| | |
+|---|---|
+| **A cosa serve** | Il CRM interno di Citiculture, al posto di Mokapen: trattative (deal) divise in pipeline e stati, azioni fatte e da fare su ogni deal, anagrafica di contatti e aziende. |
+| **Chi lo usa** | Le persone del team, ognuna con la sua utenza e un profilo (Superadmin, Admin, Referente, Utente, Freelance). Cosa vede e modifica ognuno lo decide il database: `MODELLO_E_REGOLE.md` (utenti e accessi). |
+| **Dove si usa** | Dal web: `https://crm-citiculture.citiculture.workers.dev`, dietro due cancelli (§2.1). I dati stanno nel database Supabase; ogni modifica si salva lì subito. |
+| **Versione offline** | `CRM.html` aperta con doppio clic: stessi schermi, dati di `crm_dati.js` e modifiche salvate nel browser. Serve per le prove automatiche e come riferimento, non per lavorare (§2.5). |
+| **Aree** | Deal, Azioni, Contatti, Aziende; più Cestino e Impostazioni. Vivaio e Team ci sono solo come voci spente (§3.4). |
 
-## 2. Linguaggi e tecniche
+Come è pubblicato e collegato al database: `VERSIONE_ONLINE.md`. File, moduli e ordine di caricamento: `ARCHITETTURA.md`.
 
-Il programma è fatto solo di ciò che un browser capisce da solo. **Nessuna libreria esterna, nessun framework, nessun passo di costruzione**: `CRM.html` carica due fogli di stile e cinque file JavaScript, tutti nella cartella. Non scarica nulla da internet.
+## 2. Accesso e intestazione
 
-| Linguaggio | Dove | Come è usato |
+### 2.1 Entrare
+
+1. **Cancello di Cloudflare** (Cloudflare Access): chiede l'email e manda un codice. Passano gli indirizzi `@citiculture.com` e quelli aggiunti a mano (`VERSIONE_ONLINE.md` §5).
+2. **Accesso del CRM** (`db.js`, funzione `login`): una pagina piena con «CRM Citiculture», Email, Password e **Entra**. Messaggi possibili: «Email o password sbagliate.», «Accesso non riuscito: …». Il pulsante «Password dimenticata?» c'è nel codice ma è spento (`recuperoPassword: false` in `config.js`).
+3. **Attesa**: «Collegamento al database…», poi «Lettura dei dati…». Se l'account non corrisponde a nessuna persona attiva: «Questo account non corrisponde a nessun utente attivo del CRM. Chiedi al responsabile del programma.», con **Riprova** ed **Esci**. Se la lettura fallisce: «Non riesco a leggere il database: …».
+4. **Dopo l'accesso** si parte dall'area Deal, vista Pipeline. Le volte dopo (stessa scheda del browser, sessione ancora valida) si riapre l'ultima area usata.
+5. **Sessione**: resta valida in quel browser finché non si esce. Se scade: «Sessione scaduta: entra di nuovo.»
+
+### 2.2 La colonna delle aree
+
+Stretta, a sinistra, sempre visibile. Dall'alto:
+
+| Icona | Cosa fa |
+|---|---|
+| **Vivaio** (piantina) | Spenta, «Vivaio (in arrivo)». Non fa nulla. |
+| **Deal** | Area Deal (§3.1). |
+| **Azioni** (calendario con fulmine) | Area Azioni (§3.2). |
+| **Contatti**, **Aziende** | Aree delle anagrafiche (§3.3). |
+| **Cestino** | Per tutti: finestra Cestino (§3.5). |
+| **Sigla** di chi usa il CRM | Menu personale (sotto). |
+| **Rotellina** (Impostazioni) | Menu delle Impostazioni per chi ne ha (§3.5); per gli altri è spenta e opaca. Per il superadmin porta il numero degli elementi «Da sistemare». |
+
+**Menu della sigla.** In testa nome e profilo (in maiuscolo). Voci:
+- **Messaggi** (con «N nuovi»): inviti nei deal e avvisi di veto (§3.5);
+- **Cambia password**: password attuale, nuova, ripetuta (almeno 6 caratteri);
+- **Il mio registro**: le proprie azioni e quelle sulle proprie cose (non per il superadmin, che ha il Registro completo);
+- **Vedi come…** (solo superadmin): sottomenu con le persone attive che hanno un'utenza (§2.4);
+- **Esci**.
+
+### 2.3 L'avviso di salvataggio
+
+In basso al centro c'è sempre una piccola pillola (`db.js`, funzione `statoSalva`) che dice a che punto è il salvataggio:
+
+| Testo | Quando | Si può cliccare? |
 |---|---|---|
-| **HTML5** | `CRM.html` (197 righe) | Solo lo scheletro: aree, barre, 14 finestre `<dialog>`. Il contenuto lo scrive il JavaScript. Elementi usati apposta: `<dialog>` per le finestre (aperte in modo non modale, con `show()`), `<details>` per i filtri a caselle, attributi `hidden`, `inert`, `aria-…` per l'accessibilità. |
-| **CSS** | `stile/stile-paolo.css` (433 righe), `crm.css` (996) | **Token**: colori, spazi, raggi, dimensioni del testo e tempi sono variabili (`var(--…)`, presenti in circa 680 righe); nelle regole non si scrive mai un valore a mano. **Temi**: quattro (Chiaro, Sabbia, Salvia, Scuro) scelti con `data-theme` sulla pagina. Disposizione con griglie e flex. Tecniche recenti: `color-mix()` per le tinte, `:has()` per reagire allo stato della pagina, `scrollbar-gutter`. Rispetto di `prefers-reduced-motion`. Carattere: Segoe UI, poi quello di sistema. |
-| **JavaScript** | `crm.js` (1493), `azioni.js` (1052), `anag.js` (360), `stile/stile-paolo.js` (292) | Tutta la logica. I tre file del CRM sono **funzioni immediate** (IIFE) scritte in stile ES5 (`var`, `function`, `"use strict"`): niente moduli, niente classi, niente variabili globali tranne tre oggetti pubblici (`CRM_API`, `CRM_ANAG`, `CRM_AZ`). `stile-paolo.js` usa JavaScript più recente (`const`, `let`, parametri predefiniti). Lo schermo si costruisce componendo testo HTML e assegnandolo con `innerHTML`, sempre passando i dati da `esc()` per non rompere la pagina. |
-| **SVG** | dentro i file JavaScript | Le icone: disegni a tratto, raccolti in `ICONS`, inseriti con `icon(nome)`. Niente immagini, niente emoji. |
-| **JSON** | `crm_dati.js`, `localStorage` | I dati importati sono un oggetto JSON assegnato a `window.CRM_DATI`. Le modifiche dell'utente sono salvate come testo JSON in 27 chiavi `crm_…` più `tema`. |
-| **Python** | `strumenti/` | Non fa parte del programma: serve a **generare i dati** (`genera_crm.py`, con `csv` e `openpyxl`) e a **provare il programma** (45 prove con Playwright, lanciate da `esegui_prove.py`). |
+| «Salvataggio…» | Una modifica sta partendo o è in viaggio | No |
+| «Salvato» | Tutto è nel database | No |
+| «Modifiche in attesa: nessuna connessione, riprovo» (arancione) | Manca la rete: riprova da solo ogni 5 secondi, la modifica non si perde | No |
+| «NON SALVATO: … · clic per ricaricare (l'ultima modifica si perde)» (rosso) | Il database ha rifiutato: «qualcun altro ha cambiato gli stessi dati», «non hai il permesso per questa modifica» o un altro motivo. Da lì non si salva più nulla | Sì: ricarica la pagina |
+| «Altre persone hanno modificato il CRM · clic per ricaricare» | Controllo ogni 2 minuti e al ritorno sulla scheda: qualcun altro ha scritto dopo l'ultima lettura | Sì: ricarica |
 
-**Funzioni del browser su cui il programma conta**: `localStorage` (salvataggio), trascinamento HTML5 (`draggable`, `dataTransfer`), `matchMedia` (tema del sistema), `MutationObserver` (livelli delle finestre), `requestAnimationFrame` e `setInterval` (scorrimenti e aggiornamento dell'Agenda ogni minuto), `toLocaleDateString` (date in italiano).
+Se si prova a chiudere la scheda mentre un salvataggio è in corso o in attesa, il browser chiede conferma.
 
-**Scelte di fondo, e perché.**
-1. **Pagina statica**: zero attrito, copiabile ovunque, provabile con un browser senza finestra. Il prezzo è che i dati non sono condivisi.
-2. **Dati fissi più modifiche sovrapposte**: i dati importati non si toccano mai; ogni modifica è salvata a parte e sovrapposta in lettura. Rende banale l'«Annulla» e il ritorno all'originale.
-3. **Un solo ridisegno**: a ogni cambio si ridisegna tutta la vista da uno stato unico. Con qualche centinaio di deal è immediato ed evita incoerenze.
-4. **Ciò che si può calcolare non si salva**: esito, scadenza, in ritardo, gestita, fermo si ricavano al momento.
-5. **Niente dipendenze**: nulla da aggiornare, nulla che si rompa da fuori.
+### 2.4 Vedi come
 
-Regole per chi scrive codice: `ARCHITETTURA.md` §14 e `GUIDA_CRM.md` §13.
+Il superadmin sceglie dal menu della sigla «Vedi come…» e una persona: si apre una **scheda nuova** del browser.
+- In cima una barra arancione a righe, sempre visibile: «VEDI COME · Nome (sigla) · sola visualizzazione: qui non si salva nulla» e il pulsante **Chiudi questa scheda**. Anche il titolo della scheda comincia con «VEDI COME».
+- Si vede esattamente quello che vede quella persona: lo decide il database.
+- Deal e azioni si aprono in sola lettura («Vedi come: sola visualizzazione, qui non si modifica nulla.»). Se si cambia comunque qualcosa (per esempio un campo di un'azienda), la pillola in basso diventa rossa: «Vedi come: sola visualizzazione · questa modifica NON viene salvata».
+- «Esci» in questa scheda chiude la scheda, non l'accesso del superadmin.
 
-## 3. Alberatura del progetto
+### 2.5 La versione offline
 
-```
-CRM/
-├── CRM.html                    la pagina
-├── crm.css                     componenti del CRM
-├── crm.js                      area Deal                      → window.CRM_API
-├── anag.js                     aree Contatti e Aziende        → window.CRM_ANAG
-├── azioni.js                   azioni, pannello, area Azioni  → window.CRM_AZ
-├── crm_dati.js                 dati importati (generato, non si modifica a mano)
-├── CRM_DATI.xlsx               gli stessi dati in 15 fogli, da guardare (generato)
-├── stile/
-│   ├── stile-paolo.css         token, temi, componenti comuni
-│   └── stile-paolo.js          avvisi, finestre, menu, icone, scorciatoie, livelli
-│
-├── CLAUDE.md                   da dove partire: cosa leggere per ogni lavoro
-├── DOCUMENTO_GENERALE_CRM.md   questo documento
-├── LISTA_LAVORI_CRM.md         stato dei lavori (unica fonte)
-├── ARCHITETTURA.md             file, moduli, funzioni pubbliche, chiavi salvate
-├── MODELLO_E_REGOLE.md         dati e regole di comportamento
-├── GUIDA_CRM.md                perché è fatto così, errori, idee riusabili
-├── AZIONI.md                   azioni: stato e storia delle decisioni
-├── GUIDA_PROVE.md              le 45 prove
-├── PASSAGGIO_PYTHON_SUPABASE.md   progetto del database e degli utenti
-├── SCHEMA.md                   bozza delle tabelle
-├── CAMPI_CONTATTI_AZIENDE.md   campi delle anagrafiche
-├── NOTE_PASSAGGIO_PYTHON.md    le venti avvertenze di Paolo
-├── COLTIVAZIONE.md             appunti rimandati
-├── QUESTIONI_APERTE.md         riflessioni dal 20 al 26/11
-├── LEGGIMI.md                  cronologia 20–23/11
-├── MODIFICHE_25-26_NOV.md      cronologia 25–29/11
-├── INVENTARIO_DOCUMENTAZIONE.md   confronto documenti e codice del 29/11
-├── PASSAGGIO_CONSEGNE_DOCUMENTAZIONE.md   passaggio di consegne del 28/11
-│
-├── strumenti/
-│   ├── genera_crm.py           rigenera crm_dati.js e CRM_DATI.xlsx dal CSV di Mokapen
-│   ├── esegui_prove.py         lancia le prove e ne dà l'esito
-│   ├── verifica_crm_*.py       le 45 prove
-│   ├── chkshim.py              adattatore per le prove più vecchie
-│   ├── *.bak                   copie di sicurezza del codice (234)
-│   ├── archivio/<data>/        copie complete funzionanti (2026-11-20, -23, -29)
-│   ├── doc_prima_*/            documenti prima delle revisioni
-│   ├── obsoleti/               prove ritirate
-│   └── shot/, verifica/        immagini di lavoro
-├── verifica/                   immagini prodotte dalle prove
-├── demo/                       prove di stile del 20/11
-└── _to_delete/                 file messi da parte, da cancellare
-```
+`CRM.html` con doppio clic mostra gli stessi schermi, con queste differenze:
+- l'accesso è una finestra «Accesso al CRM» con un elenco di utenti e la password, controllata nel browser («Accesso provvisorio, nel browser…»);
+- niente pillola di salvataggio: tutto si salva nel browser; in fondo all'area Deal una barra dice quanti spostamenti e deal nuovi stanno «solo in questo browser», con **Azzera spostamenti**;
+- «Vedi come…» cambia utente nella stessa scheda, senza password;
+- il registro e il cestino stanno nel browser; non c'è il modello degli accessi del database (niente Messaggi, Eccezioni, Da controllare, Team del deal).
 
-Fuori dalla cartella: lo stile di origine (`Desktop\calendario-unificato\stile`) e i report di Mokapen (`07. COMMERCIALE\02 - COMMERCIALE\CHECK CRM - PAOLO`).
+## 3. Le aree
 
-**Come i file dipendono l'uno dall'altro.**
+In ogni area: a sinistra il **menu laterale** (filtri e scelte, nascondibile), in alto la **barra degli strumenti**, sotto il contenuto. In fondo al menu laterale la scelta del **tema** (Chiaro, Sabbia, Salvia, Scuro).
 
-```
-crm_dati.js ──► crm.js ──► anag.js ──► azioni.js
-                  ▲           ▲            │
-stile-paolo.js ───┴───────────┴────────────┘   (tutti usano toast, finestre, menu, icone)
-```
+### 3.1 Deal
 
-`crm.js` legge i dati e offre `CRM_API`. `anag.js` usa `CRM_API` e offre `CRM_ANAG`. `azioni.js` usa entrambe e offre `CRM_AZ`, che `crm.js` richiama per disegnare le azioni nella scheda del deal. L'ordine di caricamento in `CRM.html` è quindi obbligato.
+**Barra degli strumenti** (da sinistra): pulsante del menu laterale · selettore della pipeline (solo nella vista Pipeline) · rotellina «Gestisci le pipeline» · ricerca con «Cerca per» e conteggio · indicatore di posizione tra le colonne (Pipeline e Bacheca) · **Nuovo deal**.
 
-## 4. Come gira oggi
+**Le tre viste** (pulsanti nel menu laterale; tasti 1, 2, 3):
 
-1. **Avvio.** `CRM.html` sceglie il tema prima di disegnare. `crm.js` legge `CRM_DATI`, legge dal browser pipeline, spostamenti, campi modificati, deal creati, standby, chiusure, e li sovrappone ai dati. `anag.js` ricava aziende e contatti dai nomi nei deal. `azioni.js` costruisce il registro delle azioni dalle note importate più quelle salvate, e applica le sistemazioni dei dati non ancora fatte in quel browser.
-2. **Disegno.** `disegna()` in `crm.js` ridisegna l'area Deal; `disegna2()` in `azioni.js` l'area Azioni; `disegna()` in `anag.js` le anagrafiche.
-3. **Modifica.** Ogni gesto cambia i dati in memoria, li salva subito nella chiave giusta, ridisegna e mostra il messaggio con «Annulla».
-4. **Chiusura.** Non c'è niente da salvare: è già tutto nel browser. Riaprendo la pagina **dallo stesso percorso e con lo stesso browser** si ritrova tutto; da un altro percorso o un altro browser si riparte dai dati importati.
-
-Dettaglio di funzioni, eventi e chiavi: `ARCHITETTURA.md`.
-
-## 5. Aree e funzioni
-
-La colonna stretta di icone a sinistra sceglie l'area; resta sempre visibile. L'ultima area aperta viene ricordata.
-
-### 5.1 Area Deal
-
-| Funzione | Cosa fa |
+| Vista | Com'è |
 |---|---|
-| **Elenco** | Tabella dei deal: Deal, Azienda, Contatti, Pipeline, Stato, Nello stato, Responsabile, Scadenza, Aggiornato. Ordinabile da ogni intestazione. «Visualizza per»: due livelli di raggruppamento, gruppi comprimibili. |
-| **Pipeline** | Una pipeline alla volta, scelta dal selettore in barra. Una colonna per stato; tessere trascinabili tra le colonne e dentro la colonna. Intestazioni di Prospect, win e fail con colori fissi. |
-| **Bacheca** | Colonne per un campo a scelta (Responsabile di partenza; anche Esito, Pipeline, Categoria, Azienda, Contatto, Origine, Etichetta, mese di scadenza, creazione, aggiornamento; mai Stato), con un secondo raggruppamento facoltativo a corsie. Colonne riordinabili. |
-| **Filtri** | A caselle: Categoria (dal 29/11), Pipeline, Stato, Responsabile, Esito (di partenza «Aperti»). Uguali in Elenco e Bacheca; con una categoria scelta, Pipeline propone solo le sue pipeline; in Pipeline Categoria e Pipeline lasciano il posto al selettore in barra. «Azzera filtri». |
-| **Ricerca** | Una casella, con «Cerca per»: Tutto, Deal, Azienda, Contatto, Etichetta (~~Pipeline~~ tolto il 29/11 su richiesta di Paolo: la pipeline si sceglie dal selettore in barra o dal filtro). In Pipeline e Bacheca porta a sinistra la prima colonna con risultati. |
-| **Scheda del deal** | Finestra agganciata alla tessera: pipeline e stato, dati, ultime azioni, descrizione, tendina «Stato del deal». Modificabile con la matita. |
-| **Nuovo deal** | Dal pulsante, dal tasto N, dal «+» di una colonna, con doppio clic o tasto destro su una colonna. Precompilato dal punto in cui nasce. |
-| **Sposta / Duplica** | Porta il deal in un'altra pipeline, o ne crea una copia là, scegliendo cosa si porta dietro. |
-| **Menu del tasto destro sul deal** (29/11) | Su tessera o riga: Apri deal · Sposta in un'altra pipeline › · Duplica in un'altra pipeline › · Stato › (Standby, Vinto, Perso) · Elimina… |
-| **Elimina deal** (29/11) | Dal menu del tasto destro: conferma, poi il deal sparisce da tutte le viste con le sue azioni; «Annulla» nel messaggio in basso. |
-| **Gestione pipeline** | Dall'ingranaggio: crea, rinomina, riordina, duplica, elimina pipeline; nomi, ordine e tipo degli stati; stato di win e di fail; categoria. |
-| **Gestione categorie** | Lista chiusa, fino a 15; rinomina su tutte le pipeline. |
-| **«Presente in altri deal»** | Dalla scheda: gli altri deal della stessa azienda o dello stesso contatto. |
-| **Navigazione tra colonne** | Tacche, frecce, «Inizio»; oltre 16 colonne una barra compatta. |
-| **Barra in basso** | Dice quante modifiche stanno «solo in questo browser»; «Azzera spostamenti». |
+| **Elenco** | Tabella: Deal, Azienda, Contatti, Pipeline, Stato, Nello stato, Resp., Scadenza, Aggiornato. Clic su un'intestazione = ordina (di nuovo = verso opposto). «Visualizza per»: «Raggruppa per» e «Poi per» (due livelli), gruppi che si chiudono e si aprono con un clic o con Invio. |
+| **Pipeline** | Una pipeline alla volta, scelta dal selettore in barra (pipeline raggruppate per categoria; in fondo «GESTISCI ⚙» apre la gestione). Una colonna per stato, ognuna con il numero dei deal e un «+». Le intestazioni di Prospect, vinto e perso hanno colori fissi. |
+| **Bacheca** | Colonne per un campo a scelta («Colonne per»: Responsabile di partenza; anche Esito, Pipeline, Categoria della pipeline, Azienda, Contatto, Origine, Etichetta, Scadenza, Creazione o Aggiornamento per mese; mai Stato) e, facoltativo, «Raggruppa per» a corsie. Le colonne si riordinano trascinando l'intestazione. |
 
-### 5.2 Area Azioni
+Nella vista Pipeline e in Bacheca: **indicatore di posizione** scelto con il pulsante «Stile» (Tacche, Frecce, Nessuno; in Bacheca sempre tacche); con più di 16 colonne le tacche diventano una barra da cliccare o trascinare. Pulsanti **Inizio**, freccia indietro, freccia avanti. Clic su una tacca porta in vista quella colonna.
 
-| Funzione | Cosa fa |
+**Filtri** (menu laterale, a caselle): Categoria, Pipeline, Stato, Responsabile, Esito (di partenza «Aperti»). Ogni filtro chiuso mostra un riepilogo («Tutte», il nome, «N scelti»). Con una categoria scelta, Pipeline propone solo le sue. Nella vista Pipeline Categoria e Pipeline spariscono (vale il selettore in barra) ed Esito parte vuoto, così le colonne vinto e perso restano piene. **Azzera filtri** in fondo. Con il menu chiuso, il pulsante del menu porta il numero dei filtri attivi.
+
+**Ricerca.** Una casella con «Cerca per»: Tutto (titolo, aziende, contatti, descrizione, azioni), Deal, Azienda, Contatto, Etichetta. Riparte da «Tutto» a ogni apertura. Accanto, il numero di deal trovati. In Pipeline e Bacheca, dopo una ricerca o un filtro, la prima colonna con risultati scorre a sinistra.
+
+**La tessera** (Pipeline e Bacheca): titolo e, a destra, le iniziali del responsabile in un cerchio; sotto contatti o azienda; in basso a sinistra la data della prossima azione da fare e i giorni nello stato («N g», rossi da 30 giorni), a destra l'**etichetta del deal**. Etichette possibili, una sola per deal: VINTO, PERSO, STANDBY, CHECK DATE, DEAL SCADUTO, DEAL FERMO, AZIONE FERMA, ATTENDE RISPOSTA, IN RITARDO, MANCA FOLLOW-UP (quando valgono: `MODELLO_E_REGOLE.md`). Un deal in standby ha tinta e righe diagonali; il motivo compare passando il mouse. La tessera del deal di cui è aperta la scheda resta evidenziata. Nell'Elenco le stesse informazioni stanno nelle colonne.
+
+**La scheda del deal** (finestra `#sch`): si apre con un clic sulla tessera o sulla riga, agganciata accanto alla tessera con una freccina; segue la tessera se la vista scorre; cliccando un'altra tessera scivola su quella. Contenuto, dall'alto:
+- in testa «DEAL» e il titolo; sotto, **Pipeline** e **Stato**: il nome della pipeline è un pulsante che apre il menu delle altre pipeline con le loro colonne (spostare da lì apre la finestra «Sposta»); lo stato è una tendina, e sceglierne un altro sposta il deal;
+- pulsanti «Sposta in un'altra pipeline…» e «Duplica…»; se l'azienda o i contatti compaiono in altri deal, il pulsante «PRESENTE IN N ALTRI DEAL · visualizza» (finestra «Altri deal», per azienda o per contatto, con clic per aprirli);
+- i dati: Responsabile, Team (Collaboratori e A supporto), Aziende, Contatti (con la matita accanto a ogni nome, §3.3), Origine, Creato, Aggiornato, Scadenza, Obiettivo economico, Nello stato (con il massimo dello stato, se c'è), Copia di / Copie, Id;
+- a destra occhio, matita e (in modifica) Salva (§4.5);
+- per un deal chiuso il riquadro VINTO (con la cifra) o FAIL, con il motivo, la data e il pulsante «Modifica»; per uno in standby il motivo;
+- per DEAL SCADUTO e DEAL FERMO un riquadro con «Fissa un'azione»; per CHECK DATE un riquadro che spiega che la scadenza è passata ma c'è un'azione in agenda;
+- «Ultime azioni» (fino a quattro, con clic per aprirle) e il pulsante grande «Aggiungi/Gestisci azioni», che apre il pannello azione;
+- la Descrizione;
+- in fondo la tendina **Stato del deal**: Aperto, Standby, Vinto, Perso, ognuna con un suggerimento («Chiede il motivo», «Chiede motivo e cifra», «Riapre il deal»…); le voci che non si possono usare sono spente.
+
+**Scheda in modifica** (matita): compaiono i campi Titolo, Responsabile, Team, Azienda (una sola: campo con suggerimenti e «Aggiungi», × per toglierla), Contatti (più di uno: «Contatti dell'azienda», «Cerca», «+ Nuovo»; × per toglierli), Origine, Scadenza, Obiettivo economico, Descrizione. Le domande su azienda e contatti compaiono in un riquadro dentro la scheda («Vuoi associarlo anche all'azienda …?»; «Vuoi associarla a uno o più contatti del deal?») e finché sono aperte Salva risponde «Rispondi prima alla domanda su azienda e contatti». Titolo vuoto: «Il titolo del deal non può essere vuoto.». Il **Team**: due tendine a caselle, «Collaboratori» (vedono e modificano) e «A supporto» (vedono); una persona sta in un solo ruolo. Chi non gestisce il team può solo togliere sé stesso. Chi cambia il responsabile da sé a un altro sceglie «Il tuo ruolo dopo il passaggio»: Collaboratore, A supporto o «Disconnettimi del tutto» (con un avviso del browser).
+
+**Deal che si vede soltanto.** Al posto di occhio e matita «Solo lettura» e la nota «Vedi questo deal ma non lo modifichi: lo modifica il responsabile (…)». Niente Sposta o Duplica, stato bloccato, niente tendina Stato del deal. Trascinarlo dà il messaggio «Questo deal lo vedi soltanto: lo modifica il responsabile.».
+
+**Nuovo deal** (pulsante, tasto N, «+» di una colonna, doppio clic o tasto destro sul vuoto di una colonna o di una cella della Bacheca): finestra con Titolo (obbligatorio), Pipeline e Stato, Azienda (una sola, con suggerimenti), Contatto (più nomi separati da «;»), Responsabile, Scadenza, Origine, Note. Si apre già compilata con ciò che si sa dal punto di partenza (stato della colonna, responsabile o pipeline della cella). Propone solo le pipeline dove si possono creare deal; se non ce n'è nessuna lo dice in un messaggio. Prima di creare chiede conferma se mancano azienda o contatto («Sì, lo so: crea il deal» / «No, torno al modulo») e, con azienda e contatti non ancora legati, a quali contatti associare l'azienda. Se lo stato scelto è vinto o perso, prima chiede motivo e cifra. Dopo: si apre la scheda del nuovo deal e, se i filtri l'avrebbero nascosto, i filtri si tolgono («… creato (filtri tolti per mostrarlo)»).
+
+**Cambiare stato.** Si fa trascinando la tessera in un'altra colonna (una linea mostra dove finirà; nella stessa colonna si cambia l'ordine), dalla tendina Stato della scheda, dalla tendina Stato del deal, dal tasto destro, o da un'azione. Qualunque strada apre le stesse finestre:
+- verso vinto o perso: «Deal vinto» (Perché? fino a 300 caratteri, Cifra in €, obbligatoria anche 0) o «Deal perso (fail)» (descrizione delle cause, che diventa anche una nota);
+- riaprire un deal chiuso, cambiargli esito o riportare in Prospect un deal già contattato: finestra **Attenzione** con il motivo obbligatorio, che resta nello storico come «Revisione»;
+- se si rinuncia, la tessera torna dov'era.
+
+**Standby**: dalla tendina Stato del deal o dal tasto destro (Stato › Standby), sempre con la finestra Attenzione e il motivo. Il deal resta nella sua colonna.
+
+**Sposta / Duplica in un'altra pipeline** (finestra `#spD`): pipeline di destinazione, stato (spostando anche Vinto e Perso, sotto «Chiuso»), per lo spostamento la casella «In standby» con il motivo; «Cosa si porta dietro»: responsabile, a supporto, referenti (contatti, con «Aggiungi un altro contatto…»); per la copia il titolo. Un riquadro spiega cosa succede al deal con la scelta fatta. Spostando serve il motivo («Perché cambi pipeline?»), che resta come Revisione. La copia nasce senza azioni, scadenza e standby.
+
+**Elimina.** Dal tasto destro, «Elimina…»: finestra Attenzione con il nome, la pipeline, quante azioni spariscono con lui e se ha copie (che restano); il motivo è obbligatorio e finisce nel cestino. Dopo, messaggio con «Annulla». Per chi non può eliminarlo la voce è spenta: «lo elimina il responsabile».
+
+**Gestione delle pipeline** (rotellina in barra o «GESTISCI» nel selettore; solo per chi ne ha il permesso, altrimenti «Le pipeline le gestisce il responsabile del programma.»): elenco delle pipeline, creazione, nome, categoria, stati (nome, tipo aperto / vinto / perso, ordine, durata massima facoltativa in giorni, mai sul Prospect), stato di win e di fail, duplicazione («copia gli stati, senza deal»), eliminazione (i deal vanno nei «Non assegnati»; non si annulla). Tasto destro su una pipeline: Duplica, Elimina…. Da lì anche **Gestisci categorie** (lista chiusa). Le regole: `MODELLO_E_REGOLE.md`.
+
+### 3.2 Azioni
+
+L'area per il lavoro di tutti i giorni. Si apre sempre sulla vista **Agenda**.
+
+**Barra degli strumenti**: pulsante del menu laterale · ricerca con «Cerca per» (Tutto, Deal, Azienda, Contatto, Testo, Categoria, Pipeline; riparte da «Tutto») e conteggio · viste **Agenda**, **Settimana**, **Mese** · **+ Azione** (tasto N).
+
+**Barra della vista**, nello stesso punto nelle tre viste: frecce e **Oggi** · la tendina dei **filtri rapidi** (Tutte, In scadenza oggi, Scadute, Senza risposta, Senza follow-up, ognuno con il suo numero; si possono accendere più filtri insieme; il pulsante mostra «Tutte», il nome del filtro o «N filtri»; resta aperta mentre si sceglie, si chiude con un clic fuori o con Esc) · gli interruttori **Mostra solo azioni ancora da gestire** e **Mostra anche azioni future** · a destra il titolo del periodo.
+
+**Filtri laterali**, uguali nelle tre viste: Assegnata a, Categoria, Pipeline (solo quelle della categoria), Status del deal (solo con una pipeline scelta), Canale, Tipo (solo quelli del canale), Direzione, **Azzera filtri**.
+
+| Vista | Com'è |
 |---|---|
-| **Agenda** | Due colonne, «Da gestire» e «Gestite», una riga per giorno. È la lista di lavoro. |
-| **Settimana** | Sette giorni a fasce orarie, dalle 7 alle 23, con «Senza orario» in alto. |
-| **Mese** | Calendario del mese, fino a 4 azioni per giorno. |
-| **Barra comune** | Navigazione; filtri Tutte · In scadenza oggi · Scadute · Senza risposta · Senza follow-up, con i conteggi; interruttori «Mostra solo azioni ancora da gestire» e «Mostra anche azioni future». Dal 29/11 i cinque filtri stanno in una **tendina** («Tutte», il nome del filtro o «N filtri», con il conteggio), con i due interruttori sempre al fianco: la barra è su una riga sola, alta 48 px, sempre in cima (anche nel Mese, dove restano in cima anche i giorni della settimana), e «Oggi», tendina e interruttori stanno nello stesso punto in Agenda, Settimana e Mese; il titolo del periodo (Settimana, Mese) sta in fondo a destra. La tendina si chiude con un clic fuori o con Esc; scegliendo un filtro resta aperta. |
-| **Ricerca** (29/11) | Una casella con «Cerca per», come nei Deal: Tutto, Deal, Azienda, Contatto, Testo (oggetto e descrizione dell'azione), Categoria, Pipeline. Riparte da «Tutto» a ogni apertura; vale per Agenda, Settimana e Mese; il testo grigio della casella segue la scelta. |
-| **Filtri a sinistra** | Dal 29/11 uguali, nello stesso ordine, in Agenda, Settimana e Mese: Assegnata a, Categoria, Pipeline (solo quelle della categoria scelta), Status del deal (solo con una pipeline scelta), Canale, Tipo (solo quelli del canale scelto), Direzione, «Azzera filtri». ~~Esito~~ tolto (decisione di Paolo). Con una categoria scelta i deal «Non assegnati» non compaiono. |
-| **Pannello azione** | La finestra dove un'azione si guarda, si modifica, si crea; contiene anche la lista delle altre azioni del deal e la tendina «Stato del deal». Si apre anche dalla scheda del deal. |
-| **Registra risposta / Fail** | Finestre per registrare che cosa ha risposto l'altro, o che la trattativa è finita. |
-| **Nuovo contatto / Nuova azienda** | Creazione al volo, da dentro un'azione. |
-| **Menu del tasto destro sulle azioni** (29/11) | Su tessere di Agenda, Settimana, Mese e righe «Ultime azioni» della scheda deal: Apri azione · Modifica · Stato › · Gestisci › · Crea follow-up / Rispondi · Sposta data › · Apri deal · Elimina azione… (§7.3). Sul vuoto di un giorno: «Questo giorno» › Nuova azione. |
+| **Agenda** | Due colonne, **Da gestire** e **Gestite**, con il loro numero; una riga per giorno, con l'intestazione del mese. In alto oggi e i giorni passati (dal più recente), poi «Senza data», in fondo i giorni futuri. Frecce su e giù: un giorno alla volta; Oggi riporta a oggi. I filtri rapidi agiscono sulla sola colonna Da gestire. Con «solo da gestire» la colonna Gestite sparisce. Al massimo 400 azioni («restringi i filtri»). |
+| **Settimana** | Sette giorni con le fasce orarie dalle 7 alle 23; in cima «Senza orario», poi «Prima delle 7» (chiusa, con il numero, si apre con un clic). Fino a 3 azioni per fascia, poi «+N altri». Una linea rossa segna l'ora attuale; aprendo la vista si scorre all'ora corrente. «+» su ogni giorno. |
+| **Mese** | Calendario del mese, fino a 4 azioni per giorno, poi «+N altri». «+» su ogni giorno. |
 
-### 5.3 Aree Contatti e Aziende
+**Le tessere.** In Agenda: icona del tipo, deal, pipeline, nome dell'azione, direzione (↑ uscita, ↓ entrata), data, oggetto, testo, contatti, assegnatario e i badge (In ritardo, Attende risposta, Manca follow-up, Azione ferma, DA FARE oggi, Programmata, Ricevuta, DATA PRESUNTA, l'esito). Passando il mouse su un badge «in debito» compare il gesto che lo risolve (Gestisci, Rispondi, Crea follow-up). In Settimana e Mese: chip con ora, deal, pipeline, azione; colore per in ritardo, in attesa, fatta.
 
-| Funzione | Cosa fa |
-|---|---|
-| **Elenco** | Tabella ordinabile con ricerca, «Raggruppa per», filtri (responsabile, origine, i tre voti, caselle come «Senza contatti», «Senza LinkedIn», «Non reinviare»). |
-| **Scheda** | Anagrafica, valutazione a tre voti, recapiti, legami con ruolo, deal collegati, note; per il contatto anche LinkedIn per utente e consensi. |
-| **Nuovo, Elimina** | Nuovo crea una bozza che diventa scheda vera quando ha un nome. Elimina chiede conferma; i deal restano. |
+**Il pannello azione** (finestra `#azP`): dove un'azione si guarda, si modifica, si crea. Si apre da una tessera, dal «+», da «Aggiungi/Gestisci azioni» della scheda del deal, dal tasto destro.
+- **Titolo**: icona e tipo, «Deal: …», «Pipeline: …» e, se c'è, «STANDBY». Per una nuova: «Azioni e task · deal» o «Nuova azione», con «(Follow-up)» o «(Rispondi)» quando serve.
+- **Azione esistente**: in alto il riquadro dell'azione, che si apre in sola lettura: interruttore DA FARE / COMPLETATA (per una ricevuta: Lascia in sospeso · Follow-up · ⛔ Fail), la tendina Stato del deal, occhio, matita e Salva; la descrizione (se lunga, chiusa su quattro righe con «Mostra tutto»); Oggetto, Modalità, Contatti, Altri contatti del deal, Azienda, «Assegnata a», Esito (per le uscite completate: In attesa · Risposta · ⛔ Fail), e «Inserita retroattivamente il …» se vale. Sotto, quando servono, i riquadri **In ritardo** («Segna come COMPLETATA»), **Senza follow-up** («Fissa follow-up»), **Senza risposta** («Crea risposta»). Con la matita il modulo compare sotto il riquadro («Modifica task»).
+- **Il modulo**: Direzione (In uscita / In entrata), Deal (se non è già scelto), Tipo (menu con le icone, orientate secondo la direzione), Stato (DA FARE / COMPLETATA), Data e ora (obbligatoria), Contatto (Ultimo contatto · Contatti del deal · Contatti dell'azienda · + Nuovo), «Gestisce le azioni precedenti» (l'ultima uscita senza follow-up, o la ricevuta da cui si risponde, già spuntata), Assegnata a, Attesa massima in giorni, Stato del deal (solo per una nuova azione; dopo un contatto su un deal in Prospect propone lo stato successivo), Oggetto (solo email), Modalità (solo meeting: In presenza / Da remoto), Descrizione. Sotto, una riga dice come sarà registrata («Sarà registrata come da fare.», «… come già COMPLETATA.», «Data passata: …»). Pulsanti: Elimina azione e Nuova (per un'azione esistente), Annulla, **Aggiungi** o **Salva**.
+- **Lista azioni associate** (a scomparsa): le altre azioni del deal, dalla più recente, con la linea «Adesso» tra future e passate e «Mostra annullate (N)». Un clic su una tessera apre quell'azione; qui il tasto destro non apre menu.
 
-### 5.4 Comuni a tutte le aree
+**Salvataggi che chiedono o rifiutano** (riquadro dentro il pannello): nuova azione già COMPLETATA («Sì, è già COMPLETATA» / «No, segna DA FARE»); data passata («Sì, registra» / «Cambia la data»: sarà «inserita retroattivamente»); ricevuta con data futura o azione futura già completata (bloccate finché non si cambia la data). Errori sotto il modulo: «Scegli il deal…», «Scegli il tipo.», «Indica la data e l'ora.», «Per questo tipo il testo è obbligatorio.», «Scrivi il nome del nuovo contatto.».
 
-Tema (quattro, in fondo al menu), menu laterale nascondibile (tasto M; dal 29/11, a menu chiuso, nelle aree Deal e Azioni il pulsante del menu porta un numero con i filtri laterali attivi), messaggi con «Annulla», menu del tasto destro, finestre trascinabili.
+**Segnare COMPLETATA** (interruttore, tasto destro, trascinamento, riquadro In ritardo): finestra «Segna come completata» («… è necessario stabilire uno step successivo (follow-up). Sei sicuro…?»); confermando, si apre subito il pannello del follow-up, già collegato.
 
-### 5.5 Area Team
+**Registra risposta / Fail** (finestra `#rsD`): Deal, Tipo di risposta (solo in entrata), Data e ora, Testo (per il fail obbligatorio fino a 300 caratteri: diventa il motivo), Stato del deal; per il fail l'avviso che il deal passa allo stato di fail. «Fail sulla ricevuta» chiude il deal con il motivo precompilato dal testo ricevuto.
 
-~~Solo l'icona, inerte, nella colonna delle aree.~~ Dal 29/11 sera è una voce delle **Impostazioni** (solo amministratori), ancora inattiva («in arrivo»).
+**Nuovo contatto / Nuova azienda al volo** (dal Contatto «+ Nuovo» o dal campo Azienda del pannello): Nome, Cognome, Azienda, Ruolo per il contatto; Nome, Tipo, Settore, Città, Sito per l'azienda. Nome già esistente: rifiutato con un messaggio. Il contatto creato si aggiunge al deal.
 
-### 5.6 Area Vivaio (29/11)
+**Trascinare in Agenda**: cambiare riga cambia il giorno (si accende la linea orizzontale), cambiare colonna cambia lo stato (si accende la linea verticale).
+- In **Gestite** un'azione non gestita: prima l'avviso «Gestisci l'azione» o «Gestisci la ricevuta», poi il pannello del follow-up o della risposta; finché non si salva resta dov'era.
+- In **Da gestire** un'azione già gestita: si riapre e resta una Revisione «Azione riaperta». Rifiutato per un fail e per i deal non attivi.
+- Rifiuti con messaggio: «Un'azione in entrata non può avere una data futura», «Un'azione già completata non può avere una data futura».
 
-Solo l'icona (una piantina con due foglie), inerte, **in cima** alla colonna delle aree, sopra Deal. Sarà il Vivaio (voce AL; `COLTIVAZIONE.md`).
+**Menu del tasto destro su un'azione** (tessere di Agenda, Settimana, Mese e «Ultime azioni» della scheda del deal). Titolo: tipo · deal, e a destra lo stato (COMPLETATA o DA FARE). Le voci ci sono sempre; quando non si possono usare sono spente con il motivo a destra.
 
-### 5.7 Impostazioni (29/11)
+| Voce | Cosa fa | Spenta quando (motivo) |
+|---|---|---|
+| Apri azione | Come il clic | mai |
+| Modifica | Pannello già in modifica | Revisione («Non modificabile») |
+| Stato › DA FARE · COMPLETATA | Come l'interruttore | Ricevuta («Ricevuta: sempre completata»), Revisione, voce attuale («Attuale») |
+| Gestisci › | Uscita completata: In attesa · Registra risposta · ⛔ Fail. Ricevuta aperta: Lascia in sospeso · Follow-up · ⛔ Fail | «Prima segnala COMPLETATA», «Senza esito» (note, incontri, eventi), «Deal chiuso», «Già gestita», «Deal in standby», «Deal non assegnato», «Esito già registrato» |
+| Crea follow-up / Rispondi | Pannello già collegato | «Prima segnala COMPLETATA», «Già gestita», deal non attivo |
+| Sposta data › Oggi · Domani · Fra una settimana · Scegli data… | Cambia il giorno tenendo l'ora (9:00 se non c'era) | Ricevuta, COMPLETATA («Completata: cambia la data da Modifica»), Revisione, giorno attuale |
+| Apri deal | Scheda del deal | «Senza deal» |
+| Elimina azione… | Finestra Attenzione con motivo obbligatorio | Revisione |
 
-Rotellina **in fondo** alla colonna delle aree. Decisione di Paolo: esiste **per tutti**, ma i contenuti sono **solo degli amministratori**; per gli altri è spenta. Dal 29/11 sera apre un menu con **Utenti**, **Team** (in arrivo) e **Registro** (solo superamministratore). In futuro anche la creazione delle categorie di pipeline (voce 40).
+Su un deal che si vede soltanto il menu ha solo «Apri azione» e «Lo vedi soltanto» spenta. **Tasto destro sul vuoto** di un giorno o di una fascia oraria: menu «Questo giorno» con «Nuova azione» (alle 9:00; adesso se è oggi; all'ora della fascia in Settimana).
 
-### 5.8 Utenti, cestino e registro (29/11 sera)
+**Revisione.** Le tracce automatiche nello storico del deal (cambi di stato forzati, standby, cambio di pipeline, azione eliminata o riaperta…) hanno un colore loro e il badge «Revisione»; non si aprono in modifica, non si eliminano e non compaiono in Agenda, Settimana e Mese.
 
-**Automatismi.** Al primo avvio il CRM chiede «Chi sei?»; poi mostra a ciascuno solo i deal che può vedere (responsabile o a supporto, creati da lui, responsabili e non assegnati concessi dal superamministratore). Contatti e aziende li vedono tutti; nella scheda i deal degli altri compaiono solo come numero. Ogni azione nuova è firmata; ogni scrittura finisce nel registro; ogni eliminazione (deal, azione, azienda, contatto) finisce nel cestino.
+### 3.3 Contatti e Aziende
 
-**Interattività.** In fondo alla colonna di sinistra, dall'alto: **Cestino** (per tutti), **sigla** di chi usa il CRM (clic → Cambia password, «Vedi come…» per i superamministratori, Esci), rotellina delle Impostazioni. Dopo l'accesso con la password si parte dalla Pipeline. Il **cestino** (per tutti) si filtra per tipo, stato, periodo, testo e, per gli amministratori, per chi; «Ripristina» rimette l'elemento. **Chi** ha eliminato lo vedono solo gli amministratori, tranne quando è stato il superamministratore («il responsabile del programma»). **Utenti** (Impostazioni): elenco e scheda; il superamministratore crea, modifica e disattiva, e sceglie per ognuno quali deal vede. **Registro** (Impostazioni, solo superamministratore): chi, quando, cosa, prima e dopo, con filtri. Regole complete: `MODELLO_E_REGOLE.md` §11.
+Due aree con lo stesso schema; nel menu laterale un selettore **Contatti | Aziende**.
 
-### 5.9 Da sistemare (29/11 sera)
+- **Barra**: pulsante del menu, ricerca («Cerca azienda, settore, sede, contatto, testo…» / «Cerca contatto, azienda, ruolo, recapito, testo…») con «N su M», **Nuova azienda** o **Nuovo contatto** (tasto N).
+- **Menu laterale**: «Raggruppa per» (Aziende: Settore, Sede, Origine, Tipo, Responsabile; Contatti: Azienda, Ruolo, Origine, Responsabile); filtri Responsabile, Origine, Pertinenza, Potenziale, Raggiungibilità (Non valutata, almeno 2…5); caselle (Aziende: Senza contatti, Senza deal, Con deal aperti, Non valutate, Senza recapiti; Contatti: Senza azienda, Senza ruolo, Senza recapiti, Senza LinkedIn, Profilo da cercare, Non reinviare, Non valutati, Senza deal); **Azzera filtri**. Filtri e ricerca ripartono vuoti a ogni apertura.
+- **Elenco**: Aziende: Azienda, Settore, Sede, Contatti, Deal (aperti / totale), Pert., Pot., Racc., Tot., Resp., Aggiornato. Contatti: Contatto, Azienda, Ruolo, Canali (icone), Deal, i tre voti, Tot., Resp., Aggiornato. Clic sulla riga = scheda; clic sull'intestazione = ordina; tasto destro = «Apri la scheda» / «Elimina…».
+- **Scheda** (finestra `#anagD`): Valutazione (tre voti da 1 a 5, la X toglie il voto; il totale è il prodotto, su 125, solo con tutti e tre), Recapiti (con il principale), Contatti o Aziende collegate (con ruolo, principale, «lavora ancora qui»; aggiunta per nome), Deal collegati (con clic per aprirli; i deal che non si vedono compaiono solo come «N deal di altri responsabili»), Stato per progetto, Anagrafica, Note; per i contatti anche Rapporto LinkedIn per utente e Consensi.
+- **Salvataggio**: ogni campo si registra appena lo si cambia; il pulsante **Salva** in testa (o Invio in un campo a una riga) chiude il campo in scrittura, manda subito al database e conferma «Salvato». Nome uguale a un'altra scheda: avviso sotto il campo.
+- **Nuovo**: si apre una scheda vuota che diventa vera appena ha un nome; chiusa senza nome, sparisce.
+- **Elimina**: conferma dentro la scheda, poi messaggio con «Annulla»; i deal non vengono toccati.
+- **Matita accanto ai nomi**: nella scheda del deal, nel pannello azione e nelle schede stesse, accanto a ogni nome di azienda o contatto c'è una piccola matita che apre la sua scheda, davanti alla finestra da cui si parte; Esc la chiude e si torna dove si era.
 
-**Automatismi.** I deal senza pipeline o senza responsabile e le azioni senza data (o con data presunta) finiscono qui e spariscono agli utenti senza il permesso «Non assegnati»; il loro numero compare sulla rotellina delle Impostazioni (solo superamministratori). **Interattività.** Impostazioni › Da sistemare: tre schede, ricerca, spunte e «seleziona tutti»; Colloca (pipeline e stato), Assegna (responsabile), Dai questa data / Conferma la data presunta, Elimina… con motivo. Ogni operazione si annulla dal messaggio. Clic sul nome apre la scheda del deal.
+### 3.4 Vivaio e Team
 
-## 6. Interazione: regole comuni
+Non sono costruiti. Il **Vivaio** è un'icona spenta in cima alla colonna delle aree («Vivaio (in arrivo)»). **Team** è una voce spenta del menu Impostazioni («in arrivo»).
 
-Valgono in tutto il programma. Le particolarità di ogni oggetto sono nel §7.
+### 3.5 Impostazioni e finestre di servizio
 
-### 6.1 Lo sfondo ha tre stati
+**Menu Impostazioni**, versione online:
+
+| Voce | Cosa apre | Chi la vede |
+|---|---|---|
+| **Da sistemare** (con il numero) | Finestra dei dati incompleti | Superadmin |
+| **Persone e accessi** | Persone, utenze, preset, pipeline assegnate, persone per cui agisce, password | Superadmin |
+| **Eccezioni** (con «N da vedere») | Ruoli dati oltre il profilo, con Vista / Veto / Sblocca | Superadmin |
+| **Da controllare** | Modifiche ed eliminazioni di contatti e aziende fatte da altri | Superadmin |
+| **Esporta dati** | Un file `.json` con le chiavi `crm_…` di questo browser, nella cartella Download | Superadmin |
+| **Team** | Spenta, «in arrivo» | Superadmin e Admin |
+| **Registro** | Chi ha fatto cosa, tutto | Superadmin |
+| **Il mio registro** | Le proprie righe del registro | Admin (gli altri lo hanno nel menu della sigla) |
+
+Per Referente, Utente e Freelance la rotellina è spenta.
+
+**Cestino** (icona nella colonna, per tutti): elenco di deal, azioni, aziende e contatti eliminati, con Tipo, Elemento, Eliminato il, Da, Motivo, Stato e **Ripristina**. Filtri: Tipo, Stato (Nel cestino, Ripristinati, Tutti), Chi (solo per chi vede gli autori), Dal, Al, Cerca. Chi ha eliminato lo vede solo chi ne ha il permesso, tranne quando è stato il superadmin («il responsabile del programma»). Ognuno vede le voci dei deal che vede, e tutte quelle di aziende e contatti. Il superadmin ha anche **Svuota cestino**: conferma del browser, poi tutto sparisce per sempre dal database (resta il registro) e la pagina si ricarica.
+
+**Registro**: tabella Quando, Chi, Cosa, Dove, Prima, Dopo; filtri Chi (solo nel Registro completo), Cosa, Dal, Al, Cerca. Mostra le ultime 300 voci di quelle lette all'apertura del CRM.
+
+**Da sistemare**: tre schede, «Deal senza pipeline», «Deal senza responsabile», «Azioni senza data» (anche quelle con la DATA PRESUNTA), ognuna con il numero e una frase che spiega. Ricerca, spunte e «Seleziona tutti quelli in elenco». Per i deal: **Colloca** (pipeline e stato), **Assegna** (responsabile), **Elimina…** (con motivo). Per le azioni: **Dai questa data** (data e ora; con una data futura le azioni già COMPLETATE non si spostano, e il messaggio lo spiega) e **Conferma la data presunta**. Ogni operazione mostra il messaggio con «Annulla». Clic sul titolo di un deal = la sua scheda.
+
+**Persone e accessi**: a sinistra le persone (Sigla, Nome, Utenza, Stato), a destra la persona (Nome e cognome, Sigla) e la sua utenza (Email per entrare, Preset, utenza attiva, password, pipeline assegnate, persone per cui agisce). Messaggi: «Persona salvata.», «Utenza creata. Ora imposta la password per farla entrare.», «Utenza salvata. Le regole nuove valgono dal suo prossimo accesso.», «Accesso al CRM creato per …», «Password nuova impostata per …».
+
+**Eccezioni**: tabella Quando, Deal, Persona, Ruolo dato, Prima, Profilo, Da, Stato; pulsanti **Vista**, **Veto** (con conferma del browser; il ruolo torna com'era) e **Sblocca**.
+
+**Da controllare**: tabella Quando, Chi, Cosa, Dove, Prima, Dopo, con filtri Chi e Cerca. Solo consultazione: nessun pulsante.
+
+**Messaggi** (menu della sigla): Quando, Messaggio, «Apri il deal»; i non letti in grassetto; «Segna tutti come letti». All'apertura del CRM, se ce ne sono di nuovi, un messaggio in basso lo dice.
+
+## 4. Interazione comune
+
+### 4.1 Lo sfondo ha tre stati
 
 | Stato | Quando | Come si presenta | Cosa si può fare |
 |---|---|---|---|
-| **Acceso** | Nessuna finestra aperta | Colori pieni, righe e colonne si evidenziano al passaggio del mouse | Tutto |
-| **Spento** | C'è almeno una finestra aperta | Menu e pannello di lavoro con colori smorzati; **niente evidenza al passaggio** su righe, colonne, intestazioni, giorni, filtri; restano evidenziati solo pulsanti e tessere. La colonna delle aree resta com'è | Si può ancora fare clic: su un'altra tessera, su un pulsante, sul vuoto |
-| **Inerte** | Si sta scrivendo: modulo di un'azione (nuova o in modifica), scheda del deal in modifica | Come spento | **Nessun clic passa**, nemmeno sulla colonna delle aree. Un clic fuori dal modulo dell'azione equivale a chiederne la chiusura |
+| **Acceso** | Nessuna finestra aperta | Colori pieni; righe, colonne, intestazioni si evidenziano al passaggio del mouse | Tutto |
+| **Spento** | C'è almeno una finestra aperta | Menu laterale e pannello di lavoro con colori smorzati; niente evidenza al passaggio, tranne su pulsanti, tessere e chip. La colonna delle aree resta com'è | Si clicca ancora: un'altra tessera, un pulsante, il vuoto |
+| **Inerte** | Si sta scrivendo: modulo di un'azione (nuova o in modifica), scheda del deal in modifica | Come spento | Nessun clic passa, nemmeno sulla colonna delle aree. Un clic fuori equivale a chiedere la chiusura (§4.4) |
 
-Perché: quando scrivi, un clic sbagliato sullo sfondo non deve far perdere ciò che hai scritto né aprire un'altra cosa a metà.
+### 4.2 Finestre e livelli
 
-### 6.2 Le finestre
+- Tutte le finestre sono **non modali**: il blocco, quando serve, è lo sfondo inerte.
+- Si **trascinano** dall'intestazione, che resta ferma mentre il contenuto scorre. La scheda del deal, una volta trascinata, non segue più la tessera.
+- **Livelli**, dal basso: base (scheda del deal, nuovo deal, sposta, pipeline, categorie, scheda di contatto o azienda, finestre di servizio) · pannello azione e «Altri deal» · finestre secondarie (chiusura del deal, risposta, nuovo contatto, nuova azienda) · Attenzione e «Segna come completata». La finestra di accesso sta sopra a tutto.
+- Davanti sta la finestra di livello più alto e, a parità, l'ultima aperta. **Solo quella è a pieni colori e bordata** nel colore di dettaglio; le altre aperte sono spente.
+- La scheda di un contatto o di un'azienda aperta con la matita sale al livello della finestra da cui si parte.
+- **Esc** chiude la finestra davanti, passando dal suo controllo delle modifiche non salvate.
+- Una finestra che sta sotto non si porta davanti con un clic.
+- Cambiando vista o area la scheda del deal si chiude. Non la chiudono: barra degli strumenti, menu laterale, messaggi, menu del tasto destro.
 
-- Sono tutte **non modali**: non bloccano di per sé il resto. Il blocco, quando serve, è lo sfondo inerte.
-- Si **trascinano** dall'intestazione, che resta fissa mentre il contenuto scorre.
-- **Quale sta davanti**: quella di livello più alto e, a parità, l'ultima aperta. Livelli: scheda del deal, nuovo deal, sposta, pipeline, categorie, scheda anagrafica (base) · pannello azione, «altri deal» · chiusura, risposta, nuovo contatto, nuova azienda · «Attenzione» e conferme (in cima).
-- **Solo la finestra davanti è a colori e bordata** nel colore di dettaglio; le altre finestre aperte sono spente.
-- **Esc chiude la finestra davanti**, passando dal suo controllo delle modifiche non salvate.
-- **Non esiste il clic per portare davanti una finestra che sta sotto** (scartato da Paolo il 28/11: rischio di compilare due moduli insieme e salvarli nell'ordine sbagliato).
+### 4.3 I modi in cui il programma parla
 
-### 6.3 I sei modi in cui il programma ti parla
-
-| Tipo | Com'è fatto | Blocca? | Esempi |
+| Tipo | Com'è | Blocca? | Esempi |
 |---|---|---|---|
-| **Messaggio con «Annulla»** | Fascia in basso, sparisce dopo 6 secondi; pulsante «Annulla», oppure Ctrl+Z | No | «Deal spostato in …», «Azione registrata» |
-| **Messaggio di rifiuto** | La stessa fascia, senza «Annulla» | No: la cosa semplicemente non avviene | «Un'azione in entrata non può avere una data futura» |
-| **Riquadro dentro la finestra** | Compare nel modulo, con due o tre scelte | Blocca solo il salvataggio o l'uscita; nel modulo dell'azione, se cambi un campo sparisce | Data passata, azione futura già completata, «già COMPLETATA?», modifiche non salvate |
-| **Finestra di conferma** | Finestra piccola in cima, Sì / Annulla | Finché non rispondi l'azione non parte; chiuderla vale «Annulla» | «Segna come completata», «Gestisci l'azione» |
-| **Finestra «Attenzione»** | Spiega perché il passo è dubbio e chiede un **motivo obbligatorio**; il pulsante di conferma è spento finché non scrivi | Come sopra; chiuderla vale «Rinuncia» | Riaprire un deal chiuso, tornare in Prospect, mettere o togliere lo standby |
-| **Conferma distruttiva** | Colore di pericolo, dice cosa succede ai dati collegati e se si può annullare | Come sopra | Eliminare una pipeline (non annullabile), eliminare un contatto o un'azienda |
+| **Messaggio con «Annulla»** | Fascia in basso, sparisce dopo 6 secondi (alcuni restano 10–12); pulsante «Annulla Ctrl+Z» | No | «Deal salvato», «… spostato in …», «Azione registrata», «Standby tolto» |
+| **Messaggio semplice** | La stessa fascia, senza «Annulla» | No: la cosa non avviene, o è solo un'informazione | «Questo deal lo vedi soltanto…», «Il CRM resta aperto: per uscire chiudi la scheda del browser.» |
+| **Pillola di salvataggio** | In basso al centro, sempre (§2.3) | Solo «NON SALVATO» ferma i salvataggi | «Salvato», «NON SALVATO: …» |
+| **Riquadro dentro la finestra** | Compare nel modulo con due o tre scelte | Blocca solo il salvataggio o l'uscita; nel modulo dell'azione sparisce se cambi un campo | Data passata, «già COMPLETATA», modifiche non salvate, domande su azienda e contatti |
+| **Finestra di conferma** | Piccola, in cima: Annulla / Sì | Finché non rispondi; chiuderla vale Annulla | «Segna come completata», «Gestisci l'azione» |
+| **Finestra Attenzione** | Spiega il rischio; quasi sempre chiede un motivo obbligatorio (il pulsante resta spento finché non scrivi) | Come sopra; chiuderla vale «Rinuncia» | Riaprire un deal chiuso, ritorno in Prospect, standby, eliminare un deal o un'azione |
+| **Finestra di chiusura** | Motivo (fino a 300 caratteri, con contatore) e cifra | Come sopra; chiuderla vale rinuncia | Deal vinto, deal perso |
+| **Avviso del browser** | La finestrella standard del browser | Sì | «Svuotare il cestino?», «Mettere il veto?», «Disconnettimi del tutto» |
+| **Scossa** | La finestra trema | — | Si prova a salvare con un dato obbligatorio mancante, o a chiudere di nuovo con modifiche non salvate |
 
-In più, la **scossa**: la finestra trema quando provi a proseguire e manca qualcosa di obbligatorio.
+### 4.4 Modifiche non salvate
 
-### 6.4 Modifiche non salvate
+Nel nuovo deal, nella scheda del deal in modifica e nel modulo dell'azione, chiudere (X, Esc, clic fuori, occhio) quando si è scritto qualcosa fa comparire la scelta: **Salva** (o «Crea deal») · **Scarta** (o «Non creare», «Scarta e chiudi») · **Continua a modificare**. Riprovare a chiudere con la scelta già aperta fa tremare la finestra. Senza modifiche (anche se si è rimesso il valore di prima) la finestra si chiude subito. Nel pannello azione, con modifiche non salvate, non si passa a un'altra azione della lista: il pannello trema.
 
-Dove c'è un modulo (nuovo deal, scheda del deal in modifica, modulo dell'azione), chiudere con X, Esc o clic fuori quando hai scritto qualcosa fa comparire la scelta **Salva / Scarta / Continua a modificare**. Senza modifiche, la finestra si chiude subito. Nelle schede di contatti e aziende non serve: ogni campo si salva appena lo cambi.
+### 4.5 Guardare e modificare
 
-### 6.5 Guardare e modificare
+Scheda del deal e azione esistente si aprono **in sola lettura** (occhio acceso). La **matita** passa alla modifica e solo allora compare **Salva**. Nei campi a riga singola **Invio salva**; nella descrizione Invio va a capo e si salva con **Ctrl+Invio**. Nei campi azienda e contatti della scheda del deal Invio aggiunge, non salva. Le schede di contatti e aziende non hanno occhio e matita: sono sempre modificabili per chi può.
 
-Scheda del deal e azione esistente si aprono **in sola lettura** (occhio). La **matita** passa alla modifica; solo allora compare **Salva**. Nei campi a riga singola **Invio salva**; nella descrizione Invio va a capo e si salva con **Ctrl+Invio**.
+### 4.6 Annulla
 
-### 6.6 Annulla
+Ogni modifica mostra il messaggio con «Annulla». **Ctrl+Z** annulla l'ultima modifica anche dopo che il messaggio è sparito, finché non ne arriva un altro; non scatta mentre si scrive in un campo. Annullare rimette tutto ciò che quel gesto aveva cambiato, comprese le chiusure e le Revisioni nate insieme; online, l'annullamento è a sua volta salvato nel database. Dopo, i passi indietro passano dalle finestre Attenzione e lasciano traccia.
 
-Ogni modifica mostra il messaggio con «Annulla» per 6 secondi. Ctrl+Z annulla l'ultima modifica anche dopo che il messaggio è sparito, finché non arriva un altro messaggio. Annullare ripristina tutto ciò che quel gesto aveva cambiato, comprese chiusure e variazioni manuali nate insieme. Dopo, non si torna indietro in silenzio: i passi indietro passano dalla finestra «Attenzione» e lasciano traccia.
-
-### 6.7 Mouse
+### 4.7 Mouse
 
 | Gesto | Effetto |
 |---|---|
-| Clic su una tessera o riga | Apre la scheda (deal, contatto, azienda) o il pannello (azione) |
-| Clic su un'altra tessera, con la scheda aperta | La scheda scivola sulla nuova, senza richiudersi |
-| Clic nel vuoto | Chiude la scheda del deal (il clic prosegue sul suo bersaglio) |
-| Doppio clic sul vuoto di una colonna (Pipeline, Bacheca) | Nuovo deal precompilato |
+| Clic su tessera o riga | Scheda (deal, contatto, azienda) o pannello (azione) |
+| Clic su un'altra tessera con la scheda aperta | La scheda passa alla nuova |
+| Clic nel vuoto con la scheda del deal aperta | La scheda si chiude (il clic prosegue) |
+| Doppio clic sul vuoto di una colonna (Pipeline) o di una cella (Bacheca) | Nuovo deal già compilato |
 | Doppio clic su una fascia oraria (Settimana) | Nuova azione a quell'ora |
-| Tasto destro su una tessera o riga | Menu dell'oggetto |
-| Tasto destro sul vuoto di una colonna | Menu «Nuovo deal» |
-| Tasto destro sul vuoto di un giorno o di una fascia oraria (area Azioni, 29/11) | Menu «Questo giorno» con «Nuova azione» per quel giorno (alle 9:00, adesso se è oggi, all'ora della fascia in Settimana) |
-| Trascinamento | Cambia stato, ordine, responsabile, giorno, secondo la vista (§7) |
-| Passaggio su un badge «in debito» (Agenda) | Il badge si inverte e mostra il gesto che lo risolve |
+| Tasto destro su tessera o riga | Menu dell'oggetto (deal, azione, contatto, azienda) |
+| Tasto destro sul vuoto di una colonna o cella | Menu «Questa area» › Nuovo deal |
+| Tasto destro sul vuoto di un giorno o di una fascia (Azioni) | Menu «Questo giorno» › Nuova azione |
+| Trascinare una tessera in Pipeline | Cambia stato o ordine |
+| Trascinare una tessera in Bacheca | Cambia il responsabile (o lo stato, con una sola pipeline scelta); per gli altri campi «… non si cambia trascinando» |
+| Trascinare l'intestazione di una colonna in Bacheca | Riordina le colonne |
+| Trascinare una tessera in Agenda | Cambia giorno e/o colonna (§3.2) |
+| Passare su un badge «in debito» (Agenda) | Il badge si inverte e mostra il gesto che lo risolve |
+| Passare su una tessera in standby | Il motivo dello standby |
 
-Il trascinamento è quello del browser: **su schermi a tocco non funziona**. Restano il tasto destro e le finestre.
+**Menu del tasto destro sul deal**: Apri deal · Sposta in un'altra pipeline › (pipeline › stati aperti, poi Vinto e Perso con «arriva vinto/perso», poi «Standby…») · Duplica in un'altra pipeline › · Stato › Standby / Vinto / Perso (con il suggerimento a destra: «Attuale», «Deal chiuso», «Pipeline senza questo stato», «Chiede il motivo», «Chiede motivo e cifra») · Elimina… (rossa). Se non ci sono altre pipeline: «Nessun'altra pipeline». Per un deal che si vede soltanto: Apri deal e «Lo vedi soltanto» spenta.
 
-### 6.7b Schermi stretti (29/11)
+Il trascinamento è quello del browser: **sugli schermi a tocco non funziona**; restano il tasto destro e le finestre. Lo scorrimento orizzontale a due dita sul touchpad non porta fuori dal CRM; se un altro comando prova a tornare indietro (Alt+←, tasto laterale del mouse) la pagina resta e compare «Il CRM resta aperto: per uscire chiudi la scheda del browser.».
 
-Le barre restano su una riga anche su schermi stretti: le misure sono state provate a 1024, 1152, 1280, 1366 e 1500 pixel di larghezza, nei quattro temi, in tutte le aree e viste, con la scheda del deal e il pannello azione aperti, senza nulla che esca dal bordo destro o venga tagliato. Cosa cede quando manca spazio:
-- **Area Azioni, barra dei comandi**: le scritte degli interruttori si accorciano («Solo da gestire», «Anche future»); se manca ancora spazio restano solo gli interruttori, con la scritta intera nel suggerimento.
-- **Sotto i 1300 px**: sparisce la scritta «Cerca per» (resta il menu) anche nell'area Azioni, come già nei Deal; la casella di ricerca non scende mai sotto 100 px; il selettore della pipeline mostra il nome (110 px); nella vista Pipeline e in Bacheca la ricerca tiene almeno 282 px (con il conteggio dentro) e le tacche restano visibili da 1152 px in su.
-- **Sotto i 1100 px**: il conteggio dei risultati accanto alla ricerca non si mostra.
-
-### 6.8 Tastiera
+### 4.8 Tastiera
 
 | Tasto | Dove | Effetto |
 |---|---|---|
 | 1 · 2 · 3 | Deal | Elenco · Pipeline · Bacheca |
-| N | Ogni area | Nuovo deal, nuova azione, nuovo contatto o azienda |
+| N | Ogni area | Nuovo deal · nuova azione · nuovo contatto o nuova azienda |
 | / | Deal | Va alla ricerca |
-| M | Ogni area | Apre e chiude il menu laterale (chiuso, il pulsante mostra quanti filtri laterali sono attivi: Deal e Azioni) |
-| Esc | Ovunque | Chiude la finestra davanti, o il menu aperto |
-| Frecce su e giù, freccia destra e sinistra, Invio | Menu del tasto destro | Scorrono le voci (le spente si saltano), aprono e chiudono i sottomenu, scelgono; la voce scelta ha lo sfondo acceso, senza bordo (29/11) |
-| Ctrl+Z | Ovunque | Annulla l'ultima modifica (finché non arriva un altro messaggio); non scatta mentre si scrive |
-| Invio | Su una tessera o riga | La apre |
-| Invio / Ctrl+Invio | Nei moduli | Salva |
-| Frecce, Invio, Esc | Menu del tipo di azione | Scorre, sceglie, chiude |
+| M | Ogni area | Apre e chiude il menu laterale |
+| Esc | Ovunque | Chiude il menu o la tendina aperta, altrimenti la finestra davanti |
+| Ctrl+Z | Ovunque, non mentre si scrive | Annulla l'ultima modifica |
+| Invio | Su una tessera o una riga | La apre; su una riga di gruppo la chiude o la apre |
+| Invio · Ctrl+Invio | Nei moduli | Salva (Ctrl+Invio nella descrizione) |
+| Frecce su e giù, Invio | Menu del tasto destro | Scorrono le voci (le spente si saltano) e scelgono |
+| Freccia destra · sinistra | Menu del tasto destro | Apre · chiude un sottomenu |
+| Frecce, Invio, Esc | Menu del tipo di azione | Scorrono, scelgono, chiudono |
 
-Le scorciatoie a lettera non scattano mentre si scrive in un campo.
+Le scorciatoie a una lettera non scattano mentre si scrive in un campo né con un menu aperto.
 
-## 7. Oggetti e funzioni
+### 4.9 Schermi stretti
 
-Per ogni oggetto: **che cos'è**, **funzioni** (cosa ci si può fare), **automatismi**, **interattività**. Le regole complete, con le eccezioni, sono in `MODELLO_E_REGOLE.md`: qui c'è ciò che serve per capire come si comporta.
+Come cedono barre e campi quando manca spazio, temi e misure: `STILI.md` (tablet e tocco: `ADATTIVITA_E_MOBILE.md`).
 
-### 7.1 Deal
+## 5. Automatismi
 
-**Che cos'è.** Una trattativa con un'azienda per uno scopo. Sta in una sola pipeline e in uno stato di quella pipeline. Ha titolo, aziende, contatti, responsabile, persone a supporto, origine, date, descrizione; dal 29/11, facoltativi, **scadenza** (solo data, ex «Data fine») e **obiettivo economico** (€). 389 importati (`DL-…`) più creati e copie (`NUOVO-…`).
+Ciò che il CRM fa da solo. Le regole esatte dei calcoli: `MODELLO_E_REGOLE.md`.
 
-**Funzioni.** Creare; aprire la scheda; modificare titolo, responsabile, persone a supporto, origine, data fine, descrizione; cambiare stato; chiudere come vinto o perso; riaprire; mettere e togliere lo standby; spostare o duplicare in un'altra pipeline; vedere gli altri deal della stessa azienda o persona; aggiungere azioni. Non si può cancellare.
-
-**Automatismi.**
-- **Esito** (aperto, vinto, perso): non si imposta, è il tipo dello stato.
-- **Scadenza**: è la data della prossima azione da fare, ricalcolata a ogni modifica delle azioni.
-- **Tempo nello stato**: riparte a ogni cambio di stato; «N g» sulla tessera, rosso da 30 giorni.
-- ~~**Fermo**: dopo 14 giorni senza attività e senza azioni da fare compare il badge «Fermo» e, nella scheda, il riquadro con «Fissa un'azione».~~ Superato il 29/11.
-- **Etichetta del deal** (29/11): sulla tessera una sola etichetta, in quest'ordine: VINTO/PERSO · STANDBY · DEAL SCADUTO · DEAL FERMO · etichetta dell'ultima azione (AZIONE FERMA, ATTENDE RISPOSTA, IN RITARDO, MANCA FOLLOW-UP) · niente. Regole complete in `MODELLO_E_REGOLE.md` §7.8. Per DEAL SCADUTO e DEAL FERMO la scheda mostra il riquadro con «Fissa un'azione».
-- **Da Prospect ad «Attivati»**: registrando un'azione di contatto su un deal in Prospect, lo stato proposto diventa «Attivati».
-- **Chiusura**: chiudendo, il programma ricorda lo stato di prima, per riaprire lì. Un fail salva le cause anche come nota nello storico. Un fail registrato da un'azione chiude il deal.
-- **Riapertura**: toglie motivo e cifra della chiusura e lascia una Revisione.
-- **Nuovo deal**: riceve un codice, si apre la sua scheda e, se i filtri lo nasconderebbero, i filtri vengono tolti (il messaggio lo dice).
-- **Copia**: nasce senza azioni, senza scadenza e senza standby.
-- **Pipeline eliminata**: i suoi deal passano in «Non assegnati», con una Revisione.
-- **Stato che non esiste più**: il deal viene letto nel primo stato aperto della pipeline.
-
-**Interattività.**
-- **Tessera o riga**: clic = scheda; tasto destro = menu (dal 29/11: **Apri deal** (~~Apri scheda~~), Sposta in un'altra pipeline, Duplica in un'altra pipeline, con le pipeline e i loro stati aperti nei sottomenu; **Stato ›** Standby / Vinto / Perso, con gli stessi passaggi della tendina «Stato del deal», voci spente quando non si possono usare e suggerimento a destra («Attuale», «Deal chiuso», «Pipeline senza questo stato», «Chiede il motivo»…); in fondo, dopo un separatore, **Elimina…** in rosso).
-- **Eliminazione** (29/11): «Elimina…» apre la finestra «Attenzione» con il nome del deal, la pipeline, quante azioni spariscono con lui e se ha copie (che restano); si conferma con «Sì, elimina il deal» o si rinuncia, senza motivo da scrivere. Dopo, il messaggio in basso ha «Annulla». Se la scheda del deal o il pannello azione erano aperti, si chiudono. Con la scheda aperta la tessera ha il bordino nel colore di dettaglio. In standby: tinta e righe diagonali, motivo al passaggio del mouse.
-- **In Pipeline**: si trascina in un'altra colonna (cambia stato) o nella stessa (cambia ordine); una linea mostra dove finirà. Trascinare in win, in fail, fuori da uno stato chiuso o indietro in Prospect fa partire le stesse finestre di ogni altro cambio di stato; se rinunci, la tessera torna dov'era.
-- **In Bacheca**: trascinare cambia il responsabile; per gli altri campi compare «non si cambia trascinando».
-- **Scheda**: si apre già al suo posto (dal 29/11 resta invisibile per i primi due fotogrammi, mentre si posiziona, poi compare con la sua animazione); agganciata alla tessera con una freccina, la segue se la vista scorre, scivola su un'altra tessera se la clicchi. La chiudono Esc, la X, un clic nel vuoto, il cambio di vista. Non la chiudono: barra degli strumenti, menu laterale, messaggi, menu del tasto destro.
-- **Scheda in modifica** (matita): il resto della scheda e lo sfondo diventano inerti; Salva, Invio o Ctrl+Invio; uscendo con modifiche: Salva / Scarta / Continua a modificare. Titolo vuoto: rifiutato, con la scossa.
-- **Tendina «Stato del deal»** in fondo alla scheda: Aperto / Standby / Vinto / Perso; le voci non disponibili sono spente (§7.4, §7.5).
-- **Nuovo deal**: finestra con il solo titolo obbligatorio; chiudendola dopo aver scritto compare Crea deal / Non creare / Continua a modificare.
-
-### 7.2 Pipeline, stati, categorie
-
-**Che cos'è.** La pipeline è un ambiente di vendita (PIACENZA, SAN LUIGI…) con i suoi stati in ordine. Ogni stato è di tipo aperto, vinto o perso. La categoria (Adozione, Location, Formazione…) raggruppa pipeline simili. «Non assegnati» è la pipeline speciale per i deal senza casa. Dal 29/11 ogni stato aperto da «Attivati» in poi può avere una **durata massima** facoltativa (giorni), impostata in Gestione pipeline.
-
-**Funzioni.** Creare, rinominare, riordinare, duplicare, eliminare una pipeline; aggiungere, rinominare, riordinare, eliminare stati; indicare lo stato di win e quello di fail; assegnare una categoria; gestire le categorie (fino a 15).
-
-**Automatismi.**
-- **Stati obbligatori**: Prospect al primo posto e «Attivati» al secondo ci sono sempre; in una pipeline nuova partono Prospect, Attivati, In corso, Vinto, Perso.
-- **Un solo win e un solo fail**: aprendo in modifica una pipeline che ne ha di più, quelli in più diventano aperti.
-- **Aperti prima dei chiusi**: salvando, gli stati aperti vengono messi prima di win e fail.
-- **Rinomina**: il nuovo nome di una pipeline o di uno stato si propaga a deal, ordini, filtri salvati. Rinominare una categoria la cambia in tutte le pipeline che la usano.
-- **Eliminare uno stato con deal dentro**: chiede dove spostarli.
-- **Eliminare una pipeline**: i deal vanno in «Non assegnati» (stato con lo stesso nome, altrimenti il primo dello stesso tipo).
-
-**Interattività.**
-- **Selettore in barra**, solo nella vista Pipeline, con le pipeline raggruppate per categoria e la voce «GESTISCI». Nelle altre viste la pipeline è un filtro a sinistra.
-- **Colonna**: «+» nell'intestazione, doppio clic o tasto destro sul vuoto = nuovo deal in quello stato. Intestazioni di Prospect, win e fail in grassetto con colori fissi in tutti i temi.
-- **Navigazione**: tacche (una per colonna, accese quelle in vista), frecce tonde, «Inizio», pulsante «Stile» (tacche, frecce, nessuno). Clic sulla prima tacca fuori vista a destra = avanza di una colonna.
-- **Finestra di gestione**: tasto destro su una pipeline = Duplica / Elimina. Salvare con dati non validi mostra il motivo (nome doppio, stato senza nome, win o fail mancante…).
-- **Eliminare una pipeline**: finestra con intestazione e bordo nel colore di pericolo e la scritta che non si può annullare.
-- «Non assegnati» non si rinomina e non si elimina.
-
-### 7.3 Azione
-
-**Che cos'è.** Una cosa fatta o da fare su un deal: un messaggio, una telefonata, un incontro, una nota. Un solo registro per passato e futuro. Ha tipo (15), direzione (in uscita / in entrata, solo per le comunicazioni), data e ora, contatti, assegnatario, descrizione, e uno stato salvato: DA FARE o COMPLETATA. Dal 29/11 può avere un'**attesa massima** facoltativa (giorni): un debito rimasto aperto oltre l'attesa diventa **AZIONE FERMA** (`MODELLO_E_REGOLE.md` §7.4).
-
-**Funzioni.** Creare; guardare; modificare; segnare COMPLETATA o riportare a DA FARE; registrare una risposta o un fail; rispondere a una ricevuta; collegarla alle azioni precedenti che gestisce; spostarla di giorno; eliminare (dal 29/11 con motivo obbligatorio).
-
-**Automatismi.**
-- **Alla nascita**: in uscita, DA FARE, data di adesso, assegnata al responsabile del deal, con un contatto già scelto (l'ultimo usato nelle azioni del deal; se non c'è, il primo contatto del deal).
-- **Ricevuta**: è sempre COMPLETATA.
-- **In ritardo**: una cosa da fare lo diventa da sola dal giorno dopo la scadenza; per tutto il giorno della scadenza è «DA FARE oggi».
-- **Programmata**: una cosa da fare con data dopo oggi è considerata già gestita; alla sua data passa da sola in «Da gestire».
-- **Gestita, manca follow-up, attende risposta, esito**: mai impostati a mano, si ricavano dai collegamenti tra azioni e dallo stato del deal.
-- **Segnando COMPLETATA**: se il giorno non è quello previsto, la data diventa adesso e quella prevista viene ricordata; poi il programma propone subito il follow-up, già collegato.
-- **Collegamenti**: nel modulo di una nuova azione, l'ultima uscita senza follow-up (o la ricevuta da cui arrivi) è già spuntata in «Gestisce le azioni precedenti».
-- **Eliminando**: spariscono anche le risposte nate da lei; le azioni che gestiva tornano non gestite e nasce la nota «Azione annullata». Dal 29/11 serve un motivo (finestra «Attenzione», dal menu e dal pannello) e nasce una Revisione «Azione eliminata» con il motivo e il testo dell'azione; «Annulla» nel messaggio toglie tutto.
-- **Data passata**: segnata per sempre «Inserita retroattivamente».
-- **Senza data** (solo importate): prende la data di creazione del deal, con «DATA PRESUNTA».
-- **Deal non attivo** (chiuso, in standby, non assegnato): le sue azioni smettono di risultare «manca follow-up» o «attende risposta»; quelle non completate di un deal chiuso spariscono dall'area Azioni.
-- **Agenda**: si aggiorna ogni minuto e al cambio di giorno.
-
-**Interattività.**
-- **In Agenda**: le tessere non hanno pulsanti. Clic = pannello dell'azione. Trascinare: la riga cambia il giorno, la colonna cambia lo stato; una linea orizzontale o verticale mostra cosa cambierà. Passando sui badge In ritardo, Manca follow-up, Attende risposta compare il gesto che li risolve (Gestisci, Crea follow-up, Rispondi).
-- **Trascinare in «Gestite»** un'azione che non lo è: prima un avviso che spiega cosa serve, poi il pannello del follow-up o della risposta; finché non salvi resta dov'era.
-- **Trascinare in «Da gestire»** un'azione già gestita: si riapre, con una nota nello storico. Rifiutato per un fail e per i deal non attivi.
-- **Spostamenti rifiutati**, con un messaggio: una ricevuta o un'azione completata in un giorno futuro.
-- **In Settimana e Mese**: clic = pannello; «+» del giorno e doppio clic su una fascia = nuova azione; «+N altri» allarga la cella.
-- **Nella scheda del deal** («Ultime azioni»): clic sulla riga = apre l'azione; interruttore DA FARE / COMPLETATA, esito e matita sono attivi.
-- **Pannello azione**: si apre in sola lettura; la matita apre il modulo sotto. Con il modulo in scrittura lo sfondo è inerte. Nella «Lista azioni associate» un clic su una tessera apre quell'azione (se hai modifiche non salvate, il pannello trema e non cambia).
-- **Riquadri di avviso nel pannello**, ognuno con il suo pulsante: «In ritardo» (Segna come COMPLETATA), «Senza follow-up» (Fissa follow-up), «Senza risposta» (Crea risposta).
-- **Salvataggi che chiedono conferma**: nuova azione già COMPLETATA; data passata. **Salvataggi bloccati** finché non correggi: ricevuta futura, futura già completata, deal o data mancanti, descrizione mancante per una Nota.
-- **Segnare COMPLETATA**: finestra «serve uno step successivo, sei sicuro?»; con Annulla non cambia nulla.
-- **Ricevuta**: selettore Lascia in sospeso · Follow-up · Fail. **Uscita completata**: esito In attesa · Risposta · Fail; scelta una risposta o un fail, l'esito non si cambia più da lì.
-- **Tipo di azione**: menu con le icone, orientate secondo la direzione; frecce, Invio, Esc.
-- **Tasto destro su un'azione** (29/11; tessere di Agenda, Settimana, Mese e righe «Ultime azioni» della scheda deal; **non** nella «Lista azioni associate» del pannello). Titolo: tipo · deal, e in alto a destra lo stato dell'azione in maiuscolo, senza colori: COMPLETATA o DA FARE (niente sulle Revisioni; 29/11). Le voci ci sono sempre; quando non si possono usare sono spente, con il motivo a destra.
-
-| Voce | Cosa fa | Spenta quando (motivo a destra) |
-|---|---|---|
-| Apri azione | Come il clic | mai |
-| Modifica | Pannello già in modifica | Revisione («Non modificabile») |
-| Stato › DA FARE · COMPLETATA | Come l'interruttore (COMPLETATA chiede il follow-up) | ricevuta («Ricevuta: sempre completata»); Revisione; la voce attuale («Attuale») |
-| Gestisci › | Uscita completata: In attesa · Registra risposta · ⛔ Fail. Ricevuta aperta: Lascia in sospeso · Follow-up · ⛔ Fail | uscita DA FARE («Prima segnala COMPLETATA»); tipo senza esito, cioè note, incontri, eventi («Senza esito»); deal chiuso; ricevuta già gestita o deal non attivo («Già gestita», «Deal in standby», «Deal non assegnato»); esito già registrato |
-| Crea follow-up (uscite) / Rispondi (ricevute) | Pannello del follow-up o della risposta, già collegato | quando non serve: «Prima segnala COMPLETATA», «Già gestita», deal non attivo |
-| Sposta data › Oggi · Domani · Fra una settimana · Scegli data… | Cambia il giorno tenendo l'ora (9:00 se non c'era); «Scegli data…» apre il pannello sulla data; conta come rinvio | ricevuta, azione COMPLETATA («Completata: cambia la data da Modifica»), Revisione; il giorno attuale |
-| Apri deal | Scheda del deal | — |
-| Elimina azione… (rossa) | Motivo obbligatorio, poi come sopra | Revisione |
-
-  Nota: COMPLETATA su un'azione futura non è spenta, come nell'interruttore: segnandola, la data diventa adesso.
-
-### 7.4 Chiusura (vinto, perso)
-
-**Che cos'è.** I dati che accompagnano un deal chiuso: motivo, cifra per il vinto, data.
-
-**Automatismi.** Il motivo di un fail diventa una nota «Causa del fail». Se il fail nasce da una risposta, il testo della risposta è il motivo. La scheda di un deal chiuso mostra in evidenza motivo, cifra e l'azione che ha generato il fail.
-
-**Interattività.** Qualunque strada porti a win o fail (trascinamento, tendina, azione, tasto destro Stato › Vinto / Perso dal 29/11) apre la stessa finestra: motivo obbligatorio fino a 300 caratteri con contatore, cifra obbligatoria per il vinto (anche 0). Chiudere la finestra = rinuncia, e il deal resta dov'era. Dalla scheda si può correggere il motivo («Modifica»). Vinto e Perso non compaiono nel modulo di una nuova azione.
-
-### 7.5 Standby
-
-**Che cos'è.** Un deal aperto messo in pausa, con un motivo. Non è uno stato: il deal resta nella sua colonna.
-
-**Automatismi.** Mettere e togliere lo standby lascia una Revisione; togliendolo, la nota riporta anche il motivo che aveva. Finché dura, il deal non è fermo e le sue azioni non risultano in debito.
-
-**Interattività.** Si mette e si toglie dalla tendina «Stato del deal» (scheda e pannello azione) e, dal 29/11, dal tasto destro sul deal (Stato › Standby): sempre con la finestra «Attenzione» e il motivo obbligatorio. La voce è spenta sui deal chiusi. Tessere e righe cambiano aspetto; nel titolo del pannello azione compare «STANDBY».
-
-### 7.6 Revisione
-
-(Fino al 28/11 «Variazione manuale», prima ancora «Cambio di rotta»; rinominata il 29/11.)
-
-**Che cos'è.** La traccia, nello storico del deal, di un cambio fatto fuori dal percorso normale: titolo, «da … a …», motivo, data.
-
-**Automatismi.** Nasce solo da sola, quando: si riapre un deal chiuso o gli si cambia esito; si riporta in Prospect un deal già contattato; si cambia pipeline; si mette o toglie lo standby; si elimina o si riapre un'azione che ne gestiva un'altra; si elimina una pipeline. Sparisce solo se annulli subito l'operazione.
-
-**Interattività.** Non si crea, non si apre in modifica, non si elimina. Ha un colore suo e il badge «Revisione» con il suggerimento al passaggio del mouse. Non compare nell'area Azioni.
-
-### 7.7 Contatto e azienda
-
-**Che cos'è.** Le anagrafiche. Nascono dai nomi scritti nei deal; lo stesso nome in due deal è la stessa scheda. Tra azienda e contatto c'è un legame con ruolo.
-
-**Funzioni.** Cercare, filtrare, raggruppare; aprire la scheda e compilarla; dare i tre voti; aggiungere recapiti; modificare i legami; creare; eliminare; aprire i deal collegati. Creazione al volo da un'azione.
-
-**Automatismi.**
-- A ogni apertura, i nomi nuovi comparsi nei deal diventano schede.
-- I legami si ricavano dai deal con una sola azienda: tutti i suoi contatti sono legati a lei.
-- L'origine di partenza è quella più frequente nei suoi deal.
-- Il totale della valutazione è il prodotto dei tre voti, e c'è solo con tutti e tre.
-- Un contatto creato da un'azione viene aggiunto al deal (e così la sua azienda) e scelto nell'azione.
-- Una bozza chiusa senza nome viene scartata.
-
-**Interattività.**
-- **Elenco**: clic sulla riga = scheda; clic sull'intestazione = ordina; tasto destro = Apri la scheda / Elimina…
-- **Scheda**: finestra trascinabile; **ogni campo si salva appena lo cambi**, senza pulsante Salva. Nei voti, la X toglie il voto. Clic su un deal collegato = apre quel deal.
-- **Nome già esistente**: compare un avviso sotto il campo; nella creazione al volo da un'azione il salvataggio è rifiutato.
-- **Elimina**: conferma dentro la scheda, poi messaggio con «Annulla». I deal non vengono toccati.
-- **Creazione al volo**: dal popup dell'azienda non si creano altri contatti, e un contatto nato per un'azienda nuova non può creare altre aziende.
-
-### 7.8 Utente
-
-**Che cos'è.** Oggi solo un elenco di cinque nomi con sigla, usato per responsabile, persone a supporto e assegnatario. Il programma non sa chi lo sta usando.
-
-**Automatismi e interattività.** Nessuno. L'area Team è un'icona inerte. Fusi orari, preferenze per utente e registro di chi ha fatto cosa arrivano con il database (§9, §10).
-
-## 8. Automatismi del sistema
-
-Non riguardano un oggetto in particolare.
-
-| Quando | Cosa succede da solo |
+| Quando | Cosa succede |
 |---|---|
-| Prima apertura in un browser | Il tema segue quello del sistema operativo, finché non ne scegli uno. |
-| Prima apertura in un browser | Le sistemazioni dei dati: «Attivati» in ogni pipeline, categorie iniziali, pipeline MILANO, separazione dei deal con più pipeline, sette passaggi sulle azioni. Ognuna gira una volta sola (`ARCHITETTURA.md` §11). |
-| A ogni apertura | Si riapre l'ultima area usata, con l'ultima vista e gli ultimi filtri (quelli di Contatti e Aziende no: ripartono vuoti). «Cerca per» riparte da «Tutto». L'area Azioni invece riparte sempre da **Agenda** (dal 29/11). |
-| A ogni modifica | Salvataggio immediato nel browser e messaggio con «Annulla». |
-| Ricerca o filtro in Pipeline e Bacheca | La prima colonna con risultati va a sinistra. |
-| Cambio di vista | La scheda del deal si chiude. |
-| Eliminazione di un deal (29/11) | Il deal non si carica più (`crm_eliminati`); le sue azioni restano salvate ma non compaiono in nessuna vista né nei conteggi; i suoi dati non si cancellano. |
-| Ogni minuto, e tornando sulla finestra | L'area Azioni si aggiorna; al cambio di giorno si ricalcolano scadenze e ritardi. |
-| Un errore del programma | Compare un messaggio a video (e la pagina prova a mandarlo a un server, che oggi non c'è). |
+| **Prima di disegnare la pagina** | Il tema è quello scelto in quel browser; alla prima apertura segue chiaro o scuro del sistema operativo. |
+| **All'apertura** | Si riapre l'ultima area; nei Deal l'ultima vista, la pipeline e i filtri; nelle Azioni sempre l'Agenda, con i filtri rapidi e gli interruttori di prima (i filtri laterali ripartono vuoti); Contatti e Aziende ripartono senza filtri; «Cerca per» riparte da «Tutto». |
+| **Dopo l'accesso** | Si parte dalla vista Pipeline dei Deal; se ci sono messaggi nuovi, un messaggio lo dice. |
+| **A ogni modifica** | Salvataggio immediato nel database, una chiamata per gesto, con la pillola che ne dice lo stato (§2.3); senza rete riprova da solo. Il database scrive il registro di chi ha fatto cosa. |
+| **A ogni modifica delle azioni** | Si ricalcolano la data della prossima azione da fare di ogni deal (colonna «Scadenza» dell'Elenco e data sulla tessera), le etichette dei deal e i badge delle azioni. |
+| **Ogni minuto** (area Azioni aperta, pannello chiuso) e **tornando sulla scheda** | L'area Azioni si aggiorna; al cambio di giorno si ricalcolano scadenze e ritardi e si torna a oggi. |
+| **Ogni 2 minuti e tornando sulla scheda** | Si controlla se altre persone hanno scritto; se sì, l'avviso «Altre persone hanno modificato il CRM». |
+| **Nasce un'azione** | In uscita, DA FARE, data di adesso (o del giorno scelto), assegnata al responsabile del deal, con un contatto già scelto, firmata da chi la registra. |
+| **Si segna COMPLETATA un'azione** | Se il giorno non è quello previsto la data diventa adesso; poi si propone il follow-up già collegato. |
+| **Contatto su un deal in Prospect** | Lo stato proposto nel pannello diventa quello successivo. |
+| **Il tempo passa** | Una cosa da fare diventa «in ritardo» dal giorno dopo la sua data; una programmata entra in «Da gestire» alla sua data; un debito oltre l'attesa massima diventa AZIONE FERMA; un deal oltre la scadenza o la durata massima dello stato prende la sua etichetta. |
+| **Cambi fuori dal percorso normale** | Nasce da sola una **Revisione** nello storico del deal, con il motivo: riapertura o cambio d'esito, ritorno in Prospect, cambio di pipeline, standby messo o tolto, azione eliminata o riaperta, eliminazione di un'azione che ne gestiva altre («Azione annullata»). |
+| **Fail** | Il motivo diventa anche una nota «Causa del fail»; un fail registrato da una risposta chiude il deal. |
+| **Chiusura e riapertura** | Chiudendo si ricorda lo stato di prima; riaprendo il deal torna lì e motivo e cifra si tolgono. |
+| **Eliminazione** | Deal, azioni, aziende e contatti eliminati vanno nel cestino con chi, quando e il motivo; le azioni di un deal eliminato spariscono con lui. |
+| **Nuovo deal nascosto dai filtri** | I filtri si tolgono, e il messaggio lo dice. |
+| **Ricerca o filtro in Pipeline e Bacheca** | La prima colonna con risultati scorre a sinistra. |
+| **Ruolo dato in un deal** (database) | Chi lo riceve trova un messaggio d'invito; se il ruolo supera il suo profilo, nasce un'eccezione per il superadmin. |
+| **Un errore del programma** | Compare il messaggio «Si è verificato un errore: …». |
 
-## 9. Implementazione futura: web e client desktop
-
-**Indicazione di Paolo (29/11):** il CRM dovrà funzionare **sul web, usato da un browser**, ed **eventualmente anche attraverso un client desktop**.
-Nota: lo schema deciso il 20/11 era diverso nell'ordine (un programma Python avviato da un'icona, che parla con Supabase). Le due cose non si escludono: quel programma è una delle forme possibili del client desktop (§9.4). Resta da confermare che il web venga per primo. Il progetto del database e degli utenti è in `PASSAGGIO_PYTHON_SUPABASE.md`; qui ci sono le note che riguardano il **modo di arrivare all'utente**.
-
-### 9.1 Cosa è già pronto per il web
-
-- Il programma è già una pagina web: HTML, CSS e JavaScript senza dipendenze. Messo su un qualsiasi spazio web, si apre da un indirizzo invece che da un file.
-- Tutta l'interfaccia (viste, finestre, trascinamento, temi, scorciatoie) non cambia.
-- Le regole stanno in funzioni riconoscibili, e le tre aree parlano tra loro solo attraverso `CRM_API`, `CRM_ANAG`, `CRM_AZ`.
-
-### 9.2 Cosa manca, e perché non basta «metterlo online»
-
-| Problema | Perché conta |
-|---|---|
-| **I dati sono dentro la pagina** (`crm_dati.js`) | Chiunque abbia l'indirizzo scaricherebbe tutti i deal, le aziende e i nomi. Serve un accesso con login prima di mostrare qualsiasi dato. |
-| **Le modifiche stanno nel browser di chi le fa** | Sul web ognuno vedrebbe solo le proprie. Serve un database condiviso. |
-| **Nessun utente** | Non si sa chi fa cosa; niente permessi. |
-| **I controlli sono solo nella pagina** | Con un database condiviso i vincoli che proteggono i dati vanno ripetuti dal lato del database. |
-| **Due persone sullo stesso deal** | Serve una regola per i salvataggi in contemporanea e un modo di vedere le modifiche dell'altro. |
-| **Dati personali** | Nomi e recapiti di persone: accesso riservato, dati in Europa, consensi. |
-| **Schermi piccoli e a tocco** | La pagina è pensata per uno schermo da computer (le prove la misurano da 1200 a 1500 punti di larghezza) e il trascinamento non funziona al tocco. Da telefono oggi non è usabile. |
-| **Browser** | Usa tecniche recenti (`:has()`, `color-mix()`, `inert`, `<dialog>`): servono browser aggiornati. Da provare su quelli che userete. |
-| **Dati di oggi** | Ciò che è stato fatto finora in un browser va esportato prima, e l'esportazione non esiste ancora. |
-
-### 9.3 Il passo che rende possibile tutto il resto (proposta)
-
-**Separare nella pagina il «dove stanno i dati» dal resto.** Oggi letture e scritture su `localStorage` sono sparse in testa alle sezioni di `crm.js`, in `azioni.js` (`tutte`, `mod`, `aggiungi`, `salva`) e in `anag.js` (`salva`, `sync`). Raccoglierle dietro poche funzioni (leggi tutto, salva questa modifica) permette di avere **la stessa interfaccia con tre depositi diversi**:
-1. il browser, come oggi (resta per le prove e per lavorare senza rete);
-2. un servizio sul web, per l'uso in più persone;
-3. un programma locale, per il client desktop.
-
-È lavoro sul codice esistente, senza cambiare ciò che l'utente vede, e si può verificare con le 45 prove.
-
-### 9.4 Le strade possibili
-
-**Per il web** (da scegliere):
-
-| Strada | Com'è | A favore | Contro |
-|---|---|---|---|
-| **A. Pagina + Supabase diretto** | La pagina parla con Supabase dal browser: login, database, permessi riga per riga | Nessun server da mantenere; coerente con il piano gratuito e con Supabase già scelto | Le regole di protezione vanno scritte nel database; meno libertà per importazioni e automazioni |
-| **B. Pagina + un nostro servizio + database** | Un programma (per esempio in Python) su un server riceve le richieste della pagina e parla con il database | Regole, importazioni, registro e automazioni in un posto solo | Serve un server sempre acceso: un costo e una cosa in più da curare |
-
-Con la strada A la pagina contiene solo la chiave pubblica del servizio; la protezione sta nel login e nei permessi del database. La chiave che dà tutti i poteri non va mai nella pagina.
-
-**Per il client desktop** (eventuale, il contenitore lo sceglie Paolo: avvertenza 19):
-
-| Forma | Com'è | Cosa aggiunge |
-|---|---|---|
-| **1. Finestra dedicata sul sito** | Un'icona apre il sito in una finestra senza barre del browser | Un'icona e una finestra propria. Stesso codice, zero lavoro in più. Serve la rete. |
-| **2. Programma che contiene la pagina** | Un piccolo programma installato che mostra la stessa pagina | Come sopra, più l'accesso a file e cartelle del computer (per esempio per le importazioni). |
-| **3. Programma locale con i suoi dati** | Lo schema del 20/11: programma Python sul computer, che serve la pagina e parla con il database | Può lavorare anche con un database locale. Lavorare senza rete e poi riallineare i dati è la parte difficile: da fare solo se serve davvero. |
-
-### 9.5 Ordine consigliato (proposta)
-
-1. Decidere: web per primo? strada A o B? serve lavorare senza rete?
-2. Esportazione dei dati dal browser.
-3. Separazione del deposito dei dati nella pagina (§9.3), con le prove verdi.
-4. Schema del database e importazione (`PASSAGGIO_PYTHON_SUPABASE.md` §5 e §7).
-5. Login e utenti; poi lettura dal database; poi scritture, una parte alla volta.
-6. Uso in due, registro, fusi orari.
-7. Messa sul web con un indirizzo.
-8. Client desktop, nella forma più semplice che basta.
-9. Uso da telefono e tocco, se serve: è un lavoro a parte sull'interfaccia.
-
-## 10. Cose da fare, progetti, passi futuri
-
-Fotografia del 29/11. **La fonte resta `LISTA_LAVORI_CRM.md`**: se le due non coincidono, vale quella.
-
-### 10.1 Aperte nella lista lavori
-
-| Voce | Cosa |
-|---|---|
-| 11 | **Utenti**: ~~registro di chi ha fatto cosa, ruoli, visibilità, cestino~~ fatti offline il 29/11 sera (§5.8); restano le regole Avverti / Impedisci sulle anagrafiche, l'uso vero dei fusi orari e il passaggio a Supabase. Prima: fusi e fasce orarie, registro di chi ha fatto cosa, area Team. |
-| 15 | ~~**Punto estetico**~~ chiuso il 29/11: ultima parte, la pulizia degli stili, fatta (`STILI.md`). |
-| 21 | **Documentazione**: fatta il 29/11; resta la revisione della distribuzione dei comandi nel pannello azione. |
-| 25 | **Navigazione fissa** (da discutere). |
-| S | ~~**Prove**~~ chiusa il 29/11: prove vecchie archiviate in `strumenti/obsoleti/` (`LEGGIMI_OBSOLETI.md`). |
-| T | **Deal «Non assegnati»**: 344 su 396 da assegnare a una pipeline; poi «Tutte» torna a escluderli. |
-| AF | **Filtri uniformi** in tutte le viste. |
-| AL | **Sezione Vivaio** (da discutere; forse lo stesso tema della coltivazione). Dal 29/11 c'è l'icona inattiva (§5.6). |
-| AN | ~~**Residui nel codice**~~ ripuliti il 29/11. |
-| AQ | ~~**Deal eliminati: log e cestino**~~ fatto il 29/11 sera, con motivo obbligatorio (§5.8). (deciso da Paolo il 29/11). Un registro di ogni eliminazione (quale deal, quando, chi quando ci saranno gli utenti) e un cestino da cui vedere e ripristinare i deal eliminati. Oggi c'è solo l'«Annulla» del messaggio e la chiave `crm_eliminati`. Resta da decidere se il motivo è obbligatorio. |
-
-### 10.2 Progetti
-
-1. **Database condiviso, web, client desktop** (§9; `PASSAGGIO_PYTHON_SUPABASE.md`).
-2. **Dati veri di contatti e aziende**: export da Mokapen, file di Caterina, LinkedIn; ricerca dei doppioni e unione delle schede (`CAMPI_CONTATTI_AZIENDE.md`).
-3. **Dati freschi dei deal** e convivenza con Mokapen finché non si spegne: importazione ripetibile, codici univoci (`SCHEMA.md` §3.6 e §3.7).
-4. **Coltivazione / Vivaio**: le aziende che si seguono senza una trattativa (`COLTIVAZIONE.md`).
-5. **Automazioni vere** sulle azioni (oggi ci sono solo proposte e tracce): rimandate dopo la gestione delle azioni (25/11).
-6. **Integrazioni** (posta elettronica, LinkedIn, chatbot per importare e aggiornare i contatti): previste, non progettate.
-7. **Impostazioni e viste salvate per utente**: area Impostazioni per tutti con contenuti solo dell'amministratore (§5.7); un **pannello dove ogni utente salva le sue viste preferite** (segnalato da Paolo il 29/11, voce 45).
-
-### 10.3 Piccole cose note
-
-~~Eliminare un deal creato per errore~~ (fatto il 29/11, dal tasto destro, per tutti i deal); percorsi non lineari tra gli stati; un nome di stato con tipi diversi in pipeline diverse; soglia dei 14 giorni configurabile e filtro «Fermi»; stesso trattamento «sfondo inerte» per le schede di contatti e aziende; `GUIDA_CRM.md` da tenere allineata a ogni giro.
-
-### 10.4 Decisioni che aspettano Paolo
-
-~~motivo obbligatorio per eliminare un deal (AQ)~~ (deciso il 29/11: sì, da fare con log e cestino) · Vivaio (AL) · web per primo, e strada A o B (§9) · se esistono già dati veri in un browser · le altre domande di `PASSAGGIO_PYTHON_SUPABASE.md` §13.
-
-## 11. Dove approfondire
+## 6. Dove approfondire
 
 | Per sapere | Documento |
 |---|---|
-| Cosa leggere per un certo lavoro, cosa non fare mai | `CLAUDE.md` |
-| Cosa c'è da fare, oggi | `LISTA_LAVORI_CRM.md` |
-| Funzioni, eventi, chiavi salvate, righe del codice | `ARCHITETTURA.md` |
-| Tutte le regole, con le eccezioni | `MODELLO_E_REGOLE.md` |
-| Perché una cosa è fatta così, errori già pagati, idee da riusare | `GUIDA_CRM.md` |
-| La storia delle decisioni sulle azioni | `AZIONI.md` |
-| Le idee non urgenti | §12 qui sotto |
-| Le prove | `GUIDA_PROVE.md` |
-| Database, utenti, migrazione | `PASSAGGIO_PYTHON_SUPABASE.md`, `SCHEMA.md`, `NOTE_PASSAGGIO_PYTHON.md` |
-| Campi di contatti e aziende | `CAMPI_CONTATTI_AZIENDE.md` |
-| Cronologia | `LEGGIMI.md` (20–23/11), `MODIFICHE_25-26_NOV.md` (25–29/11) |
+| Le regole: deal, pipeline, stati, azioni, etichette, scadenze, utenti, permessi | `MODELLO_E_REGOLE.md` |
+| Com'è fatto il codice: file, moduli, funzioni pubbliche, eventi, chiavi salvate, misure | `ARCHITETTURA.md` |
+| Il database: tabelle, campi, vincoli, funzioni, regole riga per riga, migrazioni | `SCHEMA.md` |
+| La versione online: Cloudflare, Access, Supabase, pubblicazione, script | `VERSIONE_ONLINE.md` |
+| Fogli di stile, colori, temi, schermi stretti | `STILI.md` |
+| Tablet e tocco | `ADATTIVITA_E_MOBILE.md` |
+| Le prove automatiche e come si lanciano | `GUIDA_PROVE.md` |
+| Dove sta ogni documento e a cosa serve | `MAPPA_DOCUMENTAZIONE.md` |
 
-## 12. Nice to have (sviluppi non urgenti)
-
-Cose decise come utili ma non necessarie: si fanno quando il resto è a posto. Ogni voce dice da dove viene.
-
-### 12.1 Animazioni
-
-| Voce | Com'è oggi | Cosa si vorrebbe | Origine |
-|---|---|---|---|
-| **Passaggio tra pannelli** | Quando un pannello si chiude e ne compare un altro (per esempio dopo aver salvato una nuova azione) il cambio è secco. | Un'animazione fluida tra il pannello che si chiude e quello che si apre. | Lista lavori, punto R poi voce 15; spostata qui il 29/11 da Paolo. |
-| **Scheda del deal che cambia tessera** | Con la scheda aperta, cliccando un'altra tessera la scheda salta di colpo al nuovo posto. Era previsto (20/11) che scivolasse per circa un quinto di secondo: nel codice la scheda viene posizionata due volte, prima senza animazione (in `schedaCorpo`) poi con (in `scheda`), e la prima annulla la seconda. Correzione: una riga. | Lo scivolamento previsto. | Segnalato da Claude il 29/11; Paolo: «lascia così», messo qui il 29/11. |
-
-**Aggiunta 1/12: matita su aziende e contatti.** Accanto a ogni nome di azienda o contatto nella scheda del deal, nel pannello azione e nelle schede di aziende e contatti c'è una piccola matita: apre la scheda di quell'azienda o contatto, già modificabile, davanti alla finestra da cui si parte (anche sopra il pannello azione). Esc la chiude e si torna dove si era. Aprirla non salva nulla; si salva cambiando un campo, come sempre nelle schede di aziende e contatti.
-
-**Aggiunta 1/12: «Vedi come».** Dal menu della sigla il superamministratore sceglie «Vedi come…» e una persona: si apre una **scheda nuova** del browser con in cima una barra arancione a righe, sempre visibile: «VEDI COME Nome (sigla) · sola visualizzazione: qui non si salva nulla» e il pulsante «Chiudi questa scheda»; anche il titolo della scheda comincia con «VEDI COME». Si vede esattamente quello che vede quella persona (lo decide il database). Deal e azioni si aprono in sola lettura; se si prova a cambiare qualcosa (per esempio un campo di un'azienda) il riquadro in basso diventa rosso: «Vedi come: sola visualizzazione · questa modifica NON viene salvata».
-
-**Aggiunta 1/12: azienda e contatti dalla scheda del deal.** Con la matita della scheda, «Azienda» e «Contatti» diventano gestibili. Azienda: una sola; un campo con suggerimenti e «Aggiungi», la × per toglierla. Contatti: più di uno; tre modi per aggiungerli come nel pannello azione («Contatti dell'azienda», «Cerca» mentre si scrive, «+ Nuovo» con nome e cognome; Invio aggiunge, non salva), la × per toglierli. Domande in un riquadro azzurro dentro la scheda: «Stai associando X a questo deal. Vuoi associarlo anche all'azienda Y?» (Sì, associa / No) e, aggiungendo un'azienda a un deal con contatti, «Vuoi associarla a uno o più contatti del deal?» con l'elenco dei contatti e le loro aziende di oggi (Associa i selezionati / Nessuno). Finché c'è una domanda aperta, Salva mostra «Rispondi prima alla domanda su azienda e contatti». Nel «Nuovo deal»: campo Azienda con suggerimenti e una sola azienda; senza azienda o contatto un riquadro chiede conferma; con azienda e contatti non legati chiede l'associazione.
-
-**Aggiunta 4/12: uscire per sbaglio.** Lo scorrimento orizzontale a due dita sul touchpad non porta più fuori dal CRM. Se un altro comando del browser prova a tornare indietro (Alt+←, tasto laterale del mouse), la pagina resta e compare l'avviso «Il CRM resta aperto: per uscire chiudi la scheda del browser». Nella scheda di contatti e aziende c'è il pulsante Salva (anche Invio); nel pannello azione la descrizione lunga parte chiusa con «Mostra tutto»; nella vista Pipeline la barra di ogni colonna è un filo che, col mouse sopra, mostra un pallino da trascinare.
+Cosa manca: vedi `CODA_PRODUZIONE.md`.

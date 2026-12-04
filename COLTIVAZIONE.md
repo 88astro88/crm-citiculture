@@ -1,5 +1,7 @@
 # COLTIVAZIONE — conclusioni della riflessione (23/11/2026)
 
+> **Programmatico** (4/12/2026): idea della coltivazione delle aziende (23/11), non realizzata. Lo stesso tema è ripreso in `IPOTESI_SVILUPPO_POSTA_E_CRM.md`, Modulo 4 (Vivaio). Numeri superati: i «344 deal Non assegnati» oggi sono 16 (database, 4/12).
+
 Stato: **appunti di ragionamento, rimandati**. Il lavoro sulla coltivazione si fa dopo le pipeline.
 
 > **Nota del 29/11/2026.** Ricontrollato: tutto vale ancora come appunto, e nel programma non c'è nulla di realizzato sulla coltivazione. Cambiati nel frattempo solo due fatti citati qui sotto: i 5 deal con più pipeline sono stati separati nel programma il 25/11 (un deal per pipeline, §3), e i deal «Non assegnati» sono 344 su 396 (lista lavori, voce T). Nella lista lavori c'è anche la voce AL, «sezione Vivaio (da discutere)»: da chiarire con Paolo se è lo stesso tema.

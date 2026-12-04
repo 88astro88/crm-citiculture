@@ -1,9 +1,9 @@
 # CRM Citiculture — la versione online: come è fatta e come si pubblica
 
-Scritto il 4/12/2026 (riordino della documentazione), raccogliendo in un posto solo ciò che stava in `CLAUDE.md` §0, `ARCHITETTURA.md` §15 e `storia/PASSAGGIO_CONSEGNE_SUPABASE.md` §8, e controllandolo sui file (`wrangler.jsonc`, `strumenti/prepara_sito.py`, `config.js`, `db.js`, `strumenti/supabase/`, `supabase/functions/`).
-Qui c'è il **quadro**; il dettaglio tecnico di `db.js` (come i dati del database diventano quelli della pagina, scritture, conflitti) resta in `ARCHITETTURA.md` §15; le tabelle in `SCHEMA.md` e nelle migrazioni; le regole di accesso in `MODELLO_E_REGOLE.md` §11.
-Niente password, chiavi o stringhe di collegamento in questo documento.
+> **Stato dell'arte** — descrive la versione online com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), scritto leggendo i file (`wrangler.jsonc`, `strumenti/prepara_sito.py`, `config.js`, `db.js`, `strumenti/supabase/`, `supabase/functions/`) e il database. Non contiene cose da fare (`CODA_PRODUZIONE.md`) né storia (`storia/`, in particolare `storia/PASSAGGIO_CONSEGNE_SUPABASE.md` e `storia/PASSAGGIO_PYTHON_SUPABASE.md`).
 
+Qui c'è il **quadro**; il dettaglio tecnico di `db.js` (come i dati del database diventano quelli della pagina, scritture, conflitti) resta in `ARCHITETTURA.md` §9; le tabelle in `SCHEMA.md` e nelle migrazioni; le regole di accesso in `MODELLO_E_REGOLE.md` §11.
+Niente password, chiavi o stringhe di collegamento in questo documento.
 ## 1. In breve
 
 - Dal **30/11/2026** il CRM si usa dal web: `https://crm-citiculture.citiculture.workers.dev`.
@@ -23,7 +23,7 @@ Niente password, chiavi o stringhe di collegamento in questo documento.
 | **Supabase database** | Tutti i dati; regole riga per riga (chi vede e chi modifica cosa) | Migrazioni numerate in `strumenti/supabase/migrazioni/` (§4) |
 | **Edge Function `crm-accessi`** | Crea un accesso o imposta la password (solo per il superamministratore) | `supabase/functions/crm-accessi/index.ts`; nel pannello «Verify JWT» spento |
 | **`config.js`** | Indirizzo del progetto Supabase, **chiave pubblica**, schema (`public`), interruttore `recuperoPassword` (oggi `false`) | Nel repository: solo cose che possono stare nella pagina |
-| **`db.js`** | Accesso, lettura di tutte le tabelle, scrittura delle sole differenze (`crm_salva`), avvisi «Salvato / NON SALVATO», «Vedi come»; poi carica le parti del programma (e `accessi.js` se il database ha il modello nuovo degli accessi, migrazioni 013–015) | `ARCHITETTURA.md` §15 |
+| **`db.js`** | Accesso, lettura di tutte le tabelle, scrittura delle sole differenze (`crm_salva`), avvisi «Salvato / NON SALVATO», «Vedi come»; poi carica le parti del programma (e `accessi.js` se il database ha il modello nuovo degli accessi, migrazioni 013–015) | `ARCHITETTURA.md` §9 |
 
 ## 3. Pubblicare
 
@@ -34,7 +34,7 @@ Niente password, chiavi o stringhe di collegamento in questo documento.
    - copia `config.js`, `db.js`, `accessi.js`, `utenti.js`, `crm.js`, `anag.js`, `azioni.js`, `dasistemare.js`, `crm.css`, `crm-colori.css`, `stile/stile-paolo.js`, `stile/stile-paolo.css`;
    - scrive `_headers` (niente copie vecchie in cache, niente motori di ricerca, niente cornici altrui);
    - **si ferma con errore** se `config.js` contiene una chiave segreta o una stringa di collegamento, se non punta a `public`, se in `sito/` finisce un documento, una prova, un `.py`, un `.json` o `crm_dati.js`, o se i `<script>` in fondo a `CRM.html` non sono quelli attesi.
-2. Prima di mandare: le prove della parte toccata, offline e online (`GUIDA_PROVE.md` §6 e §10). Commit e pubblicazione **solo con l'ok di Paolo**.
+2. Prima di mandare: le prove della parte toccata, offline e online (`GUIDA_PROVE.md` §5 e §6). Commit e pubblicazione **solo con l'ok di Paolo**.
 3. Dopo la pubblicazione: controllo a mano del sito vero con Ctrl+F5.
 
 `sito/` non è in git (si rigenera). Per vedere cosa andrebbe online si può lanciare `prepara_sito.py` anche a mano.
@@ -60,7 +60,7 @@ Strumenti principali in `strumenti/supabase/`:
 | `fotografia_accessi.py` | Cosa vede e modifica ogni utente, prima e dopo una migrazione |
 | `ricarica_mokapen.py` | Ricarica di deal, azioni, aziende e contatti da un'esportazione Mokapen (1/12), in una transazione |
 | `prepara_import.py`, `importa.py` | Prima importazione dal browser (30/11), ormai storia |
-| `esegui_online.py`, `finto_supabase.py`, `online_shim/` | Prove della pagina online sullo schema `prova` (`GUIDA_PROVE.md` §10) |
+| `esegui_online.py`, `finto_supabase.py`, `online_shim/` | Prove della pagina online sullo schema `prova` (`GUIDA_PROVE.md` §6) |
 | `carica_punto_piacenza.py`, `colloca_non_assegnati.py`, `passa_responsabile.py` e simili | Operazioni una tantum sui dati, ognuna decisa da Paolo (vedi la voce della lista lavori citata in testa allo script) |
 
 ## 5. Accessi
@@ -68,13 +68,9 @@ Strumenti principali in `strumenti/supabase/`:
 - Due cancelli: **Cloudflare Access** (codice via email) e poi **l'accesso del CRM** (email e password di Supabase Auth).
 - Gli accessi li crea **il superamministratore dal CRM** (finestra Persone e accessi): la pagina chiama la funzione `crm-accessi`, che crea l'account o imposta la password e lo collega alla persona. Le password non si vedono: Supabase ne tiene solo l'impronta.
 - «Password dimenticata?» è **spenta** (`recuperoPassword: false` in `config.js`): si accende dopo aver configurato in Supabase la posta aziendale e il modello dell'email con il codice.
-- Chi vede e modifica cosa lo decide **il database** (regole riga per riga). Le regole di prodotto stanno in `MODELLO_E_REGOLE.md` §11 (modello attuale: §11.18, applicato su `public` il 2/12 con le migrazioni 013–015).
+- Chi vede e modifica cosa lo decide **il database** (regole riga per riga). Le regole stanno in `MODELLO_E_REGOLE.md` §11 (migrazioni 013–015); tabelle e funzioni in `SCHEMA.md`.
 - «Vedi come» (superamministratore): apre il CRM come lo vede un'altra persona, in sola lettura (`?vedicome=…`, intestazione `x-crm-vedi-come`, migrazione 012).
 
-## 6. Ancora da fare (al 4/12)
+## 6. Cosa manca
 
-Lo stato aggiornato sta in `CODA_PRODUZIONE.md`; qui solo l'elenco dei temi che riguardano la versione online:
-- copia notturna automatica del database;
-- indirizzo del sito come «Site URL» in Supabase e posta aziendale per «Password dimenticata»;
-- passo 8 del modello accessi (riconciliazione e pulizia: `db.js` legge ancora `utente_visibilita` e `utente_pipeline`);
-- integrazione con Outlook (voce 72, `INTEGRAZIONE_OUTLOOK.md`).
+Le cose da fare sulla versione online stanno in `CODA_PRODUZIONE.md`.

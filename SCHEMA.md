@@ -1,176 +1,511 @@
-# SCHEMA.md — modello dati del CRM (BOZZA 2, 23/11/2026)
+# SCHEMA.md — il database del CRM
 
-> Questa versione sostituisce la bozza del 20/11 (che prevedeva deal in più pipeline e una pipeline Generica). Decisioni di Paolo del 23/11: **un deal sta in una sola pipeline**, duplicabile in un'altra (la copia è un deal separato); le pipeline sono ambienti di vendita con stati scelti dall'utente; vinto e perso registrano il motivo (e la cifra); la **coltivazione** è rimandata (vedi `COLTIVAZIONE.md`). Il vecchio testo è in `strumenti/SCHEMA_prima_23_11.bak`.
+> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
 
-> **Aggiornamento del 29/11/2026 (solo aggiunte: la bozza resta com'è).** Tra il 25 e il 28/11 il programma è andato oltre questa bozza. Le correzioni da portare nello schema sono raccolte in `PASSAGGIO_PYTHON_SUPABASE.md` §5 (tabelle `azione`, `azione_collegamento`, `azione_contatto`, ruolo degli stati, campi nuovi del deal). Nel testo qui sotto ciò che non vale più è segnato tra parentesi, con la data. Il modello com'è oggi nel programma: `MODELLO_E_REGOLE.md`. Copia di prima: `strumenti/doc_prima_29-11/SCHEMA.md`.
+Database: Postgres su Supabase, schema `public`. Le tabelle vere sono quelle create dalle migrazioni in `strumenti/supabase/migrazioni/` (§7): in caso di dubbio fanno fede loro. I numeri di righe sono quelli del 4/12/2026.
 
-Stato: **bozza da rivedere**. Non è ancora stato creato nulla su Supabase.
-Proprietario di questo file: la chat "Modello". Le altre chat lo leggono, non lo modificano.
-Database: Postgres su Supabase (EU). Tabelle con colonne vere e tabelle di giunzione, non blocchi JSON.
+Altri documenti: le regole che il database applica, spiegate per chi usa il CRM, stanno in `MODELLO_E_REGOLE.md`; come `db.js` traduce le tabelle nella forma della pagina sta in `ARCHITETTURA.md`; Supabase, Cloudflare, schemi e script in `VERSIONE_ONLINE.md`.
 
 ## 1. Principi
 
-1. **Un deal sta in una sola pipeline**: `pipeline_id` e `stato_id` stanno sul deal. **Duplicare** crea un nuovo deal in un'altra pipeline, con `copia_di_deal_id` che punta all'originale; **spostare** cambia `pipeline_id` e `stato_id` dello stesso deal. In entrambi i casi chi sposta decide cosa si porta dietro (responsabile, collaboratori, referenti).
-2. **Pipeline = ambiente di vendita**, con nome e stati scelti dall'utente: righe in `pipeline_stato` (nome, ordine, tipo `aperto` | `vinto` | `perso`), modificabili, eliminabili, riordinabili. Gli stati aperti vengono prima dei vinti e dei persi.
-3. **«Non assegnati»** è una pipeline speciale (`speciale = true`, una sola): non si elimina né si rinomina, e riceve i deal di una pipeline eliminata (che non vengono mai cancellati). Prima si chiamava «Senza etichetta».
-4. **Vinto e perso sono chiusure con dati**: motivo obbligatorio (max 300 caratteri); per il vinto anche la cifra. Riaprire un deal toglie la chiusura.
-5. **Tempo nello stato**: `stato_dal` sul deal, aggiornato a ogni cambio di stato.
-6. **Codici univoci** leggibili (vedi §3.6), oltre all'id interno.
-7. **Ogni riga ha `creato_il`, `aggiornato_il`, `versione`**: la `versione` serve al salvataggio ottimistico (due persone che modificano lo stesso deal: il secondo salvataggio viene rifiutato e riproposto con i dati nuovi).
-8. **Storico di tutte le modifiche** in una tabella sola (§3.9): serve anche per annulla e per sapere chi ha fatto cosa.
+1. **Un deal, una pipeline.** `pipeline_id` e `stato_id` stanno sul deal; un vincolo composto garantisce che lo stato sia di quella pipeline. Una copia in un'altra pipeline è un deal a parte, con `copia_di_deal_id` che punta all'originale.
+2. **Forma fissa della pipeline.** Primo stato il Prospect, secondo «Attivati», poi gli altri aperti, in fondo uno stato vinto (ruolo `win`) e uno perso (ruolo `fail`). Lo controlla il database alla fine di ogni salvataggio.
+3. **Eliminazioni segnate, non cancellate.** Deal, aziende e contatti hanno `eliminato_il / eliminato_da / eliminato_motivo`; le azioni `eliminata / eliminata_il / eliminata_da / eliminata_motivo`. Il cestino è la lettura di queste colonne. La cancellazione vera si fa solo in due casi: l'«Annulla» entro 10 minuti dalla creazione, e «Svuota cestino» del superamministratore (`crm_svuota_cestino`).
+4. **Versioni e conflitti.** Le tabelle principali hanno `creato_il`, `aggiornato_il`, `versione`. A ogni modifica il trigger `crm_tocca` aumenta la versione. La pagina manda la versione che conosce: se nel frattempo qualcun altro ha salvato, `crm_salva` rifiuta tutto con `CONFLITTO` e la pagina rilegge.
+5. **Tutto o niente.** La pagina salva con una sola chiamata, `crm_salva(ops)`, che applica tutte le differenze in una transazione: o passano tutte o nessuna.
+6. **Registro.** Ogni creazione, modifica (campo per campo) ed eliminazione sulle tabelle dei dati la scrive il database nella tabella `registro`, non la pagina. Il registro non si modifica e non si cancella. Le importazioni non ci scrivono (restano in `import_lotto`).
+7. **Ora di Roma.** Le date con ora sono `timestamptz` (istanti assoluti). Il giorno «di calendario» si conta in ora di Roma: il controllo «un'azione completata non sta in un giorno futuro» usa `Europe/Rome`, e `db.js` (`roma()`) mostra gli orari in ora di Roma. `utente.fuso_orario` vale `Europe/Rome` per tutti.
+8. **Codici leggibili** oltre all'id interno (`bigint`): `DL-` deal, `AC-` azioni, `AZ-` aziende, `CT-` contatti, sei cifre. I record nuovi li ricevono da `crm_salva`, con quattro contatori (`crm_seq_deal`, `crm_seq_azione`, `crm_seq_azienda`, `crm_seq_contatto`) partiti sopra il massimo esistente. I deal importati da Mokapen tengono il codice con l'id Mokapen (che sta anche in `idm`). Le persone hanno un codice `U-` più la sigla. Il codice non cambia mai.
+9. **Riga per riga.** Tutte le 37 tabelle hanno le regole riga per riga (RLS) accese: dalla pagina si legge e si scrive solo ciò che le regole permettono (§5).
+10. **Persone e utenze.** La tabella `utente` è l'elenco delle **persone** (il nome che compare sui deal, anche senza accesso); chi **entra** nel CRM è un'**utenza** (`utenza`), legata alla sua persona e con il suo profilo. Tutto ciò che firma (`creato_da`, `autore`, registro) resta sulla persona.
 
-## 2. Come stanno oggi i 389 deal (dal file `crm_dati.js`)
+## 2. Mappa delle tabelle
 
-- 384 deal in 1 pipeline, 4 in 2, 1 in 4 (BasicNet): in Mokapen un deal può avere più etichette. **Regola di prima importazione**: i 5 deal con più di una pipeline (BasicNet, Gruppo Iren, AROL SPA, Endurance Overseas, EGO Energy) si mettono da parte e si valutano uno a uno alla fine, per decidere in quale pipeline stanno e quali duplicare. **(Superato il 25/11: nel programma i 5 deal sono stati separati, un deal per pipeline, con 7 copie; i deal sono 396. La valutazione uno a uno resta da fare al momento dell'importazione nel database.)**
-- 344 deal non hanno etichetta: stanno in **Non assegnati**, in attesa di decidere la coltivazione.
-- Pipeline presenti: PIACENZA 22, SAN LUIGI 19, GENERALE 6, GENOVA 4, POLITECNICO 1, Non assegnati 344.
-- 13 deal senza azienda, 13 senza contatto, 8 con 2 contatti, 1 con 3. 18 hanno collaboratori.
-- Stato unico per deal (Mokapen): all'import va sullo stato con lo stesso nome nella pipeline di destinazione, altrimenti sul primo stato dello stesso tipo.
-- `esito` (aperto/vinto/perso) si **deriva dal tipo dello stato** del deal.
-- `azioni` sono note/attività con testo, data e stato fatta/da_fare: diventano righe di `azione`.
-- `prio` resta nel file ma viene ignorato (campo tolto).
-- Origini: LinkedIn Outreach 200, PhantomBuster 100, D1 59, vuoto 25, D1+PhantomBuster 3, Elite 1, TEST-owner-cascade 1 (da escludere all'import).
+| Gruppo | Tabella | Righe | In breve |
+|---|---|---:|---|
+| Persone e accessi | `utente` | 6 | Persone (nome, sigla); contiene anche le colonne di accesso del modello di prima, ferme |
+| | `utenza` | 4 | Chi entra nel CRM: email, account, preset e interruttori del profilo |
+| | `utenza_persona` | 8 | Per quali persone agisce un'utenza (la propria compresa) |
+| | `pipeline_accesso` | 5 | Pipeline assegnate a un'utenza, con livello |
+| | `ruolo_parete` | 21 | Cosa permette ogni ruolo nel deal (uguale per tutti) |
+| | `eccezione` | 0 | Ruoli dati oltre il profilo, con veto |
+| | `messaggio` | 0 | Messaggi nel programma (inviti nei deal, veti) |
+| | `utente_visibilita` | 0 | Modello di prima: non più usata dalle regole |
+| | `utente_pipeline` | 0 | Modello di prima: non più usata dalle regole |
+| | `impostazione_utente` | 0 | Preferenze per persona: non usata |
+| | `vista_salvata` | 0 | Viste salvate: non usata |
+| Pipeline e stati | `pipeline_categoria` | 3 | Categorie che raggruppano le pipeline |
+| | `pipeline` | 7 | Ambienti di vendita (6 + «Non assegnati») |
+| | `pipeline_stato` | 91 | Stati di ogni pipeline |
+| Deal | `deal` | 629 | I deal (2 nel cestino) |
+| | `deal_collaboratore` | 278 | Team del deal oltre al responsabile |
+| | `deal_azienda` | 592 | Aziende del deal |
+| | `deal_contatto` | 641 | Contatti del deal |
+| | `deal_etichetta` | 336 | Etichette di Mokapen |
+| Azioni | `azione_tipo` | 15 | Catalogo dei tipi di azione |
+| | `azione` | 671 | Azioni (fatte e da fare), sempre su un deal |
+| | `azione_contatto` | 51 | Contatti di un'azione |
+| | `azione_azienda` | 45 | Aziende di un'azione |
+| | `azione_collegamento` | 316 | «Questa azione gestisce quella» |
+| Aziende e contatti | `azienda` | 549 | Aziende |
+| | `contatto` | 609 | Contatti (persone esterne) |
+| | `azienda_contatto` | 604 | Chi lavora dove, con ruolo |
+| | `recapito` | 581 | Email, telefoni, siti, profili social |
+| | `indirizzo` | 66 | Indirizzi |
+| | `valutazione` | 0 | Tre voti da 1 a 5 |
+| | `rapporto_social` | 1 | Collegamento LinkedIn tra una persona del team e un contatto |
+| | `consenso` | 0 | Consensi di un contatto |
+| | `azienda_progetto` | 0 | Aziende candidate per una pipeline |
+| Sistema | `registro` | 2026 | Chi ha fatto cosa |
+| | `import_lotto` | 2 | Importazioni eseguite |
+| | `import_mappa` | 2400 | Corrispondenza tra id esterni e righe del database |
+| | `schema_migrazione` | 16 | Migrazioni applicate |
 
-## 3. Tabelle
+Azioni per tipo al 4/12: nota 646, email 15, Revisione (`forz`) 4, messaggio LinkedIn 3, telefonata 1, meeting 1, messaggio Instagram 1.
+
+## 3. Le tabelle
+
+Nelle tabelle dei campi: **Obbl.** = non può essere vuoto (sì) o ha un valore di partenza (tra parentesi). «Pagina» = cosa fa `db.js`: legge (in `TABELLE` / `leggiAcc`) e scrive (le differenze calcolate da `righe()`, o `salvaAcc` per le tabelle degli accessi).
 
 ### 3.1 Persone e accessi
-- `utente`: id, codice, nome, sigla, email, ruolo (`superadmin` | `utente`), attivo. Oggi: PA, LB, AC, CM, MF.
-- `impostazione_utente`: utente_id, chiave, valore (jsonb). Per esempio il tema.
-- `vista_salvata`: id, utente_id, area (`deal`|`contatti`|`aziende`), nome, definizione (jsonb: filtri, raggruppamenti, ordinamento, vista).
-- Il login vero arriva dopo; nel frattempo una chiave condivisa e la scelta dell'utente all'avvio.
 
-### 3.2 Pipeline
-- `pipeline`: id, codice, nome (unico, senza il carattere `|`), **categoria_id** (vuota = nessuna), speciale (bool), ordine, attiva, colore. `pipeline_categoria`: id, nome (unico), ordine; di partenza Adozione, Location, Formazione, se ne possono creare altre. La pipeline è l'ambiente di vendita (es. PIACENZA) e il suo nome è l'etichetta mostrata sui deal; la categoria raggruppa pipeline dello stesso tipo (decisione 25/11). Vincolo: **una sola** con `speciale = true` (Non assegnati).
-- `pipeline_stato`: id, pipeline_id, nome (unico dentro la pipeline), ordine, tipo (`aperto`|`vinto`|`perso`). Vincoli: ogni pipeline ha **almeno uno stato per tipo**; gli aperti precedono gli altri; **uno stesso nome di stato ha lo stesso tipo in tutte le pipeline** (limite del programma attuale, da rivedere se serve). **(Aggiunta 25 e 28/11: il primo stato è il Prospect e il secondo è «Attivati», tutti e due aperti e obbligatori; ogni pipeline ha esattamente uno stato di win e uno di fail.)**
-- Eliminare uno stato con deal dentro richiede di scegliere in quale stato spostarli. Eliminare una pipeline sposta i suoi deal in Non assegnati (stato abbinato per nome, altrimenti per tipo).
+#### `utente` — le persone
+
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | Id interno |
+| `codice` | text | sì | `U-` + sigla; unico |
+| `nome` | text | sì | Nome mostrato |
+| `sigla` | text | sì | 2–3 lettere maiuscole; unica |
+| `email` | text | | Unica |
+| `attivo` | boolean | (sì) | Una persona non si cancella: si disattiva |
+| `fuso_orario` | text | (Europe/Rome) | Fuso |
+| `fascia_oraria` | text | | Formato `hh:mm-hh:mm` |
+| `creato_da`, `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
+| `auth_id`, `ruolo`, `vede_non_assegnati`, `tipo_utente`, `deal_visibilita`, `pipeline_visibilita`, `pipeline_gestione`, `anagrafiche_visibilita`, `crea_deal`, `utenti_gestione`, `registro_visibilita`, `da_sistemare`, `cestino_autori` | vari | | **Colonne del modello di prima**: le regole del database non le usano più (le sostituisce `utenza`). Restano compilate: `ruolo = 'superadmin'` per il superamministratore, `utente` per le altre 5 |
+
+- Pagina: legge tutte le righe; le scrive (finestra Utenti, `utenti.js`) comprese le colonne del modello di prima. La funzione dei server `crm-accessi` legge ancora `utente.ruolo` per riconoscere il superamministratore.
+
+#### `utenza` — chi entra nel CRM
+
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | Id interno |
+| `persona_id` | bigint → `utente` | sì | La sua persona; una sola utenza per persona |
+| `email` | text | | Unica; serve ad abbinare l'account al primo accesso |
+| `auth_id` | uuid | | Account di Supabase Auth; unico |
+| `attivo` | boolean | (sì) | Disattivata: non entra; si riattiva |
+| `eliminato_il` | timestamptz | | Eliminata: non entra e non si riattiva |
+| `superadmin` | boolean | (no) | Uno solo in tutta la tabella; richiede `preset = 'superadmin'` |
+| `preset` | text | (utente) | `superadmin`, `admin`, `referente`, `utente`, `freelance` |
+| `modificato` | boolean | (no) | Un interruttore è diverso da quello del preset |
+| `a1_pipeline` | text | (nessuna) | Pipeline che vede dal profilo: `nessuna`, `assegnate` (elenco in `pipeline_accesso`), `tutte` |
+| `a1_livello` | text | (vede) | Livello su «tutte»: `vede`, `modifica`, `gestisce` |
+| `a2_future` | text | (nessuno) | Livello che riceve sulle pipeline create in futuro |
+| `a3_non_assegnati` | text | (nessuno) | Livello su «Non assegnati» |
+| `a4_crea_deal` | text | (visibili) | Dove crea deal: `nessuna`, `non_assegnati`, `visibili`, `tutte` |
+| `a5_elimina_deal` | boolean | (no) | Elimina deal (nel cestino) quando non ha un ruolo nel deal |
+| `b1_pipeline` | text | (nessuna) | Gestione pipeline: `nessuna`, `proprie`, `modifica`, `tutte` |
+| `b2_categorie` | text | (no) | Categorie: `no`, `assegna` (crea), `tutto` |
+| `c1_anag_vede` | text | (accesso) | Contatti e aziende che vede: `proprie`, `accesso`, `tutte` |
+| `c2_anag_modifica` | text | (proprie) | Quali modifica: `proprie`, `accesso`, `tutte` |
+| `c3_anag_crea` | boolean | (sì) | Crea contatti e aziende |
+| `c4_anag_elimina` | text | (no) | Elimina contatti e aziende: `no`, `propri`, `tutti` |
+| `d2_registro` | text | (proprio) | Registro: `nessuno`, `proprio`, `tutto` |
+| `d3_cestino_autori` | boolean | (no) | Nel cestino vede chi ha eliminato (lo usa solo la pagina) |
+| `d4_cestino_ripristina` | boolean | (no) | Ripristina dal cestino (oggi non applicato: vedi §5.6) |
+| `creato_da`, `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
+
+- I valori di ogni preset li scrive `crm_applica_preset` (script e prove) e, nella pagina, `valoriPreset` di `accessi.js` (stessi valori). Il significato dei livelli: `MODELLO_E_REGOLE.md`.
+- Pagina: legge la propria utenza (il superamministratore tutte); scrive dalla finestra «Persone e accessi» (`accessi.js`, `salvaAcc`).
+
+#### `utenza_persona` — per chi agisce un'utenza
+
+`utenza_id` → `utenza`, `persona_id` → `utente` (chiave: la coppia), `dato_da`, `dato_il`. L'utenza eredita i ruoli nei deal delle persone che gestisce. La propria persona c'è sempre; le persone attive senza utenza sono affidate al superamministratore. Pagina: legge e scrive (`accessi.js`).
+
+#### `pipeline_accesso` — pipeline assegnate
+
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `utenza_id`, `pipeline_id` | bigint | sì | Chiave: la coppia |
+| `livello` | text | sì | `vede`, `modifica`, `gestisce` |
+| `dato_da` | bigint → `utente` | | Chi l'ha data (lo compila il database) |
+| `dato_da_super` | boolean | (no) | Data dal superamministratore: la riduce o la toglie solo lui |
+| `dato_il` | timestamptz | (ora) | Quando |
+
+Pagina: legge (la propria, o tutte per admin e superamministratore) e scrive (`accessi.js`).
+
+#### `ruolo_parete` — cosa permette un ruolo nel deal
+
+`ruolo` (`responsabile`, `collaboratore`, `supporto`), `permesso` (`modifica_dati`, `cambia_stato`, `crea_azioni`, `elimina_azioni`, `elimina_deal`, `invita`, `vede_storico`), `si`. 21 righe (3 ruoli × 7 permessi). Valori al 4/12: il responsabile può tutto; il collaboratore tutto tranne `elimina_deal` e `invita`; a supporto solo `vede_storico`. Pagina: legge. Il database usa `cambia_stato`, `crea_azioni`, `elimina_azioni`, `elimina_deal`, `invita`; `modifica_dati` e `vede_storico` non li guarda nessuna regola (la modifica dipende dal livello, §5.1).
+
+#### `eccezione` — ruoli dati oltre il profilo
+
+| Campo | Significato |
+|---|---|
+| `id`, `quando` | Id e momento |
+| `autore_id` → `utente` | Chi ha dato il ruolo |
+| `utenza_id` → `utenza` | Utenza il cui profilo è superato |
+| `persona_id` → `utente` (obbl.) | Chi ha ricevuto il ruolo |
+| `deal_id` → `deal` (obbl.) | Su quale deal |
+| `ruolo` (obbl.) | `responsabile`, `collaboratore`, `supporto` |
+| `prima` | Ruolo di prima (per il responsabile: id della persona di prima) |
+| `livello_profilo` (obbl.) | Livello che il profilo dava |
+| `stato` | `aperta`, `vista`, `veto`, `sbloccata` (partenza `aperta`) |
+| `veto_da`, `veto_il` | Chi ha messo il veto e quando |
+
+Le righe le crea il database (`crm_ruolo_dato`). Pagina: solo il superamministratore le legge e le segna «vista»; veto e sblocco con `crm_veto` e `crm_sblocca`.
+
+#### `messaggio` — messaggi nel programma
+
+`id`, `utenza_id` → `utenza` (obbl.), `quando`, `testo` (obbl.), `deal_id` → `deal`, `letto_il`. Le righe le crea il database (inviti nei deal, veto sul responsabile). Pagina: ognuno legge i propri e li segna letti (`accessi.js`).
+
+#### Tabelle presenti ma non usate dalle regole
+
+- `utente_visibilita` (`utente_id`, `responsabile_id`) e `utente_pipeline` (`utente_id`, `pipeline_id`): il «controllo» e le pipeline assegnate del modello di prima. Vuote. La pagina le legge e le scriverebbe ancora (righe da `u.vede` e `u.pipeline` della finestra Utenti), ma nessuna regola o funzione di oggi le consulta: al loro posto ci sono `utenza_persona` e `pipeline_accesso`.
+- `impostazione_utente` (`utente_id`, `chiave`, `valore` jsonb) e `vista_salvata` (`utente_id`, `area`, `nome`, `definizione` jsonb): vuote; la pagina non le legge né le scrive (le preferenze restano nel browser). Hanno solo la regola di lettura.
+
+### 3.2 Pipeline e stati
+
+#### `pipeline_categoria`
+
+`id`, `nome` (unico, non vuoto), `ordine`, più i campi comuni con versione. Pagina: legge e scrive.
+
+#### `pipeline`
+
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | |
+| `nome` | text | sì | Unico, senza il carattere `\|` |
+| `categoria_id` | → `pipeline_categoria` | | Vuota = nessuna categoria |
+| `speciale` | boolean | (no) | «Non assegnati»: una sola, senza categoria |
+| `ordine` | integer | (0) | Ordine di visualizzazione |
+| `attiva` | boolean | (sì) | |
+| `colore` | text | | |
+| `creato_da` | → `utente` | (chi crea) | Chi l'ha creata |
+| `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
+
+Un deal punta alla sua pipeline senza cancellazione a cascata: una pipeline con deal non si cancella dal database (la pagina sposta prima i deal in «Non assegnati»). Pagina: legge e scrive.
+
+#### `pipeline_stato`
+
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | |
+| `pipeline_id` | → `pipeline` | sì | Si cancella con la pipeline |
+| `nome` | text | sì | Unico dentro la pipeline |
+| `ordine` | integer | sì | Posizione |
+| `tipo` | text | sì | `aperto`, `vinto`, `perso` |
+| `ruolo` | text | | `prospect`, `attivati` (aperti), `win` (vinto), `fail` (perso); uno per tipo di ruolo in ogni pipeline |
+| `durata_max_giorni` | integer | | Durata massima nello stato; vuota = spenta; solo stati aperti diversi dal Prospect |
+| `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
+
+Vincoli: uno stato non aperto ha sempre un ruolo (quindi esattamente un vinto e un perso per pipeline); la forma della pipeline (§1 punto 2) la controlla `crm_controlla_pipeline` alla fine della transazione, così gli stati si possono riordinare. Pagina: legge e scrive.
 
 ### 3.3 Deal
-- `deal`: id, **codice**, idm (id Mokapen, per import/export), titolo, **pipeline_id**, **stato_id**, **stato_dal**, resp_utente_id, origine, descrizione, scadenza, **chiusura_motivo**, **chiusura_importo** (solo per i vinti), **chiusa_il**, **copia_di_deal_id**, **sospeso** (bool), sospeso_motivo (max 300), sospeso_da, sospeso_il, creato_il, aggiornato_il, versione.
-  - Vincoli: se `sospeso` allora `sospeso_motivo` non vuoto; se lo stato è `vinto` o `perso` allora `chiusura_motivo` non vuoto, e per `vinto` anche `chiusura_importo` (anche 0); `stato_id` appartiene a `pipeline_id` (vincolo composto).
-  - Il **titolo** deve dire a cosa serve il deal (con più deal per azienda il solo nome dell'azienda non basta).
-  - `posizione` (ordine manuale nella colonna) sta sul deal.
-  - **(Aggiunta 29/11.)** `scadenza` nel programma non è più un campo: è la data della prossima azione da fare. Servono in più lo stato da cui il deal è stato chiuso (per riaprirlo lì) e l'azione o la nota che ha generato il fail. «Sospeso» a video si chiama «Standby».
-- `deal_collaboratore`: deal_id, utente_id.
-- `deal_azienda`: deal_id, azienda_id. `deal_contatto`: deal_id, contatto_id, principale (bool).
-- `deal_etichetta`: deal_id, etichetta_id. `etichetta`: id, nome. Le etichette di Mokapen diventano pipeline; la tabella resta per etichette libere.
 
-### 3.4 Aree Contatti e Aziende (relazioni molti-a-molti)
-- `azienda`: id, codice AZ-…, nome, nome_normalizzato, tipo (`Cliente`|`Prospect`|`Fornitore`|`Partner`|`Istituzione`; elenco da rivedere), settore, dimensione (`micro`|`piccola`|`media`|`grande`), fatturato, origine, resp_utente_id, descrizione, note, lotto (data), affidabilita, fonte, fonte_il, idm (id Mokapen), creato_il, aggiornato_il, versione.
-- `contatto`: id, codice CT-…, nome, cognome, saluto, **data_nascita**, lingue, origine, resp_utente_id, descrizione, note, priorita_dato (`A`|`B`|`C`), affidabilita, fonte, fonte_il, da_cercare (bool), non_reinviare (bool), non_reinviare_motivo, idm, creato_il, aggiornato_il, versione.
-- **`valutazione`** (azienda e contatto, stessa tabella): oggetto_tipo (`azienda`|`contatto`), oggetto_id, **pertinenza**, **potenziale**, **raggiungibilita** (ciascuno intero da 1 a 5, vuoto = non valutato; vincolo `between 1 and 5`), valutato_da, valutato_il. Il totale è il **prodotto** dei tre voti (da 1 a 125, solo se i tre voti ci sono) e si calcola, non si memorizza (decisione di Paolo del 24/11). Più avanti si può tenere lo storico delle valutazioni.
-- `azienda_contatto`: azienda_id, contatto_id, **ruolo** (il ruolo sta qui, non sul contatto), principale (una sola per contatto), attivo, dal, al.
-- `recapito`: id, azienda_id **oppure** contatto_id, tipo (`email`|`email_gen`|`cell`|`tel`|`centr`|`sito`|`linkedin`|`sales`|`cerca`|`facebook`|`instagram`|`x`|`altro`), valore, valore_normalizzato, principale (uno per tipo).
-- `indirizzo`: id, azienda_id **oppure** contatto_id, tipo (sede legale, operativa…), via, cap, citta, provincia, regione, paese. *(v1 dell'app: un solo indirizzo per azienda nei campi della scheda.)*
-- `rapporto_social`: utente_id, contatto_id, canale, grado (1|2|3), richiesta_stato (`da_inviare`|`attesa`|`accettata`|`rifiutata`), richiesta_il. Dato del rapporto utente↔persona.
-- `consenso`: contatto_id, tipo, si_no, data. *(i 4 consensi di Mokapen vanno ancora nominati; l'app usa Privacy, Marketing, Newsletter, Terzi come nomi provvisori.)*
-- `azienda_progetto`: azienda_id, pipeline_id, stato (`candidata`|`lavorata`|`scartata`|`esclusa`), motivo. Sostituisce i fogli «Serbatoio» ed «Esclusi (dedup)» di Caterina.
-- Vincolo di unicità proposto: contatto = nome+cognome+azienda e/o URL LinkedIn normalizzato; azienda = nome normalizzato + sito (controllo a mano all'inizio).
-- Prima importazione: i legami azienda↔contatto si ricavano dai deal con **una sola azienda** (tutti i suoi contatti vengono legati a quella azienda); i deal con più aziende non generano legami (da assegnare a mano). I nomi dei contatti si dividono in nome e cognome (ultima parola = cognome): da rivedere.
-- Elenchi con filtri e sottoelenchi (i deal di un'azienda, i contatti di un deal) sono query su queste giunzioni.
+#### `deal`
 
-### 3.5 Azioni (lista trasversale)
-**(Superato il 25–27/11: vedi «Azioni (activity log + task)» più sotto e, per lo stato di oggi, `PASSAGGIO_PYTHON_SUPABASE.md` §5.2. In particolare: le azioni stanno sempre su un deal; gli stati sono da fare / completata; le annullate non esistono, si eliminano.)**
-- `azione_tipo`: id, codice, nome, descrizione, attiva. È il **catalogo** delle azioni.
-- `azione_effetto`: azione_tipo_id, pipeline_id (null = ogni pipeline), stato_destinazione_id, modalita (`automatico`|`proposto`). Dice che cosa succede allo stato quando l'azione viene completata.
-- `azione`: id, **codice**, tipo_id, deal_id (null se non legata a un deal), contatto_id/azienda_id (null), testo, stato (`aperta`|`fatta`|`annullata`), scadenza, assegnata_a, creata_da, completata_il, completata_da.
-- Le note e attività di Mokapen entrano come azioni di tipo "Nota/attività".
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | |
+| `codice` | text | sì | `DL-` + sei cifre; unico |
+| `idm` | text | | Id Mokapen; unico |
+| `titolo` | text | sì | Non vuoto |
+| `pipeline_id` | → `pipeline` | sì | La sua pipeline |
+| `stato_id` | → `pipeline_stato` | sì | Stato di quella pipeline (vincolo composto) |
+| `stato_dal` | timestamptz | (ora) | Da quando è nello stato |
+| `responsabile_id` | → `utente` | | Il responsabile (persona) |
+| `origine`, `descrizione` | text | | |
+| `scadenza` | date | | Facoltativa |
+| `obiettivo_eur` | numeric(12,2) | | ≥ 0 |
+| `standby` | boolean | (no) | Se sì, `standby_motivo` non vuoto (max 300); solo deal aperti |
+| `standby_motivo` | text | | |
+| `standby_il`, `standby_da` | | | Previsti; la pagina non li scrive |
+| `chiusura_motivo` | text | | Max 300; obbligatorio quando si chiude |
+| `chiusura_importo` | numeric(12,2) | | Solo vinti; obbligatorio (anche 0) quando si vince |
+| `chiusa_il` | timestamptz | | |
+| `stato_prima_chiusura_id` | → `pipeline_stato` | | Dove riaprirlo |
+| `chiusura_azione_id` | → `azione` | | Azione che ha generato il fail |
+| `copia_di_deal_id` | → `deal` | | Deal di cui è copia (non sé stesso) |
+| `posizione` | integer | | Ordine a mano nella colonna |
+| `creato_da` | → `utente` | | Chi l'ha creato |
+| `eliminato_il`, `eliminato_da`, `eliminato_motivo` | | | Cestino |
+| `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
 
-### 3.6 Codici
-- Sequenze per tabella, con prefisso: `DL-` deal, `CT-` contatti, `AZ-` aziende, `AC-` azioni.
-- I deal importati **mantengono** il codice attuale (`DL-052780`, cioè prefisso + id Mokapen); i nuovi partono da una sequenza **sopra il massimo**, così non collidono. L'id Mokapen resta in `idm`.
-- Il codice non cambia mai, anche se il record viene spostato o riclassificato.
+Controlli del trigger `crm_controlla_deal`: un deal aperto non ha dati di chiusura; un deal chiuso non è in standby; un perso non ha importo; quando cambia l'esito (o si crea un deal chiuso non importato) servono il motivo e, per il vinto, la cifra. I deal chiusi importati da Mokapen senza motivo restano ammessi finché non cambia l'esito. Pagina: legge e scrive.
 
-### 3.7 Import / export
-- `import_lotto`: id, fonte, file, eseguito_il, eseguito_da, righe_lette, righe_nuove, righe_aggiornate, righe_scartate, note.
-- `import_mappa`: fonte, id_esterno, tabella, record_id. Serve a riconoscere un record già visto e ad aggiornarlo invece di duplicarlo.
-- Regole già decise: i deal con più pipeline in Mokapen si valutano uno a uno alla fine (vedi §2); `Sospeso` si assegna solo ai deal volutamente sospesi; in export verso Mokapen una copia in un'altra pipeline è un deal a sé.
+#### Tabelle legate al deal
 
-### 3.8 Backup
-- Piano gratuito senza backup automatici: copia giornaliera in file (CSV o dump) in una cartella di OneDrive, con data nel nome, tenendo gli ultimi N giorni.
+| Tabella | Campi | Note |
+|---|---|---|
+| `deal_collaboratore` | `deal_id`, `utente_id` (persona), `ruolo` (`collaboratore` o `supporto`, partenza `supporto`) | Il responsabile non sta qui ma in `deal.responsabile_id` |
+| `deal_azienda` | `deal_id`, `azienda_id`, `ordine` | |
+| `deal_contatto` | `deal_id`, `contatto_id`, `principale`, `ordine` | La pagina segna principale il primo |
+| `deal_etichetta` | `deal_id`, `nome` | Etichette di Mokapen, servono alle importazioni |
 
-### 3.9 Storico
-- `storico`: id, quando, utente_id, tabella, record_id, azione (`crea`|`modifica`|`elimina`), campo, valore_prima, valore_dopo. Alimenta annulla/ripristina e la cronologia nella scheda.
+Tutte si cancellano insieme al deal. Pagina: legge e scrive.
 
-## 4. Regole di coerenza
+### 3.4 Azioni
 
-1. Ogni deal ha **esattamente una** pipeline e uno stato di quella pipeline.
-2. `esito` = tipo dello stato.
-3. Chiudere (vinto/perso) richiede il motivo (e la cifra per il vinto); riaprire cancella la chiusura.
-4. Eliminazione di un deal: soft delete (`eliminato_il`), mai cancellazione fisica da interfaccia.
-5. Eliminare una pipeline non elimina deal: vanno in Non assegnati.
+#### `azione_tipo` — catalogo (15 righe)
 
-## 5. Domande aperte che toccano lo schema
+`codice` (chiave), `gruppo`, `nome`, `natura` (`invito`, `messaggio`, `comunicazione`, `incontro`, `nota`, `sistema`), `comunicazione` (solo queste hanno una direzione), `ha_oggetto`, `ha_modalita`, `testo_obbligatorio`, `sistema` (non selezionabile), `ordine`, `attivo`. Codici: `li_gen`, `li_per`, `li_inm`, `li_dm`, `fb_rc`, `fb_dm`, `ig_rc`, `ig_dm`, `email`, `tel`, `sms`, `meeting`, `evento`, `nota`, `forz` (Revisione). Pagina: legge (per i nomi nel cestino); il catalogo usato dall'interfaccia è `TIPI` in `azioni.js`. Si scrive solo con le migrazioni.
 
-1. **Sospeso o «Da rilanciare / recall 2027»**: un deal in attesa di una data futura è uno stato o resta il flag `sospeso`? (`QUESTIONI_APERTE.md`, punto 2.)
-2. **Vinto e perso**: bastano stati + chiusura, o servono tabelle di chiusura a parte? (punto 4.)
-3. **Azioni senza deal**: ammesse (attività su un contatto o su un'azienda) o sempre legate a un deal? **(Deciso il 25/11: sempre legate a un deal.)**
-4. **Effetti delle azioni**: automatici o solo proposti all'utente? **(Realizzato tra il 25 e il 28/11 come proposta modificabile: su un deal in Prospect un'azione di contatto preseleziona «Attivati»; il fail registrato da un'azione chiude il deal.)**
-5. **Codici**: confermi prefisso + numero (`DL-052780`, `CT-000123`)?
-6. **Eliminazione**: soft delete per tutti, o i deal creati per errore si possono cancellare davvero?
-7. **Coltivazione** (canali di comunicazione, cerchi concentrici, passaggio alla pipeline): da progettare (`COLTIVAZIONE.md`). (29/11: nella lista lavori c'è anche una «sezione Vivaio», voce AL, da discutere.)
-8. **Stato con tipo diverso per pipeline**: oggi un nome di stato ha un solo tipo ovunque; serve la tabella `pipeline_stato` con il tipo per pipeline.
+#### `azione`
 
+| Campo | Tipo | Obbl. | Significato |
+|---|---|---|---|
+| `id` | bigint | sì | |
+| `codice` | text | sì | `AC-` + sei cifre; unico |
+| `tipo` | → `azione_tipo` | sì | |
+| `direzione` | text | | `uscita`, `entrata`; solo per le comunicazioni; un'entrata è sempre completata |
+| `quando` | timestamptz | sì | Data e ora |
+| `solo_data` | boolean | (no) | Senza ora |
+| `deal_id` | → `deal` | sì | Un'azione sta sempre su un deal |
+| `assegnata_a`, `autore` | → `utente` | | |
+| `oggetto`, `modalita`, `descrizione` | text | | |
+| `durata_min` | integer | | > 0 |
+| `stato` | text | (da_fare) | `da_fare` o `completata`; il resto (in ritardo, gestita…) si calcola |
+| `completata_il`, `prevista_il` | timestamptz | | Quando è stata fatta; data prevista di prima |
+| `n_riprogrammazioni` | integer | (0) | |
+| `retroattiva`, `registrata_retro_il` | | | Registrata a posteriori |
+| `data_presunta` | boolean | (no) | Importata senza data |
+| `derivazione` | text | | `risposta`, `fail`, `nota_fail`, `accettata`, `rifiutata` |
+| `origine` | text | (manuale) | `manuale`, `importata`, `sistema`; `sistema` se e solo se il tipo è `forz` |
+| `attesa_max_giorni` | integer | | Attesa massima di risposta; vuota = spenta |
+| `revisione_casistica`, `revisione_da`, `revisione_a` | text | | Solo Revisioni; la casistica è obbligatoria |
+| `eliminata`, `eliminata_il`, `eliminata_da`, `eliminata_motivo` | | | Cestino (`eliminata` richiede `eliminata_il`) |
+| `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
 
-## Azioni (activity log + task) — bozza 25/11/2026
-Un solo registro per ciò che è stato fatto e ciò che c'è da fare. Dettaglio delle regole in `AZIONI.md`.
+Controlli del trigger `crm_controlla_azione`: direzione solo per le comunicazioni; un'azione completata non può stare in un giorno futuro (ora di Roma); una Revisione non si modifica, e si cancella solo entro 10 minuti da chi l'ha creata. Pagina: legge e scrive.
 
-**azione_tipo** (lista chiusa, modificabile): id, gruppo (LinkedIn / Facebook / Instagram / Altri canali / Incontri / Altro), nome, natura (invito | messaggio asincrono | comunicazione sincrona | incontro | nota | altro), ha_oggetto, ha_modalita, testo_obbligatorio.
+#### Tabelle legate all'azione
 
-**(Bozza del 25/11. Superati il 27/11: `esito`, `azione_origine_id`; vedi l'aggiornamento del 29/11 in fondo.)**
-**azione**: id, tipo_id, direzione (uscita | entrata | NULL per nota/meeting/evento/altro), quando (timestamptz, UTC; mostrato nel fuso dell'utente, predefinito Europe/Rome), deal_id (NULL ammesso), contatto_id (NULL = quelli del deal), azienda_id, assegnata_a (utente), autore (utente), oggetto, testo, modalita (presenza | remoto), durata_min, stato_esecuzione (pianificata | fatta; «non fatta» = pianificata), eseguita_il, prevista_il (data originaria se rimandata/anticipata), n_riprogrammazioni, esito (NULL | attesa | risposta | fail), azione_origine_id (azione in entrata generata dall'esito di una in uscita), derivazione (risposta | fail | nota_fail | forzatura), origine (manuale | importata | regola), annullata (bool) + annullata_il + motivo, creata_il, modificata_il.
-Aggiunta 26/11 **(superata il 26/11 pomeriggio e poi il 27/11 per la parte «Ripresa»; il resto vale)**: `ripresa` (NULL | si) per le azioni in entrata; «Da riprendere/Ripresa» è derivato (nessuna azione in uscita o programmata successiva sul deal). «Deal fermo» è derivato (nessuna azione programmata e ultima attività ≥ 14 giorni; escluse sospesi, chiusi e «Non assegnati»). Regole: «in ritardo/programmata» non è un campo salvato (si deriva da quando e dallo stato); le azioni in entrata sono sempre fatte e mai con quando futuro; una fatta non ha quando futuro; il log non si cancella (si annulla con traccia); stato_esecuzione ≠ esito; la scadenza di un deal è la data della prossima azione pianificata (non è più un campo a sé).
+| Tabella | Campi | Note |
+|---|---|---|
+| `azione_contatto` | `azione_id`, `contatto_id` | |
+| `azione_azienda` | `azione_id`, `azienda_id` | |
+| `azione_collegamento` | `azione_id`, `gestisce_azione_id` | «Questa azione gestisce quella»; le due azioni devono stare sullo stesso deal e non essere la stessa |
 
-**utente** (aggiunte): fuso_orario (predefinito Europe/Rome), fascia_oraria_lavoro.
-Indici: (deal_id, quando), (assegnata_a, stato_esecuzione, quando), (contatto_id, quando).
-Migrazione da Mokapen: le azioni testuali dei deal diventano `azione` tipo Nota, origine «importata»; «da_fare»/«aperta» → pianificata, «fatta» → fatta.
+Pagina: legge e scrive.
 
-Aggiunte a **azione** (25/11, sera): retroattiva (bool: registrata o spostata a un giorno passato), registrata_retro_il (timestamptz). `deal_id` diventa NOT NULL (le azioni sono sempre su un deal).
+### 3.5 Aziende e contatti
 
-Aggiunta 26/11 (pomeriggio) **(dal 28/11 si chiama «Variazione manuale»)**: tipo di azione di sistema `forz` («Cambio di rotta», gruppo Sistema): `direzione` NULL, `oggetto` = titolo della casistica, `mod` = «Da … a …», `testo` = motivo (obbligatorio), campo `fz {k, da, a}` (k = casistica: chiuso, prospect, pipeline, risposta_annullata, fail_annullato…). Si crea solo da eventi automatici, è immutabile e non conta come attività commerciale. Nel passaggio a Supabase: tipo non selezionabile dall'interfaccia, scritto solo da trigger/funzioni server, con l'utente che ha scatenato l'evento (vedi il log di audit in QUESTIONI_APERTE).
+#### `azienda`
 
-Aggiunta 26/11 (pomeriggio) **(superata il 27/11: `chiusa` e `chiusa_da` non esistono più, valgono i collegamenti)**: per le azioni in entrata non esiste più `ripresa`; lo stato è la coppia `completata` + `chiusa` (NULL | followup | fail) con `chiusa_da` (id dell'azione di follow-up). Una ricevuta aperta (`completata` falso) è «In attesa di risposta». «Sospeso» si chiama «Standby» solo nell'interfaccia: il campo `sospeso` / `sospeso_motivo` può restare com'è o diventare `standby` / `standby_motivo`.
+`id`, `codice` (`AZ-`, unico), `nome` (obbl.), `nome_normalizzato` (calcolato dal database: minuscolo, spazi ridotti), `tipo` (`Cliente`, `Prospect`, `Fornitore`, `Partner`, `Istituzione`), `settore`, `dimensione` (`Micro`, `Piccola`, `Media`, `Grande`), `fatturato`, `origine`, `responsabile_id` → `utente`, `descrizione`, `note`, `etichetta`, `lotto` (data), `affidabilita`, `fonte`, `fonte_il`, `idm`, `creato_da` (partenza: chi crea), campi del cestino, campi comuni con versione.
 
-## Aggiornamento 29/11/2026 — cosa il programma fa oggi e questa bozza non dice
+#### `contatto`
 
-Verificato sul codice. Le tabelle proposte sono in `PASSAGGIO_PYTHON_SUPABASE.md` §5; qui l'elenco delle differenze.
+`id`, `codice` (`CT-`, unico), `nome`, `cognome` (almeno uno dei due non vuoto), `saluto`, `data_nascita`, `lingue`, `origine`, `responsabile_id` → `utente`, `descrizione`, `note`, `etichetta`, `priorita_dato` (`A`, `B`, `C`), `affidabilita`, `fonte`, `fonte_il`, `da_cercare`, `non_reinviare`, `non_reinviare_motivo`, `idm`, `creato_da` (partenza: chi crea), campi del cestino, campi comuni con versione.
 
-1. **Collegamenti tra azioni** (27/11): lo stato «gestita» non è un campo ma l'esistenza di un'azione successiva collegata (campo `lega` nel programma). Serve una tabella `azione_collegamento`. **Superati** nella bozza qui sopra: `esito`, `azione_origine_id`, `ripresa`, la coppia `completata` + `chiusa` con `chiusa_da`, «Da riprendere / Ripresa».
-2. **Stato dell'azione**: solo da fare / completata. In ritardo, programmata, manca follow-up, attende risposta, esito: tutti calcolati.
-3. **Più contatti per azione**: serve `azione_contatto`.
-4. **Data presunta** (28/11): un segno sulle azioni importate senza data.
-5. **Variazione manuale** (28/11): nuovo nome del «Cambio di rotta»; casistiche di oggi: deal chiuso riaperto o con esito cambiato, ritorno in Prospect, cambio di pipeline, standby messo e tolto, azione annullata, azione riaperta.
-6. **Stati obbligatori** (25 e 28/11): Prospect, «Attivati», uno di win, uno di fail: conviene un `ruolo` sulla riga dello stato.
-7. **Deal**: stato di prima della chiusura; azione che ha generato il fail; scadenza calcolata.
-8. **Registro di chi ha fatto cosa** e **fusi orari per utente**: requisiti del 25 e 26/11, descritti in `PASSAGGIO_PYTHON_SUPABASE.md` §8 e §9.
+Campi che la pagina non legge né scrive: `fonte_il`, `idm` (contatti e aziende; `idm` lo usano le importazioni). Pagina: legge e scrive il resto.
 
-## Aggiunta 30/11/2026 — tabelle scritte per Supabase
+#### Tabelle legate
 
-Le tabelle vere sono nelle migrazioni `strumenti/supabase/migrazioni/001…004` (fanno fede loro; questa bozza resta com'è). Differenze rispetto al testo qui sopra e a `PASSAGGIO_PYTHON_SUPABASE.md` §5:
-1. Id interni `bigint`; codici `DL-` deal, `CT-` contatti, `AZ-` aziende, **`AC-` azioni** (scelta di Paolo del 30/11). Gli id del browser e i nomi delle anagrafiche restano in `import_mappa`.
-2. **Cestino**: nessuna tabella; colonne `eliminato_il / _da / _motivo` su deal, azienda, contatto (`eliminata…` su azione).
-3. In più: `utente_visibilita`, `azione_azienda` (un'azione ha anche aziende, `az[]`), `deal_contatto.ordine`, `deal_azienda.ordine`, `utente.auth_id` (per il login vero).
-4. `valutazione` ha `azienda_id` oppure `contatto_id` (non `oggetto_tipo`/`oggetto_id`), così il database controlla i riferimenti.
-5. Deal chiusi importati da Mokapen (62) senza motivo: ammessi; il motivo è obbligatorio quando cambia l'esito.
-6. `registro` scritto da trigger su tutte le tabelle dei dati; RLS attivo su tutte le tabelle, senza regole (accesso via API chiuso fino al passo 4).
+| Tabella | Campi | Vincoli e note |
+|---|---|---|
+| `azienda_contatto` | `azienda_id`, `contatto_id`, `ruolo`, `principale`, `attivo` (lavora ancora lì), `dal`, `al` | Una sola azienda principale per contatto, controllata alla fine del salvataggio |
+| `recapito` | `id`, `azienda_id` **oppure** `contatto_id`, `tipo`, `valore` (non vuoto), `valore_normalizzato`, `principale`, `note`, `creato_il` | Tipi: `email`, `email_gen`, `cell`, `tel`, `centr`, `sito`, `linkedin`, `sales`, `cerca`, `facebook`, `instagram`, `x`, `altro`. Un solo principale per tipo e per scheda, controllato alla fine del salvataggio. La pagina non usa `valore_normalizzato` e `note` |
+| `indirizzo` | `id`, `azienda_id` oppure `contatto_id`, `tipo`, `via`, `cap`, `citta`, `provincia`, `regione`, `paese` | La pagina tiene un indirizzo per azienda e non usa `tipo` e `regione` |
+| `valutazione` | `id`, `azienda_id` oppure `contatto_id` (ognuno al massimo una riga), `pertinenza`, `potenziale`, `raggiungibilita` (1–5), `valutato_da`, `valutato_il` | Il totale si calcola, non si salva. Vuota; la pagina la scrive se ci sono voti |
+| `rapporto_social` | `utente_id` (persona), `contatto_id`, `canale` (partenza `linkedin`), `grado` (1–3), `richiesta_stato` (`da_inviare`, `attesa`, `accettata`, `rifiutata`), `richiesta_il` | |
+| `consenso` | `contatto_id`, `tipo`, `si_no`, `data` | Vuota |
+| `azienda_progetto` | `azienda_id`, `pipeline_id`, `stato` (`candidata`, `lavorata`, `scartata`, `esclusa`), `motivo` | Vuota; la pagina la scrive dalla scheda azienda |
 
-## Aggiunta 30/11/2026 (sera) — accesso e scritture
+Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge e scrive.
 
-Migrazioni `005_accesso_lettura.sql` (accesso con Supabase Auth, regole di lettura come `vede()`, registro che sa chi scrive dall'accesso, `crm_deal_altri`) e `006_scrittura.sql` (`crm_salva`, regole di scrittura, contatori `crm_seq_deal|azione|azienda|contatto` per i codici, `crm_vede_deal_riga`, `crm_ultima_altrui`, completate e ricevute mai in un giorno futuro in ora di Roma). Applicate a `prova` e a `public`. Descrizione in `ARCHITETTURA.md` §15.1.
+### 3.6 Sistema
 
-Aggiunta 30/11/2026 (sera): migrazione `007_cestino_ripristini.sql`, funzione `crm_cestino_ripristini()` (ripristini del cestino ricostruiti dal registro, filtrati per visibilità). Applicata a `prova` e `public`.
+| Tabella | Campi | Note |
+|---|---|---|
+| `registro` | `id`, `quando`, `utente_id` (persona), `tabella`, `record_id` (id, o la riga intera per le tabelle di collegamento), `operazione` (`crea`, `modifica`, `elimina`), `campo`, `valore_prima`, `valore_dopo` | Lo scrive solo `crm_registra`. Non si modifica né si cancella. Il superamministratore lo legge direttamente (le ultime 6000 righe); gli altri passano da `crm_registro_mio` |
+| `import_lotto` | `id`, `fonte`, `file`, `eseguito_il`, `eseguito_da`, `righe_lette`, `righe_nuove`, `righe_aggiornate`, `righe_scartate`, `note` | Una riga per importazione (`importa.py`, `ricarica_mokapen.py`) |
+| `import_mappa` | `fonte`, `tabella`, `id_esterno`, `record_id`, `lotto_id` | Riconosce un record già importato (es. `id_esterno` = `mokapen:<id>`) |
+| `schema_migrazione` | `numero`, `nome`, `applicata_il` | La crea e la scrive `applica_migrazioni.py`; nessuna regola: dalla pagina non si legge |
 
-Aggiunta 30/11/2026 (notte): migrazione `008_accessi.sql`, funzione `crm_accesso_impostato(email, auth_id, da, creato)` (solo chiave di servizio: la chiama la funzione dei server `crm-accessi`). Applicata a `prova` e `public`.
+## 4. Funzioni del database
 
-Aggiunta 30/11/2026 (notte): migrazione `009_profili.sql`: permessi su `utente` (`profilo`, `deal_visibilita`, `pipeline_visibilita`, `pipeline_gestione`, `anagrafiche_visibilita`, `crea_deal`), tabella `utente_pipeline`, `creato_da` su `pipeline`, `azienda`, `contatto`; regole riga per riga rifatte per pipeline, stati, categorie, deal (creazione), contatti, aziende e ciò che ne dipende; `crm_salva` con `utente_pipeline`; trigger di controllo security definer. Applicata a `prova` e `public`.
+Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, così possono leggere tutto per decidere); fanno eccezione `crm_salva` (gira con i diritti di chi è entrato, quindi valgono le regole), `crm_tocca`, `crm_registro_immutabile`, `crm_appena_creato`, `crm_lv`. Le funzioni che usano la pagina e le regole sono riservate a chi è entrato (ruolo `authenticated`), salvo dove detto.
 
-Aggiunta 30/11/2026 (notte tardi): migrazione `010_tipi_utente.sql`: `utente.profilo` rinominata `tipo_utente` (superadmin, admin, referente, utente, freelance, personalizzato); colonne nuove `utenti_gestione`, `registro_visibilita`, `da_sistemare`, `cestino_autori`; `crm_admin()` legge `utenti_gestione`; funzione `crm_registro_mio()` (registro proprio, autore nascosto se superamministratore). Applicata a `prova` e `public`.
+### 4.1 Chiamate dalla pagina, da script o dalla funzione dei server
 
-Aggiunta 30/11/2026 (notte tardi): migrazione `011_persone_controllo.sql`: `utente_visibilita` vuol dire «controllo» (l'utenza agisce da responsabile sui deal delle persone controllate); funzioni `crm_modifica_deal_riga`, `crm_modifica_deal`; scrittura di deal, legami del deal, azioni e legami delle azioni solo con il permesso di modifica (a supporto = sola lettura); `crm_vede_deal_riga` e `crm_registro_mio` con le persone controllate. Applicata a `prova` e `public`.
+| Funzione | A cosa serve | Chi la chiama |
+|---|---|---|
+| `crm_collega_utente()` | Al primo accesso abbina l'account all'utenza con la stessa email; restituisce la persona | Pagina, all'avvio |
+| `crm_salva(ops)` | Applica in una transazione le differenze mandate dalla pagina; dà i codici ai record nuovi; controlla le versioni; errori `CONFLITTO`, `PERMESSO`, `ACCESSO` | Pagina, a ogni salvataggio |
+| `crm_ultima_altrui()` | Numero dell'ultima riga di registro scritta da altri (per accorgersi che qualcuno ha salvato) | Pagina, all'avvio e ogni 2 minuti |
+| `crm_registro_mio()` | Il registro «proprio»: le righe della persona e quelle sui deal che vede (max 6000); nasconde il nome del superamministratore; niente con D2 = `nessuno` | Pagina (chi non è superamministratore) |
+| `crm_cestino_ripristini()` | Ricostruisce dal registro chi ha eliminato e chi ha ripristinato, solo per ciò che si vede | Pagina |
+| `crm_deal_altri()` | Restituisce sempre un elenco vuoto (il numero dei deal altrui non si mostra più) | Pagina (chiamata rimasta) |
+| `crm_veto(eid)`, `crm_sblocca(eid)` | Veto su un'eccezione (la modifica torna com'era; sul responsabile torna chi aveva fatto la nomina, che riceve un messaggio) e sblocco | Pagina, solo superamministratore |
+| `crm_svuota_cestino()` | Cancella per sempre deal, azioni, aziende e contatti eliminati, con ciò che vi è legato; resta il registro | Pagina, solo superamministratore |
+| `crm_accesso_impostato(email, auth, da, creato)` | Collega l'account creato o aggiornato all'utenza con quell'email e lo scrive nel registro | Solo funzione dei server `crm-accessi` (chiave di servizio) |
+| `crm_applica_preset(utenza, preset)` | Scrive gli interruttori di un preset | Migrazione 014, script delle prove (`db.py`); non chiamabile dalla pagina |
 
-Aggiunta 1/12/2026: nessun cambio di struttura. Dati di `public` sostituiti con la ricarica da Mokapen (`import_lotto` con fonte `mokapen`, corrispondenze in `import_mappa` con `id_esterno` = `mokapen:<id>`; azioni `mokapen:AC-…`).
+### 4.2 Chi sta usando il CRM
 
-Aggiunta 1/12/2026 (migrazione 012, «Vedi come»): funzioni `crm_io_vero()`, `crm_vedi_come()` (intestazione `x-crm-vedi-come`, solo superadmin), `crm_io()` ridefinita come `coalesce(crm_vedi_come(), crm_io_vero())`; nove funzioni di regola leggono l'utente da `crm_io()`; trigger per istruzione `crm_vedi_come_sola_lettura` su tutte le tabelle (scritture rifiutate in «Vedi come»). Nessuna tabella o colonna nuova.
+| Funzione | A cosa serve |
+|---|---|
+| `crm_utenza_vera()` | L'utenza dell'account entrato (attiva, non eliminata) |
+| `crm_vedi_come()` | Con l'intestazione `x-crm-vedi-come` (codice di una persona): l'utenza di quella persona; solo per il superamministratore, altrimenti errore |
+| `crm_utenza()` | L'utenza per le regole: quella di «Vedi come» se c'è, altrimenti quella vera |
+| `crm_io()`, `crm_io_vero()` | La persona di `crm_utenza()` / di `crm_utenza_vera()` |
+| `crm_super()`, `crm_admin()`, `crm_ruolo()` | Superamministratore; superamministratore o preset admin; `superadmin` / `admin` / `utente` |
+| `crm_mie_persone()` | Le persone per cui l'utenza agisce |
 
-Aggiunta 4/12/2026: nessun cambio di struttura. Dati: 285 deal spostati dalla pipeline «Non assegnati» alle pipeline vere; prime righe nella tabella `indirizzo` (66 aziende, città e provincia).
+### 4.3 Livelli e permessi
 
-Aggiunta 4/12/2026 (migrazione 016): in `recapito` i vincoli `recapito_principale_ct` e `recapito_principale_az`, in `azienda_contatto` `azienda_contatto_principale`, da indici unici parziali a vincoli di esclusione rimandati alla fine della transazione (stessa regola: un solo principale per tipo e per contatto o azienda; una sola azienda principale per contatto).
+| Funzione | A cosa serve |
+|---|---|
+| `crm_lv(testo)` | `vede` 1, `modifica` 2, `gestisce` 3, altro 0 |
+| `crm_livello_profilo_di(utenza, pipeline)`, `crm_livello_profilo(pipeline)` | Livello dato dal profilo su una pipeline (A1, assegnate, A3 per «Non assegnati») |
+| `crm_livello_ruoli_di(utenza, deal, resp)` | Livello dai ruoli delle persone gestite: responsabile 3, collaboratore 2, a supporto 1 |
+| `crm_livello_deal_riga(…)`, `crm_livello_deal(deal)` | Livello sul deal: il più alto tra profilo e ruoli; chi l'ha creato almeno 1 (2 nei primi 10 minuti) |
+| `crm_parete(livello, permesso)`, `crm_puo(deal, permesso)` | Cosa permette un livello secondo `ruolo_parete` |
+| `crm_gestisce_team(deal)` | Chi può invitare, togliere, cambiare ruolo nel team |
+| `crm_vede_deal_riga(…)`, `crm_vede_deal(deal)` | Livello ≥ 1 |
+| `crm_modifica_deal_riga(…)`, `crm_modifica_deal(deal)` | Livello ≥ 2 |
+| `crm_vede_pipeline_riga(…)`, `crm_vede_pipeline(pipeline)` | Pipeline visibile: dal profilo, perché creata da una sua persona, o come «corridoio» (contiene un deal che vede) |
+| `crm_pipeline_concessa(pipeline)` | Visibile dal profilo (livello ≥ 1) |
+| `crm_gest_pipeline()`, `crm_gestisce_pipeline(pipeline)` | Gestione pipeline (B1) |
+| `crm_puo_creare_deal()`, `crm_puo_creare_deal_in(pipeline)` | Creazione deal (A4); si crea solo dove il profilo fa vedere la pipeline |
+| `crm_vede_anag(…)`, `crm_vede_azienda`, `crm_vede_contatto` | Contatti e aziende visibili (C1) |
+| `crm_modifica_anag(…)`, `crm_modifica_azienda`, `crm_modifica_contatto` | Contatti e aziende modificabili (C2) |
+| `crm_anag_c(campo)`, `crm_anag_elimina(creato_da)` | Creazione (C3) ed eliminazione (C4) di contatti e aziende |
+| `crm_sotto_veto(persona, deal, ruolo)` | C'è un veto che impedisce di ridare quel ruolo |
+| `crm_appena_creato(t)` | Meno di 10 minuti fa |
+
+### 4.4 Funzioni dei trigger
+
+`crm_tocca`, `crm_registra`, `crm_registro_immutabile`, `crm_controlla_deal`, `crm_controlla_team_deal`, `crm_dopo_responsabile`, `crm_controlla_collaboratore`, `crm_dopo_collaboratore`, `crm_ruolo_dato` (chiamata da queste due), `crm_controlla_azione`, `crm_controlla_collegamento`, `crm_controlla_pipeline`, `crm_pipeline_nuova`, `crm_controlla_pipeline_accesso`, `crm_controlla_elimina_anag`, `crm_vedi_come_sola_lettura`. Cosa fanno: §6.
+
+In tutto 66 funzioni.
+
+## 5. Regole riga per riga
+
+Ogni tabella ha fino a quattro regole: `leggi`, `crea`/`scrive` (inserire), `modifica`, `cancella` (cancellazione vera). Senza regola, l'operazione è rifiutata. In tutto 120 regole. Le regole decidono con le funzioni di §4.3; alcune cose che una regola non sa fare le controllano i trigger (§6). Il perché delle regole: `MODELLO_E_REGOLE.md`.
+
+### 5.1 Deal e azioni
+
+| Tabella | Chi vede | Chi inserisce | Chi modifica | Chi cancella davvero |
+|---|---|---|---|---|
+| `deal` | Livello ≥ 1 | Superamministratore, o a proprio nome dove A4 lo permette | Livello ≥ 2 (in più i controlli del trigger `deal_team`) | Livello ≥ 2, creato da sé (o superamministratore), entro 10 minuti |
+| `deal_collaboratore` | Chi vede il deal | Chi gestisce il team | Chi gestisce il team | Chi gestisce il team, o la persona stessa che si toglie |
+| `deal_azienda`, `deal_contatto`, `deal_etichetta` | Chi vede il deal | Chi modifica il deal | Chi modifica il deal | Chi modifica il deal |
+| `azione` | Chi vede il deal | Chi modifica il deal e ha `crea_azioni` | Chi modifica il deal | Chi modifica il deal, con `elimina_azioni`, entro 10 minuti dalla creazione |
+| `azione_contatto`, `azione_azienda`, `azione_collegamento` | Chi vede il deal dell'azione | Chi modifica quel deal | Chi modifica quel deal | Chi modifica quel deal |
+
+### 5.2 Pipeline
+
+| Tabella | Chi vede | Chi inserisce | Chi modifica | Chi cancella |
+|---|---|---|---|---|
+| `pipeline` | `crm_vede_pipeline_riga` | B1 `tutte`, o `proprie` a proprio nome (non la speciale) | Chi gestisce quella pipeline | B1 `tutte`, o `proprie` su una sua |
+| `pipeline_stato` | Chi vede la pipeline | Chi gestisce la pipeline | Chi gestisce la pipeline | Chi gestisce la pipeline |
+| `pipeline_categoria` | Chiunque sia entrato | Superamministratore o B2 `assegna`/`tutto` | Superamministratore o B2 `tutto` | Superamministratore o B2 `tutto` |
+
+### 5.3 Aziende e contatti
+
+| Tabella | Chi vede | Chi inserisce | Chi modifica | Chi cancella davvero |
+|---|---|---|---|---|
+| `azienda`, `contatto` | C1 | C3, a proprio nome (o superamministratore) | C2 | C2, entro 10 minuti dalla creazione |
+| `recapito`, `indirizzo`, `valutazione` | Chi vede la scheda | Chi modifica la scheda | Chi modifica la scheda | Chi modifica la scheda |
+| `rapporto_social`, `consenso` | Chi vede il contatto | Chi modifica il contatto | Chi modifica il contatto | Chi modifica il contatto |
+| `azienda_progetto` | Chi vede l'azienda | Chi modifica l'azienda | Chi modifica l'azienda | Chi modifica l'azienda |
+| `azienda_contatto` | Chi vede l'azienda o il contatto | Chi vede entrambi | Chi vede entrambi | Chi vede entrambi |
+
+L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola la ammette e la controlla il trigger (C4).
+
+### 5.4 Persone e accessi
+
+| Tabella | Chi vede | Chi scrive |
+|---|---|---|
+| `utente` | Chiunque sia entrato | Inserire, modificare, cancellare: superamministratore (regole del modello di prima, rimaste) |
+| `utenza` | La propria; il superamministratore tutte | Superamministratore |
+| `utenza_persona` | Le proprie righe; il superamministratore tutte | Superamministratore |
+| `pipeline_accesso` | Le proprie; admin e superamministratore tutte | Superamministratore |
+| `ruolo_parete` | Chiunque sia entrato | Modifica: superamministratore; nessuno inserisce o cancella |
+| `eccezione` | Superamministratore | Modifica: superamministratore; le righe le crea il database |
+| `messaggio` | I propri | Modifica (segnare letto): i propri; le righe le crea il database |
+| `utente_visibilita`, `utente_pipeline` | La riga propria; admin e superamministratore tutte | Superamministratore |
+| `impostazione_utente`, `vista_salvata` | Le proprie | Nessuno |
+
+### 5.5 Sistema
+
+| Tabella | Chi vede | Chi scrive |
+|---|---|---|
+| `registro` | Superamministratore | Nessuno dalla pagina (lo scrive il database) |
+| `import_lotto`, `import_mappa` | Superamministratore | Nessuno dalla pagina (gli script) |
+| `azione_tipo` | Tutti | Nessuno |
+| `schema_migrazione` | Nessuno (nessuna regola) | Nessuno |
+
+### 5.6 Interruttori del profilo che il database non applica
+
+- **D2 `tutto`** per chi non è superamministratore: il registro intero lo legge solo il superamministratore; gli altri ricevono comunque il registro «proprio».
+- **D3** (vede chi ha eliminato): lo applica solo la pagina (`accessi.js`, `vedeAutori`).
+- **D4** (ripristina dal cestino): né il database né la pagina lo guardano. Un ripristino è una modifica del deal, dell'azione o della scheda, e segue le regole di modifica.
+
+## 6. Trigger
+
+87 trigger in tutto.
+
+### 6.1 Versione
+
+`crm_tocca` (prima di ogni modifica) su `utente`, `utenza`, `pipeline_categoria`, `pipeline`, `pipeline_stato`, `azienda`, `contatto`, `deal`, `azione`: tiene `creato_il`, aggiorna `aggiornato_il`, aumenta `versione`.
+
+### 6.2 Registro
+
+`crm_registra` (dopo inserimento, modifica, cancellazione) su 29 tabelle: tutte quelle dei dati e degli accessi tranne `messaggio`, `registro`, `import_lotto`, `import_mappa`, `impostazione_utente`, `vista_salvata`, `schema_migrazione`, `azione_tipo`. Chi ha fatto: la persona dichiarata da uno script (`crm.utente_id`) o la persona dell'utenza entrata davvero (anche in «Vedi come»). Si spegne con `crm.registro = 'no'` (importazioni, conversioni). In modifica scrive una riga per campo cambiato (salta `aggiornato_il`, `versione`, `nome_normalizzato`).
+
+`crm_registro_immutabile` su `registro`: rifiuta modifiche e cancellazioni.
+
+### 6.3 Controlli
+
+| Trigger | Tabella | Cosa controlla |
+|---|---|---|
+| `deal_controlla` | `deal` | Coerenza tra stato e chiusura, standby (§3.3) |
+| `deal_team` | `deal` | Cambio di responsabile (non si toglie senza il nuovo; lo fa chi ha `invita`, un admin che vede il deal, o chi l'ha appena creato; rispetta i veti); cambio di stato (`cambia_stato`); spostamento in una pipeline che il profilo vede; eliminazione nel cestino (vince il ruolo: con un ruolo vale `elimina_deal`, senza ruolo servono profilo ≥ 2 e A5; chi l'ha appena creato sì). Non vale per il superamministratore e per gli script |
+| `deal_responsabile_dopo` | `deal` | Nuovo responsabile: messaggio a chi lo gestisce ed eventuale eccezione |
+| `deal_collaboratore_veto` | `deal_collaboratore` | Non si ridà un ruolo sotto veto |
+| `deal_collaboratore_dopo` | `deal_collaboratore` | Ruolo dato o cambiato: messaggio ed eventuale eccezione |
+| `azione_controlla` | `azione` | Direzione, giorno futuro, Revisioni (§3.4) |
+| `azione_collegamento_controlla` | `azione_collegamento` | Le due azioni sullo stesso deal |
+| `pipeline_stato_forma` | `pipeline_stato` | Forma della pipeline, alla fine della transazione |
+| `pipeline_nuova` | `pipeline` | Pipeline nuova (non speciale): chi la crea la riceve in `gestisce`; le utenze con pipeline assegnate e A2 la ricevono al loro livello |
+| `pipeline_accesso_controlla` | `pipeline_accesso` | Solo il superamministratore riduce o toglie un'assegnazione data da lui; gli altri allargano, non restringono; compila `dato_da`, `dato_da_super`, `dato_il` |
+| `azienda_elimina`, `contatto_elimina` | `azienda`, `contatto` | Eliminazione nel cestino secondo C4 (o appena creata da sé) |
+| `crm_vedi_come_sola_lettura` | tutte tranne `schema_migrazione` (36) | In «Vedi come» ogni scrittura è rifiutata |
+
+Vincoli rimandati alla fine della transazione (non trigger, stesso effetto): un solo recapito principale per tipo e per scheda, una sola azienda principale per contatto (migrazione 016).
+
+## 7. Migrazioni
+
+Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazione`.
+
+| N. | File | Data | Cosa introduce |
+|---|---|---|---|
+| 001 | `001_persone_pipeline.sql` | 30/11 | `utente`, `utente_visibilita`, `pipeline_categoria`, `pipeline`, `pipeline_stato`; `crm_tocca`; forma della pipeline |
+| 002 | `002_deal_anagrafiche.sql` | 30/11 | `azienda`, `contatto`, `azienda_contatto`, `recapito`, `indirizzo`, `valutazione`, `rapporto_social`, `consenso`, `deal` e tabelle legate, `azienda_progetto`; controllo del deal |
+| 003 | `003_azioni.sql` | 30/11 | `azione_tipo` (con i 15 tipi), `azione`, `azione_contatto`, `azione_azienda`, `azione_collegamento`; controlli delle azioni |
+| 004 | `004_sistema.sql` | 30/11 | `registro` con i trigger, `import_lotto`, `import_mappa`, `impostazione_utente`, `vista_salvata`; RLS accese su tutte le tabelle |
+| 005 | `005_accesso_lettura.sql` | 30/11 | Accesso con Supabase Auth, `crm_io`, `crm_collega_utente`, visibilità dei deal, regole di lettura |
+| 006 | `006_scrittura.sql` | 30/11 | `crm_salva`, contatori dei codici, regole di scrittura, cancellazione solo entro 10 minuti, `crm_ultima_altrui` |
+| 007 | `007_cestino_ripristini.sql` | 30/11 | `crm_cestino_ripristini` |
+| 008 | `008_accessi.sql` | 30/11 | `crm_accesso_impostato` (per la funzione dei server `crm-accessi`) |
+| 009 | `009_profili.sql` | 30/11 | Permessi per persona su `utente`, `utente_pipeline`, `creato_da` su pipeline, aziende, contatti; visibilità di pipeline e anagrafiche |
+| 010 | `010_tipi_utente.sql` | 30/11 | Tipi di utente e altri permessi su `utente`; `crm_registro_mio` |
+| 011 | `011_persone_controllo.sql` | 30/11 | Controllo di altre persone, ruolo nel deal, `crm_modifica_deal` |
+| 012 | `012_vedi_come.sql` | 1/12 | «Vedi come» in sola lettura (`crm_vedi_come`, trigger di sola lettura su ogni tabella) |
+| 013 | `013_utenze_ruoli.sql` | 2/12 | `utenza`, `utenza_persona`, `pipeline_accesso`, `ruolo_parete`, `eccezione`, `messaggio`; `deal_collaboratore.ruolo`; `crm_applica_preset` |
+| 014 | `014_conversione_accessi.sql` | 2/12 | Conversione dei dati al modello nuovo degli accessi (utenze, persone gestite, pipeline assegnate) |
+| 015 | `015_regole_accessi.sql` | 2/12 | Livelli, parete dei ruoli, regole e trigger del modello nuovo; eccezioni, veto, messaggi; `crm_svuota_cestino`; `crm_deal_altri` svuotata |
+| 016 | `016_principale_a_fine_salvataggio.sql` | 4/12 | «Un solo principale» (recapiti, azienda del contatto) controllato alla fine del salvataggio |
+
+Le funzioni riscritte più volte valgono nell'ultima versione: per le regole di oggi conta la 015.
+
+## 8. Tre schemi
+
+Lo stesso progetto Supabase ha tre schemi con la stessa struttura: `public` (dati veri), `prova` (database delle prove), `collaudo` (copia di `public` per provare le migrazioni sui dati veri). Come si usano, si ricreano e si aggiornano: `VERSIONE_ONLINE.md` §4.
+
+Cosa manca: vedi `CODA_PRODUZIONE.md`.

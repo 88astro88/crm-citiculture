@@ -347,6 +347,21 @@ $("#anagSide").addEventListener("change", function (e) {
 var qT; $("#aQ").addEventListener("input", function () { clearTimeout(qT); qT = setTimeout(function () { A.q = $("#aQ").value.trim(); disegna(); }, 120); });
 $("#aNuovo").addEventListener("click", nuovaRiga);
 $("#anagX").innerHTML = icon("x"); $("#anagX").addEventListener("click", function () { dlg.close(); }); makeDraggable(dlg);
+/* 4/12 (Paolo): pulsante Salva nella scheda di contatti e aziende, e Invio che salva come nel resto del CRM.
+   I campi si registrano già cambiandoli; Salva (o Invio in un campo a una riga) chiude il campo in scrittura, manda subito al database e lo conferma. */
+(function () {
+  var b = document.createElement("button"); b.type = "button"; b.id = "anagSalva"; b.className = "az-sv anag-sv"; b.title = "Salva (Invio)"; b.setAttribute("aria-label", "Salva");
+  b.innerHTML = icon("save", "ic") + "<span>Salva</span>"; $("#anagX").parentNode.insertBefore(b, $("#anagX"));
+  function salvaOra() {
+    var a = document.activeElement; if (a && dlg.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)) { a.dispatchEvent(new Event("change", { bubbles: true })); }
+    salva(); if (window.CRM_DB && CRM_DB.salvaOra) CRM_DB.salvaOra(); toast("Salvato");
+  }
+  b.addEventListener("click", salvaOra);
+  $("#anagB").addEventListener("keydown", function (e) {
+    var t = e.target; if (e.key !== "Enter" || e.isComposing || t.tagName !== "INPUT" || /^(checkbox|radio|button|submit)$/.test(t.type) || t.list || t.id === "addLegT") return;
+    e.preventDefault(); salvaOra();
+  });
+})();
 $("#menuToggle2").innerHTML = icon("panel"); $("#menuToggle2").addEventListener("click", function () { $("#menuToggle").click(); });
 
 /* ---- cambio area ---- */

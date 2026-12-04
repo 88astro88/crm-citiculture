@@ -261,6 +261,15 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
 
 72. **Integrazione con Outlook: posta e calendario di ogni utente** (Paolo, 4/12: «mi occorre produrre immediatamente un'app da far autorizzare da Outlook»). Guida per registrare l'app su Microsoft Entra (permessi delegati, URI di ritorno su Supabase, consenso amministratore) in **`INTEGRAZIONE_OUTLOOK.md`**. Da fare: Paolo registra l'app e mette il segreto in Supabase; Claude costruisce tabella, funzioni (`ms-collega`, `ms-ritorno`, `ms-sincronizza`, `ms-scollega`) e il giro automatico; interfaccia dopo. Decisioni aperte nel §4 di quel file.
 
+73. **Difetti del CRM segnalati il 3/12** (`IPOTESI_SVILUPPO_POSTA_E_CRM.md`, «Note sul CRM esistente»; risposte di Paolo del 4/12):
+    1. ~~«NON SALVATO: duplicate key … `recapito_principale_ct`»: verificare~~ **Verificato il 4/12**: non dipende dal doppio clic. Rimettendo «principale» un recapito che prima non lo era, la pagina manda le due modifiche in un ordine che per un istante ne fa due principali, e il database rifiuta tutto. Correzione: migrazione **016** (il controllo «un solo principale» si fa alla fine del salvataggio; stesso caso per l'«azienda principale» del contatto), provata su `prova` e `collaudo` con `strumenti/supabase/prova_recapito_principale.py`. **Su `public` da applicare con l'ok di Paolo.**
+    2. ~~Contatto senza pulsante Salva; Invio da rendere uguale in tutto il CRM~~ **Fatto il 4/12**: pulsante «Salva» nella testata delle schede di contatti e aziende; Invio in un campo a una riga salva (tranne i campi con suggerimenti). `anag.js` (copia `strumenti/anag_v3.bak`).
+    3. ~~Contatto creato senza email~~ **Va bene così** (Paolo, 4/12).
+    4. ~~Descrizione lunga dell'azione che allarga il riquadro fisso~~ **Fatto il 4/12**: oltre 260 caratteri o 4 righe la descrizione parte chiusa su 4 righe con «Mostra tutto» (aperta resta al massimo il 40% dell'altezza, con scorrimento). `azioni.js` `descH` (copia `strumenti/azioni_v5.bak`).
+    5. Adattività: **capitolo aperto** in **`ADATTIVITA_E_MOBILE.md`** (misure del 4/12: al computer la scheda del deal resta nei margini; sul telefono esce; la segnalazione del 3/12 va riprodotta, forse zoom o scala di Windows).
+    6. ~~Barre di scorrimento delle colonne della pipeline~~ **Fatto il 4/12** (idea di Paolo): a riposo un filo sottile; col mouse sulla colonna compare un pallino, che è la parte da trascinare. Solo Chrome ed Edge (Firefox mostra la barra sua). `crm.css` in fondo.
+    7. **Tasti che fanno uscire dalla pagina tornando a quella precedente**: casi elencati a Paolo il 4/12, si agisce dopo il suo ok.
+
 D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, barra e giorni in cima scorrendo) anche con i file di prima della modifica dell'1/12: non dipende dalla rinomina.
 ### Già fatte in questo giro (per memoria)
 - ~~Agenda a due colonne uguali (attive + Fatte), Fatte visibili di default~~

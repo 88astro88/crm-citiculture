@@ -1114,3 +1114,23 @@ button.icon.ace-x:hover { color: var(--c-danger); }
 button.tag.pip.pl-cambia { cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 1px var(--s-2); display: inline-flex; align-items: center; gap: 4px; height: auto; min-height: 0; }
 button.tag.pip.pl-cambia:hover { border-color: var(--c-accent); color: var(--c-text); background: var(--c-hover); }
 button.tag.pip.pl-cambia span { color: var(--c-text-3); font-size: .8em; }
+
+/* 4/12 (Paolo): pulsante Salva nella scheda di contatti e aziende (anag.js) */
+.anag-sv { margin-left: auto; margin-right: var(--s-2); padding: 4px 12px; gap: 6px; font-size: var(--fs-s); }
+.anag-sv .ic { width: 15px; height: 15px; }
+
+/* 4/12 (Paolo): descrizione lunga dell'azione chiusa su 4 righe nel riquadro fisso del pannello (azioni.js, descH) */
+.azt-lunga .azt-desc { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.azt-lunga.aperta .azt-desc { display: block; -webkit-line-clamp: unset; max-height: 40vh; overflow: auto; }
+.azt-piu { justify-self: start; border: 0; background: transparent; padding: 0; color: var(--c-accent-text, var(--c-accent)); font-size: var(--fs-s); cursor: pointer; }
+.azt-piu:hover { text-decoration: underline; }
+
+/* 4/12 (Paolo): barra di scorrimento delle colonne della pipeline: a riposo un filo sottile; col mouse sopra la colonna compare
+   un pallino, che è la parte trascinabile (la «maniglia» della barra resta lunga ma è trasparente, si vede solo il pallino al centro) */
+#vPipeline .col .cards::-webkit-scrollbar { width: 12px; }
+#vPipeline .col .cards::-webkit-scrollbar-track { background: linear-gradient(var(--c-line), var(--c-line)) center / 1px 100% no-repeat; margin: var(--s-2) 0; }
+#vPipeline .col .cards::-webkit-scrollbar-thumb { background: transparent; border: 0; }
+#vPipeline .col .cards:hover::-webkit-scrollbar-thumb { background: radial-gradient(circle, var(--c-text-3) 0 4px, transparent 4.5px) center / 12px 12px no-repeat; }
+#vPipeline .col .cards::-webkit-scrollbar-thumb:hover, #vPipeline .col .cards::-webkit-scrollbar-thumb:active { background: radial-gradient(circle, var(--c-accent) 0 5px, transparent 5.5px) center / 12px 12px no-repeat; }
+#vPipeline .col .cards::-webkit-scrollbar-button { display: none; height: 0; }
+#vPipeline .col .cards:hover::-webkit-scrollbar { width: 13px; }   /* 4/12: cambiare la larghezza obbliga Chrome a ridisegnare la barra, così il pallino compare */

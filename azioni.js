@@ -359,6 +359,16 @@ function bottoni(a) { var r = partiB(a); return r.st + r.es + r.ed; }
 try { localStorage.removeItem("crm_azp_lay"); } catch (e) {}   // la disposizione «classica» del pannello non esiste più: via anche la preferenza salvata
 var VMB = function () { return '<span class="az-vm" role="group" aria-label="Visualizza o modifica"><button type="button" data-vm="v" title="Visualizza" aria-label="Visualizza">' + icon("eye", "ic") + '</button><button type="button" data-vm="m" title="Modifica" aria-label="Modifica">' + icon("edit", "ic") + "</button></span>"; };
 function nomiAn(t, ks) { return window.CRM_ANAG && CRM_ANAG.nomi ? CRM_ANAG.nomi(t, ks) : esc((ks || []).join(", ")); }   // 1/12: con la matita per modificarli (anag.js)
+/* 4/12 (Paolo): la descrizione lunga non deve allargare il riquadro fisso in cima al pannello: parte chiusa su 4 righe, «Mostra tutto» la apre */
+function descH(t) {
+  t = t || ""; var lunga = t.length > 260 || (t.match(/\n/g) || []).length >= 4;
+  if (!lunga) return '<div class="azt-c w"><span>Descrizione</span><b>' + esc(t || "—") + "</b></div>";
+  return '<div class="azt-c w azt-lunga"><span>Descrizione</span><b class="azt-desc">' + esc(t) + '</b><button type="button" class="azt-piu" data-azt-piu aria-expanded="false">Mostra tutto</button></div>';
+}
+document.addEventListener("click", function (e) {
+  var b = e.target.closest && e.target.closest("[data-azt-piu]"); if (!b) return; e.stopPropagation();
+  var w = b.closest(".azt-lunga"), ap = !w.classList.contains("aperta"); w.classList.toggle("aperta", ap); b.textContent = ap ? "Mostra meno" : "Mostra tutto"; b.setAttribute("aria-expanded", String(ap));
+});
 function tileCorr(a) {   // azione attuale, in orizzontale: interruttore a sinistra FUORI dal riquadro, dettagli dentro, occhio/matita per passare tra vista e modifica
   var p = partiB(a), d = deal(a.deal), dirL = a.dir === "out" ? "\u2191 uscita" : a.dir === "in" ? "\u2193 entrata" : "", cts = contatti(a), ctd = d ? d.ct.filter(function (c) { return cts.indexOf(c) < 0; }) : [];
   var c = function (k, v, w) { return v ? '<div class="azt-c' + (w ? " w" : "") + '"><span>' + k + "</span><b>" + v + "</b></div>" : ""; };
@@ -367,7 +377,7 @@ function tileCorr(a) {   // azione attuale, in orizzontale: interruttore a sinis
   var us = API.utenti().map(function (x) { return x.nome; }), asg = a.assegnata || (d ? d.resp : "");
   var asCell = '<div class="azt-c azt-as"><span>Assegnata a</span><b class="azt-v">' + esc(a.assegnata || "") + '</b><select class="azt-e" data-azas aria-label="Assegnata a">' + opts(us, asg, "\u2014 nessuno \u2014") + "</select></div>";
   return '<div class="azp-up"><div class="azt-top1"><div class="azt-sw">' + seg + "</div>" + (a.tipo === "forz" ? "" : dealBox(a.deal) + '<span class="az-vmw">' + VMB() + '<button type="button" class="az-sv" id="azSalva2" title="Salva (Invio)" aria-label="Salva"' + (PN.vista ? " disabled" : "") + ">" + icon("save", "ic") + "</button></span>") + '</div><div class="az-r azt ' + fase(a) + '" data-azr="' + esc(a.id) + '"><div class="azt-h"><span class="az-ic">' + icoA(a) + '</span><b class="az-n">' + esc(etichetta(a)) + "</b>" + (dirL ? '<span class="az-dir">' + dirL + "</span>" : "") + badge(a, true, true) + '<span class="grow"></span><span class="az-q' + (ritardo(a) ? " ritardo" : "") + '">' + esc(fmt(a.quando)) + "</span></div>" +
-    c("Descrizione", esc(a.testo || "\u2014"), 1) +
+    descH(a.testo) +
     '<div class="azt-g">' + c("Oggetto", esc(a.oggetto || "")) + c("Modalit\u00e0", esc(a.mod || "")) + c("Contatti", nomiAn("ct", cts) || "\u2014") + c("Altri contatti del deal", nomiAn("ct", ctd)) + c("Azienda", nomiAn("az", a.az && a.az.length ? a.az : d ? d.az : [])) + asCell + c("Esito", p.es) +
     (a.retro ? c("Registrazione", "Inserita retroattivamente il " + esc(fmt(a.retroIl)), 1) : "") + "</div></div></div>";
 }

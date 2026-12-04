@@ -19,6 +19,48 @@ Stato al **4/12/2026 sera**.
 
 ---
 
+## Ordine di lavoro: tipo e priorità
+
+**Tipo:**
+- **Correzione**: qualcosa che non va come deve (difetto o dato sbagliato).
+- **Miglioramento**: qualcosa che c'è, o è deciso, e va completato o fatto meglio.
+- **Possibilità**: qualcosa che si potrebbe fare, da provare o da decidere.
+
+**Priorità:**
+- **1** = subito;
+- **2** = le prossime;
+- **3** = quando c'è tempo.
+
+**La priorità è una proposta di Claude del 4/12: la decide Paolo.** Quando la conferma o la cambia, qui si scrive «(confermata da Paolo, data)».
+
+| Pr. | Tipo | Voce | Cosa | Perché questa priorità |
+|---|---|---|---|---|
+| 1 | Correzione | — | Controllo a mano del sito vero | Dopo le pubblicazioni del 2–4/12 nessuno l'ha guardato. |
+| 1 | Correzione | — | Legami mancanti del punto Piacenza (elenco da mostrare a Paolo) | Ci sono azioni che mostrano MANCA FOLLOW-UP per errore. |
+| 1 | Miglioramento | 72 | Outlook: costruire la parte su Supabase mentre si aspetta il consenso di Elena | Può andare avanti in parallelo all'attesa. |
+| 1 | Miglioramento | — | Copia notturna del database | Oggi la copia si fa a mano, prima delle operazioni grosse. |
+| 2 | Correzione | T | 16 deal «Non assegnati», poi la regola «Pipeline = Tutte esclude i Non assegnati» | Chiude il lavoro del 4/12. |
+| 2 | Correzione | D | Prova `barra_filtri`, controllo 3c | Da capire se sbaglia la prova o il programma. |
+| 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
+| 2 | Miglioramento | 64 | Modello accessi, passo 8: riconciliazione e pulizia | Obbligatorio, ma «dopo qualche giorno di uso vero». |
+| 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
+| 2 | Miglioramento | 33 | Import ed export, con l'assegnazione forzata (niente azioni senza data né deal senza pipeline) | Prima vanno prese le decisioni (sezione C). |
+| 2 | Possibilità | 68 | San Luigi e Politecnico | Da decidere: tocca 347 deal. |
+| 3 | Miglioramento | 73.5 | Adattività per il telefono | Prima le decisioni su cosa si fa dal telefono. |
+| 3 | Miglioramento | 11 | Regole «Avverti / Impedisci» sulle anagrafiche | Da rivedere col modello accessi nuovo. |
+| 3 | Miglioramento | 11 | Uso vero di fusi e fasce orarie | Oggi tutti lavorano con l'ora italiana. |
+| 3 | Miglioramento | 40 | Categorie delle pipeline nelle Impostazioni | Il permesso c'è già; manca solo dove sta il comando. |
+| 3 | Miglioramento | 36 | Eliminare il campo Etichetta | Solo dopo l'ultima importazione da Mokapen. |
+| 3 | Possibilità | — | Domanda di collegamento quando si crea o si modifica un'azione | Sospesa da Paolo il 3/12. |
+| 3 | Possibilità | — | «Da gestire»: confermare che basta la catena dell'1/12 | Basta un sì o un no. |
+| 3 | Possibilità | 25 | Navigazione fissa (prova, sezione D) | Non prioritaria (Paolo, 4/12). |
+| 3 | Possibilità | 38 / 45 | Personalizzazione di filtri e viste | Più avanti. |
+| 3 | Possibilità | 21 / 28 | Documentazione unica; eventuale client desktop | Aperte. |
+
+Le schede qui sotto danno lo stato di ogni voce.
+
+---
+
 ## A. In attesa di altri
 
 | # | Cosa | Stato | Prossimo passo |

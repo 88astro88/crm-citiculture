@@ -172,3 +172,5 @@ Aggiunta 1/12/2026: nessun cambio di struttura. Dati di `public` sostituiti con 
 Aggiunta 1/12/2026 (migrazione 012, «Vedi come»): funzioni `crm_io_vero()`, `crm_vedi_come()` (intestazione `x-crm-vedi-come`, solo superadmin), `crm_io()` ridefinita come `coalesce(crm_vedi_come(), crm_io_vero())`; nove funzioni di regola leggono l'utente da `crm_io()`; trigger per istruzione `crm_vedi_come_sola_lettura` su tutte le tabelle (scritture rifiutate in «Vedi come»). Nessuna tabella o colonna nuova.
 
 Aggiunta 4/12/2026: nessun cambio di struttura. Dati: 285 deal spostati dalla pipeline «Non assegnati» alle pipeline vere; prime righe nella tabella `indirizzo` (66 aziende, città e provincia).
+
+Aggiunta 4/12/2026 (migrazione 016): in `recapito` i vincoli `recapito_principale_ct` e `recapito_principale_az`, in `azienda_contatto` `azienda_contatto_principale`, da indici unici parziali a vincoli di esclusione rimandati alla fine della transazione (stessa regola: un solo principale per tipo e per contatto o azienda; una sola azienda principale per contatto).

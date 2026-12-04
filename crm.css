@@ -1134,3 +1134,7 @@ button.tag.pip.pl-cambia span { color: var(--c-text-3); font-size: .8em; }
 #vPipeline .col .cards::-webkit-scrollbar-thumb:hover, #vPipeline .col .cards::-webkit-scrollbar-thumb:active { background: radial-gradient(circle, var(--c-accent) 0 5px, transparent 5.5px) center / 12px 12px no-repeat; }
 #vPipeline .col .cards::-webkit-scrollbar-button { display: none; height: 0; }
 #vPipeline .col .cards:hover::-webkit-scrollbar { width: 13px; }   /* 4/12: cambiare la larghezza obbliga Chrome a ridisegnare la barra, così il pallino compare */
+
+/* 4/12 (Paolo): lo scorrimento orizzontale a due dita sul touchpad non deve mai portare fuori dal CRM («indietro» del browser).
+   overscroll-behavior-x: none sulla pagina e su ogni contenitore che scorre: Chrome ed Edge non trasformano più lo scorrimento in navigazione. */
+html, body, * { overscroll-behavior-x: none; }

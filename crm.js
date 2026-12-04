@@ -1798,5 +1798,14 @@ window.CRM_API = { segnoFiltri: segnoFiltri, scheda: function (id) { scheda(id);
   aggiungiAlDeal: function (id, campo, nome) { var d = byId(id); if (!d || (campo !== "ct" && campo !== "az") || !nome) return; if (d[campo].indexOf(nome) < 0) setCampo(d, campo, d[campo].concat([nome])); disegna(); },
   rischeda: function () { if (aperto) { var dd = byId(aperto); if (dd) schedaCorpo(dd); } }
 };
+/* 4/12 (Paolo): guardia leggera contro l'«indietro» non voluto (Alt+←, tasti laterali del mouse, tasto Indietro della tastiera).
+   Al primo clic o tasto il CRM mette un passo di guardia nella cronologia; un «indietro» consuma quello, la pagina resta e avvisa.
+   Si riarma al gesto successivo. Non chiede conferme e non impedisce di chiudere la scheda. (Il touchpad a due dita lo ferma crm.css.) */
+(function () {
+  var armata = false;
+  function arma() { if (armata) return; try { history.pushState({ crmGuardia: 1 }, "", location.href); armata = true; } catch (e) {} }
+  ["pointerdown", "keydown"].forEach(function (t) { document.addEventListener(t, arma, true); });
+  window.addEventListener("popstate", function () { if (!armata) return; armata = false; toast("Il CRM resta aperto: per uscire chiudi la scheda del browser."); });
+})();
 document.dispatchEvent(new Event("crm-pronto"));
 })();

@@ -422,3 +422,11 @@ Progetto deciso e provato da Claude in autonomia (richiesta di Paolo del 30/11: 
 ### 15.12 Pipeline e stato attivi nella scheda in modifica (4/12/2026, richiesta di Paolo)
 
 `schAgg` non spegne più `.pl-tab`. Nella riga Pipeline il nome è `button.pl-cambia[data-plc]` (non per chi vede soltanto): `menuPipScheda(b, d)` apre `openMenu` posizionato sotto il pulsante con `subSposta(d, "sposta", altre)` (le stesse voci del tasto destro, ora funzione comune). Il clic fuori che chiude la scheda in modifica ignora i menu (`.ctx`). `schCampi`/`schRimetti` distinguono le caselle del team per ruolo (`data-tr`). `stile-paolo.js`: i sottomenu accettano il separatore `"-"`.
+
+### 15.13 Difetti del 3/12 e «indietro» non voluto (4/12/2026)
+
+- **Migrazione 016** (`016_principale_a_fine_salvataggio.sql`, applicata su `prova`, `collaudo`, `public`): `recapito_principale_ct`, `recapito_principale_az` e `azienda_contatto_principale` da indici unici parziali a **vincoli di esclusione `deferrable initially deferred`**: «un solo principale» si controlla alla fine della transazione di `crm_salva`, così l'ordine delle modifiche non conta. Prova `strumenti/supabase/prova_recapito_principale.py`.
+- `anag.js`: pulsante `#anagSalva` nella testata della scheda di contatti e aziende; Invio nei campi a una riga (non con datalist) fa lo stesso: chiude il campo, `salva()`, `CRM_DB.salvaOra()`, avviso «Salvato».
+- `azioni.js` `descH(t)`: descrizione lunga (oltre 260 caratteri o 4 righe) chiusa su 4 righe con `[data-azt-piu]` «Mostra tutto / Mostra meno».
+- `crm.css`: barre delle colonne di `#vPipeline` a filo con pallino (pseudo-elementi `::-webkit-scrollbar`; al passaggio la larghezza passa da 12 a 13 px per obbligare Chrome a ridisegnarla); `overscroll-behavior-x: none` ovunque (niente «indietro» col touchpad).
+- `crm.js`: guardia leggera contro l'«indietro» (passo di guardia con `history.pushState` al primo gesto, `popstate` → avviso).

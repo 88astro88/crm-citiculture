@@ -47,6 +47,7 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 | Ragionare sulla coltivazione delle aziende (o sul Vivaio) | `COLTIVAZIONE.md` |
 | Sapere quando e perché una cosa è cambiata | `MODIFICHE_25-26_NOV.md` (25–28/11), `LEGGIMI.md` (20–23/11), `AZIONI.md` (storia delle azioni) |
 | Vedere cosa non è ancora deciso | `LISTA_LAVORI_CRM.md`; riflessioni più vecchie in `QUESTIONI_APERTE.md` |
+| Deal dubbi: in più pipeline, sede sconosciuta, senza informazioni (dal 4/12; si rivedono con Paolo, non si toccano) | `CASI_DUBBI_DEAL.md` (solo in questa cartella, fuori da git: contiene nomi di clienti e persone) |
 | Ricostruire il programma o copiarne le idee | `GUIDA_CRM.md` §15 e §18 |
 | Aggiornare la documentazione | `GUIDA_CRM.md` §19; l'ultima revisione completa è in `INVENTARIO_DOCUMENTAZIONE.md` (29/11) |
 

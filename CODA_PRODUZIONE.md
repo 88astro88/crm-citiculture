@@ -121,12 +121,12 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
   - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
   - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
 
-## G. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
+## F. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
 
 - **Connettore Microsoft 365 di Claude**: autorizzato da Elena per Paolo e Alberto. Va scollegato e ricollegato, poi va fatta la prova che chiede lei: cercare un documento su SharePoint e far creare una bozza di email senza inviarla.
 - **ChatGPT Business**: l'autorizzazione su Microsoft va avviata dal pannello del workspace e poi approvata da Elena, in una chiamata di circa 15 minuti.
 
-## F. Non qui: nel documento delle ipotesi
+## G. Non qui: nel documento delle ipotesi
 
 Sono materia della chat degli sviluppi teorici finché Paolo non le decide:
 - client di posta (Modulo 1) e aggancio della posta al CRM oltre all'integrazione Outlook di base;

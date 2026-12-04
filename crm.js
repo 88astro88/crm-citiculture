@@ -584,18 +584,27 @@ function posiziona(d, p, nuovo, prima) {
   };
   if (vecchio === nuovo) fai(); else conChiusura(d, p, nuovo, fai, function () { disegna(); });
 }
+/* voci «Sposta / Duplica in un'altra pipeline»: ogni pipeline con le sue colonne (usate dal tasto destro e dal pulsante della pipeline nella scheda) */
+function subSposta(d, modo, altre) { return altre.map(function (q) {
+  var v = aperteDi(q).map(function (s) { return { label: s, run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }; });
+  if (modo === "sposta") {   // 4/12 (Paolo): spostare riapre, tranne se lo metti Vinto, Perso o in Standby nella pipeline di arrivo
+    var ch = chiusiDi(q); if (ch.length) v.push("-");
+    ch.forEach(function (s) { v.push({ label: s, hint: TIPO[s] === "vinto" ? "arriva vinto" : "arriva perso", run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }); });
+    v.push({ label: "Standby…", hint: "arriva in standby", run: function () { apriSposta(d, modo, { dest: q, standby: true }); } });
+  }
+  return { label: q, sub: v }; }); }
+/* 4/12 (Paolo): nella scheda il nome della pipeline è un pulsante: apre, lì sotto, il menu delle altre pipeline con le loro colonne */
+function menuPipScheda(b, d) {
+  var src = b.dataset.plc, altre = pipNomi().filter(function (x) { return x !== src; }), r = b.getBoundingClientRect();
+  var ev = { preventDefault: function () {}, clientX: r.left, clientY: r.bottom + 4 };
+  if (!altre.length) { openMenu(ev, "Sposta in un'altra pipeline", [{ icon: "move", label: "Nessun'altra pipeline", disabled: true }]); return; }
+  openMenu(ev, "Sposta «" + d.titolo + "» in…", subSposta(d, "sposta", altre));
+}
 function menuDeal(e, d) {
   var items = [{ icon: "open", label: "Apri deal", run: function () { scheda(d.id); } }], src = pSorg(d);
   if (ro(d)) { items.push("-", { icon: "eye", label: "Lo vedi soltanto", disabled: true, hint: "lo modifica il responsabile" }); openMenu(e, d.titolo, items); return; }
   var altre = pipNomi().filter(function (x) { return x !== src; });
-  function sub(modo) { return altre.map(function (q) {
-    var v = aperteDi(q).map(function (s) { return { label: s, run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }; });
-    if (modo === "sposta") {   // 4/12 (Paolo): spostare riapre, tranne se lo metti Vinto, Perso o in Standby nella pipeline di arrivo
-      var ch = chiusiDi(q); if (ch.length) v.push("-");
-      ch.forEach(function (s) { v.push({ label: s, hint: TIPO[s] === "vinto" ? "arriva vinto" : "arriva perso", run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }); });
-      v.push({ label: "Standby…", hint: "arriva in standby", run: function () { apriSposta(d, modo, { dest: q, standby: true }); } });
-    }
-    return { label: q, sub: v }; }); }
+  function sub(modo) { return subSposta(d, modo, altre); }
   items.push("-");
   if (altre.length) items.push({ icon: "move", label: "Sposta in un'altra pipeline", sub: sub("sposta") }, { icon: "plus", label: "Duplica in un'altra pipeline", sub: sub("duplica") });
   else items.push(puoPipeline() ? { icon: "move", label: "Nessun'altra pipeline", hint: "creane una", run: function () { apriPip(null); } } : { icon: "move", label: "Nessun'altra pipeline", disabled: true, hint: "le crea il responsabile del programma" });
@@ -774,7 +783,7 @@ document.addEventListener("change", function (e) {
 function schSporco() { return !!schMod && schSnap !== "" && JSON.stringify(schVals()) !== schSnap; }
 function schAgg() {   // in modifica: il resto della scheda si spegne (si rifarebbe da capo e perderebbe le modifiche), lo sfondo è inerte
   var ed = !!schMod; document.body.classList.toggle("sch-mod", ed);
-  [].forEach.call($("#schB").children, function (c) { var off = ed && !c.classList.contains("sch-dlw") && c.id !== "schAvv" && !c.matches("[data-ed]") && !(c.tagName === "H2" && c.nextElementSibling && c.nextElementSibling.matches("[data-ed]")); c.inert = off; c.classList.toggle("sch-spento", off); });
+  [].forEach.call($("#schB").children, function (c) { var off = ed && !c.classList.contains("sch-dlw") && !c.classList.contains("pl-tab") && c.id !== "schAvv"   /* 4/12: pipeline e stato restano attivi in modifica */ && !c.matches("[data-ed]") && !(c.tagName === "H2" && c.nextElementSibling && c.nextElementSibling.matches("[data-ed]")); c.inert = off; c.classList.toggle("sch-spento", off); });
   schSnap = ed ? JSON.stringify(schVals()) : "";
 }
 function schEsci(cb) {   // se ci sono modifiche non salvate chiede, altrimenti procede
@@ -912,7 +921,7 @@ function schedaCorpo(d) {
     return '<div class="block az' + "" + '" style="--c:' + (a.s === "fatta" ? "var(--c-text-3)" : "var(--c-accent)") + '">' + esc(a.x) + '<div class="hint">' + (a.s === "fatta" ? "COMPLETATA" : "DA FARE") + (a.d ? " · " + it(a.d) : "") + (a.t === "scadenza" ? " · scadenza" : "") + "</div></div>";
   }).join("") || '<div class="hint">Nessuna azione registrata.</div>';
   var pl = d.pl.map(function (p) {
-    return '<div class="pl-row"><span class="tag pip">' + esc(p) + '</span><select data-pip="' + esc(p) + '" aria-label="Stato in ' + esc(p) + '"' + (RO ? " disabled" : "") + ">" +
+    return '<div class="pl-row">' + (RO ? '<span class="tag pip">' + esc(p) + "</span>" : '<button type="button" class="tag pip pl-cambia" data-plc="' + esc(p) + '" title="Sposta in un\'altra pipeline" aria-haspopup="menu">' + esc(p) + ' <span aria-hidden="true">▾</span></button>') + '<select data-pip="' + esc(p) + '" aria-label="Stato in ' + esc(p) + '"' + (RO ? " disabled" : "") + ">" +
       optS(statiP(p), st(d, p)) + "</select></div>";
   }).join("");
   var sp = sosp[d.id] !== undefined;
@@ -930,13 +939,13 @@ function schedaCorpo(d) {
 }
 function schCampi() {   // valori dei campi in modifica, per rimetterli dopo un ridisegno
   var r = []; [].forEach.call($("#schB").querySelectorAll("input, select, textarea"), function (e) { var w = e.closest("[data-ed]"); if (!w || e.type === "hidden") return;
-    r.push({ k: w.dataset.ed + "|" + (e.dataset.tm || "") + "|" + (e.type === "checkbox" ? e.value : ""), v: e.value, c: e.checked }); });
+    r.push({ k: w.dataset.ed + "|" + (e.dataset.tm || e.dataset.tr || "") + "|" + (e.type === "checkbox" ? e.value : ""), v: e.value, c: e.checked }); });
   return r;
 }
 function schRimetti(r) {
   var m = {}; r.forEach(function (x) { m[x.k] = x; });
   [].forEach.call($("#schB").querySelectorAll("input, select, textarea"), function (e) { var w = e.closest("[data-ed]"); if (!w || e.type === "hidden") return;
-    var x = m[w.dataset.ed + "|" + (e.dataset.tm || "") + "|" + (e.type === "checkbox" ? e.value : "")]; if (!x) return; if (e.type === "checkbox") e.checked = x.c; else e.value = x.v; });
+    var x = m[w.dataset.ed + "|" + (e.dataset.tm || e.dataset.tr || "") + "|" + (e.type === "checkbox" ? e.value : "")]; if (!x) return; if (e.type === "checkbox") e.checked = x.c; else e.value = x.v; });
   var rs = $("#schB select[data-ed=resp]"), l = $("#schB .tm-mio"), d = byId(aperto); if (rs && l && d) l.hidden = !(d.resp && rs.value !== d.resp);
 }
 function nomiAn(t, ks) { return window.CRM_ANAG && CRM_ANAG.nomi ? CRM_ANAG.nomi(t, ks) : esc((ks || []).join(", ")); }   // 1/12: aziende e contatti con la matita per modificarli (anag.js)
@@ -967,6 +976,7 @@ dlg.addEventListener("click", function (e) {   // occhio / matita / Salva della 
     else if (b.dataset.sv === "v" && schMod) schEsci(function () { schMod = null; schedaCorpo(byId(aperto)); });
     return;
   }
+  var plc = e.target.closest("[data-plc]"); if (plc && aperto) { e.stopPropagation(); menuPipScheda(plc, byId(aperto)); return; }   // 4/12: pulsante della pipeline
   if (schMod && aceEvento(e)) return;   // 1/12: azienda e contatti in modifica
   if (e.target.closest("#schSalva")) { schSalva(); return; }
   if (e.target.closest("#schScSalva")) { var cb = schCb; if (schSalva() && cb) cb(); return; }
@@ -983,7 +993,7 @@ dlg.addEventListener("keydown", function (e) {   // Invio salva (nella descrizio
   if ((t.tagName === "INPUT" && t.dataset.ed && /^(text|date)$/.test(t.type)) || (t.tagName === "TEXTAREA" && (e.ctrlKey || e.metaKey))) { e.preventDefault(); schSalva(); }
 });
 document.addEventListener("click", function (e) {   // in modifica lo sfondo è inerte: un clic fuori esce (con avviso se ci sono modifiche non salvate)
-  if (!e.isTrusted || !schMod || !document.body.classList.contains("sch-mod") || e.target.closest("dialog, #toast, .toast")) return;
+  if (!e.isTrusted || !schMod || !document.body.classList.contains("sch-mod") || e.target.closest("dialog, #toast, .toast, .ctx")) return;
   if (window.dialogInCima && window.dialogInCima() !== dlg) return;
   e.preventDefault(); e.stopPropagation(); dlg.tryClose();
 }, true);   // punto unico di chiusura

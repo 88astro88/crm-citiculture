@@ -1109,3 +1109,8 @@ button.icon.ace-x:hover { color: var(--c-danger); }
 .tm-dd > summary::after { content: "▾"; color: var(--c-text-3); flex: none; }
 .tm-dd[open] > summary { border-color: var(--c-accent); }
 .tm-pop { display: grid; gap: var(--s-1); margin-top: var(--s-1); padding: var(--s-2); border: 1px solid var(--c-line); border-radius: var(--r-m); background: var(--c-elev); box-shadow: var(--shadow-2); max-height: 240px; overflow: auto; }
+
+/* 4/12 (Paolo): nella scheda il nome della pipeline è un pulsante che apre il menu delle altre pipeline con le loro colonne */
+button.tag.pip.pl-cambia { cursor: pointer; font: inherit; font-size: var(--fs-xs); padding: 1px var(--s-2); display: inline-flex; align-items: center; gap: 4px; height: auto; min-height: 0; }
+button.tag.pip.pl-cambia:hover { border-color: var(--c-accent); color: var(--c-text); background: var(--c-hover); }
+button.tag.pip.pl-cambia span { color: var(--c-text-3); font-size: .8em; }

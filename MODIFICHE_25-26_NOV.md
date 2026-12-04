@@ -435,3 +435,4 @@ Voci della lista lavori tra parentesi. Tutte ricontrollate sul codice il 29/11.
 - 4/12, 15:35 (Paolo): **285 deal «Non assegnati» collocati nelle pipeline** (scelta primaria), Illumia a Paolo, città e provincia su 66 aziende senza indirizzo; restano 16 deal da decidere. Voci 67 e 68 della lista. Copia di prima: `strumenti/supabase/import/copia_public_2026-12-04_1535.json`.
 - 4/12 sera (Paolo): **spostare un deal in un'altra pipeline lo riapre, tranne se lo metti Vinto, Perso o in Standby** nella pipeline di arrivo (voce 69).
 - 4/12 sera (Paolo): **team del deal con un campo per ruolo** (Collaboratori, A supporto) e tendina di caselle; tre prove online corrette perché non aprissero più la vecchia cartella `C:/dev/crm` (voce 70).
+- 4/12 sera (Paolo): **pipeline e stato attivi anche nella scheda in modifica; il nome della pipeline apre il menu delle altre pipeline con le colonne**; separatore nei sottomenu corretto (voce 71).

@@ -158,6 +158,7 @@ function _apriSub(m, b, items) {
   _chiudiSub(m); b.classList.add("open-sub");
   const s = document.createElement("div"); s.className = "ctx ctx-sub"; s.setAttribute("role", "menu");
   for (const it of items) {
+    if (it === "-") { const x = document.createElement("div"); x.className = "ctx-sep"; s.append(x); continue; }   // 4/12: separatore anche nei sottomenu
     const c = document.createElement("button"); c.setAttribute("role", "menuitem");
     c.innerHTML = `<span></span>` + (it.hint ? `<span class="ctx-hint"></span>` : "") + (it.sub ? `<span class="ctx-arr">›</span>` : ""); c.children[0].textContent = it.label;
     if (it.hint) c.querySelector(".ctx-hint").textContent = it.hint;

@@ -19,7 +19,7 @@ with sync_playwright() as p:
     chk("2 in vista il floppy non c'\u00e8 (compare solo con la matita)", pg.evaluate("!document.querySelector('#schSalva')"))
     pg.click("#sch [data-sv=m]"); pg.wait_for_timeout(300)
     chk("3 matita: campi modificabili e Salva acceso", pg.evaluate("!!document.querySelector('#sch [data-ed=titolo]') && !!document.querySelector('#sch [data-ed=resp]') && !!document.querySelector('#sch [data-ed=origine]') && !!document.querySelector('#sch [data-ed=fine]') && !!document.querySelector('#sch [data-ed=desc]') && !document.querySelector('#schSalva').disabled"))
-    chk("4 in modifica: sfondo inerte e resto della scheda spento", pg.evaluate("document.body.classList.contains('sch-mod') && document.querySelector('#schB .pl-tab').inert"))
+    chk("4 in modifica: sfondo inerte, resto della scheda spento; pipeline e stato restano attivi (4/12)", pg.evaluate("document.body.classList.contains('sch-mod') && !document.querySelector('#schB .pl-tab').inert && [].some.call(document.querySelectorAll('#schB > *'), function (c) { return c.inert; })"))
     pg.mouse.click(30, 450); pg.wait_for_timeout(300)
     chk("5 modifica pulita + clic fuori: la scheda si chiude", not aperta())
     apri(); pg.click("#sch [data-sv=m]"); pg.fill("#sch [data-ed=titolo]", t0 + " PROVA"); pg.mouse.click(30, 450); pg.wait_for_timeout(300)

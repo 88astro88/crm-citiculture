@@ -406,3 +406,5 @@ A ogni sessione di lavoro:
 **Aggiunta 4/12: tessere.** Nella vista Pipeline e nella Bacheca la tessera mostra in alto il titolo e, a destra, le iniziali del responsabile in un cerchio (tratteggiato con «–» se non c'è responsabile); sotto i contatti o l'azienda; in basso a sinistra scadenza e giorni nello stato, in basso a destra l'etichetta del deal (DA FARE, IN RITARDO, CHECK DATE…) allineata a destra.
 
 **Aggiunta 4/12: team del deal.** In modifica, sotto il Responsabile, due campi: «Collaboratori» e «A supporto». Ognuno mostra i nomi scelti e, cliccato, apre l'elenco delle persone con le caselle; chi viene spuntato in un ruolo esce dall'altro.
+
+**Aggiunta 4/12: pipeline nella scheda.** Il nome della pipeline in cima alla scheda è un pulsante (▾): apre il menu delle altre pipeline, ognuna con le sue colonne, Vinto, Perso e Standby…; la scelta apre «Sposta». Pipeline e stato funzionano anche con la scheda in modifica, senza perdere i campi scritti.

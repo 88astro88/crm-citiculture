@@ -418,3 +418,7 @@ Progetto deciso e provato da Claude in autonomia (richiesta di Paolo del 30/11: 
 ### 15.11 Team del deal, un campo per ruolo (4/12/2026, richiesta di Paolo)
 
 `crm.js` `teamH(d, utenti)`: dentro `[data-ed=team]` una riga per ruolo ripetibile (`RUOLI_TL`: collaboratore, supporto), ognuna un `<details class="tm-dd">` con `summary[data-som=<ruolo>]` (riepilogo, `tmSom`) e caselle `input[data-tr=<ruolo>][value=<persona>]`. `schVals` legge le caselle spuntate (collab = tutti, ruoli = i collaboratori). Un ascoltatore sul documento toglie la persona dall'altro ruolo e aggiorna i riepiloghi; un clic fuori chiude la tendina. Stili `.tm-ruolo`, `.tm-lab`, `.tm-dd`, `.tm-pop` in fondo a `crm.css`. Le vecchie `select[data-tm]` non esistono più.
+
+### 15.12 Pipeline e stato attivi nella scheda in modifica (4/12/2026, richiesta di Paolo)
+
+`schAgg` non spegne più `.pl-tab`. Nella riga Pipeline il nome è `button.pl-cambia[data-plc]` (non per chi vede soltanto): `menuPipScheda(b, d)` apre `openMenu` posizionato sotto il pulsante con `subSposta(d, "sposta", altre)` (le stesse voci del tasto destro, ora funzione comune). Il clic fuori che chiude la scheda in modifica ignora i menu (`.ctx`). `schCampi`/`schRimetti` distinguono le caselle del team per ruolo (`data-tr`). `stile-paolo.js`: i sottomenu accettano il separatore `"-"`.

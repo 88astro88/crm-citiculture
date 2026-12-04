@@ -55,7 +55,7 @@ Stato al **4/12/2026 sera**.
 | 38 / 45 | **Personalizzazione** per amministratore o utente (filtri, viste preferite) | Più avanti, dopo il resto. |
 | 21 / 28 | **Documentazione unica; eventuale client desktop** | Aperte. Il client desktop di posta è nelle ipotesi (Modulo 1). |
 
-## E. Prove (da sperimentare, non prioritarie)
+## D. Prove (da sperimentare, non prioritarie)
 
 Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una versione a parte o dietro un interruttore, senza cambiare il CRM di tutti finché non sono decise.
 
@@ -63,7 +63,7 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
 |---|---|---|---|
 | 25 | **Navigazione fissa** (descritta da Paolo il 4/12) | Se i tanti menu a comparsa (tasto destro sulle tessere, sottomenu di Sposta e Stato, tendine, menu della sigla e della rotellina) funzionerebbero meglio come un **menu di navigazione fisso**, sempre visibile. Paolo non è sicuro che sia meglio. | Proposta di Claude, da decidere: un prototipo con una barra o colonna fissa che raccoglie gli stessi comandi del deal o dell'azione selezionati, accanto al CRM di oggi, da confrontare sugli stessi casi (spostare un deal, cambiare stato, registrare un'azione). |
 
-## D. Fatte di recente (per orientarsi; il dettaglio è nella lista lavori)
+## E. Fatte di recente (per orientarsi; il dettaglio è nella lista lavori)
 
 - **1/12**: ricarica da Mokapen (57), matita su aziende e contatti (59), «A supporto» (60), «Vedi come» (61), azienda e contatti dalla scheda del deal (62), contatori dei codici (63).
 - **2–3/12**: modello accessi, primo tempo (64); punto Piacenza; barra «Stato del deal» in modifica; CHECK DATE.

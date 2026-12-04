@@ -6,7 +6,7 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 
 ## 0. Dove si lavora (dal 30/11/2026, decisione di Paolo)
 
-- **Il programma vive in git**: `C:\dev\crm`, repository privato `github.com/88astro88/crm-citiculture`, ramo `main`. Tutte le modifiche si fanno qui, con commit. La cartella su OneDrive (`99. SVILUPPO\99 APPLICATIVI\CRM`) **non si modifica più**: resta come archivio e per l'uso offline finché serve.
+- **Il programma vive in git**: repository privato `github.com/88astro88/crm-citiculture`, ramo `main`. Tutte le modifiche si fanno con commit. ~~La copia di lavoro è `C:\dev\crm`; la cartella su OneDrive (`99. SVILUPPO\99 APPLICATIVI\CRM`) non si modifica più~~ (superato il 4/12, decisione di Paolo): **la copia di lavoro è questa cartella** (`99. SVILUPPO\99 APPLICATIVI\CRM`), vedi §6; `C:\dev\crm` è superata.
 - **Il CRM si usa dal web**: `https://crm-citiculture.citiculture.workers.dev` (Cloudflare Workers, sotto il cancello Cloudflare Access: codice via email agli indirizzi `@citiculture.com`; poi l'accesso del CRM con Supabase).
 - **Pubblicare = mandare su GitHub**: ogni `git push` su `main` fa ripubblicare il sito da Cloudflare (`python3 strumenti/prepara_sito.py` prepara `sito/` con i soli file della versione online; `wrangler.jsonc`). Prima di mandare: le prove della parte toccata, offline e online (`GUIDA_PROVE.md` §6, §10).
 - **Con git le copie `strumenti/<file>_vNN.bak` non servono più** (§4.3): la copia di sicurezza è la storia di git. Database: migrazioni numerate in `strumenti/supabase/migrazioni/`, prima su `prova`, poi su `public`.

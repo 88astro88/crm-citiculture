@@ -2,7 +2,7 @@
 
 Documento aperto il 4/12/2026 su richiesta di Paolo: tutte le cose **decise o da costruire** del CRM, in un solo posto, con lo stato verificato sul codice e sulla lista lavori.
 
-**Due documenti, due chat:**
+**Due documenti, due chat** (Paolo, 4/12): in uno «ci si fanno le seghe mentali» su cosa il software potrebbe fare e le idee si affinano; quando un'idea è matura passa qui, nel **calendario di produzione**.
 
 | Documento | Ambito | Chi ci lavora |
 |---|---|---|
@@ -47,7 +47,6 @@ Stato al **4/12/2026 sera**.
 | # | Domanda | Note |
 |---|---|---|
 | 68 | **Deal San Luigi validi anche per il Politecnico** | Tre strade: una pipeline sola con un criterio; una copia del deal («Duplica»); una regola nuova (deal in più pipeline, oppure «vale anche per»). |
-| 25 | **«Navigazione fissa»**: cosa intendevi? | Mai descritta. Ipotesi: la barra di ricerca e navigazione ferma in cima scorrendo; la colonna delle aree sempre visibile; i filtri laterali fissi; muoversi tra deal e schede senza perdere il punto. Se invece era la scelta di quali filtri mostrare, è la voce 38. |
 | — | **«Da gestire»: azioni completate importate senza follow-up** | Domanda dell'1/12, con tre strade: gestite se dopo c'è un'altra azione; tutte gestite; lasciare così. Nel frattempo la ricarica da Mokapen dell'1/12 ha **collegato in catena** le azioni di ogni deal: ogni completata è gestita dalla successiva, quindi «Manca follow-up» resta solo sull'ultima. Da confermare se basta. |
 | — | **Domanda di collegamento quando si crea o si modifica un'azione** (all'ultima, a una dell'elenco, a tutte le precedenti) | Sospesa da Paolo il 3/12 («non sviluppare, aspetta»). Da decidere: domanda obbligatoria, oppure riquadro sempre visibile anche in modifica. |
 | — | **Import ed export** | Rimandato il 4/12. Domande già pronte: cosa si esporta (elenco filtrato in Excel, scheda del deal, copia completa, report per pipeline); cosa si importa (contatti e aziende da Excel, aggiornamenti Mokapen, punto pipeline, deal in blocco); chi lo può fare. |
@@ -55,6 +54,14 @@ Stato al **4/12/2026 sera**.
 | 73.5 | **Telefono**: tutto, consultazione più azioni rapide, o sola lettura? App installabile? Tablet? | `ADATTIVITA_E_MOBILE.md` §4. |
 | 38 / 45 | **Personalizzazione** per amministratore o utente (filtri, viste preferite) | Più avanti, dopo il resto. |
 | 21 / 28 | **Documentazione unica; eventuale client desktop** | Aperte. Il client desktop di posta è nelle ipotesi (Modulo 1). |
+
+## E. Prove (da sperimentare, non prioritarie)
+
+Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una versione a parte o dietro un interruttore, senza cambiare il CRM di tutti finché non sono decise.
+
+| # | Prova | Cosa si vuole capire | Come |
+|---|---|---|---|
+| 25 | **Navigazione fissa** (descritta da Paolo il 4/12) | Se i tanti menu a comparsa (tasto destro sulle tessere, sottomenu di Sposta e Stato, tendine, menu della sigla e della rotellina) funzionerebbero meglio come un **menu di navigazione fisso**, sempre visibile. Paolo non è sicuro che sia meglio. | Proposta di Claude, da decidere: un prototipo con una barra o colonna fissa che raccoglie gli stessi comandi del deal o dell'azione selezionati, accanto al CRM di oggi, da confrontare sugli stessi casi (spostare un deal, cambiare stato, registrare un'azione). |
 
 ## D. Fatte di recente (per orientarsi; il dettaglio è nella lista lavori)
 
@@ -65,7 +72,7 @@ Stato al **4/12/2026 sera**.
   - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
   - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
 
-## E. Non qui: nel documento delle ipotesi
+## F. Non qui: nel documento delle ipotesi
 
 Sono materia della chat degli sviluppi teorici finché Paolo non le decide:
 - client di posta (Modulo 1) e aggancio della posta al CRM oltre all'integrazione Outlook di base;

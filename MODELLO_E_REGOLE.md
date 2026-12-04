@@ -69,7 +69,7 @@ Si può fare trascinando la tessera, dalla tendina «Stato del deal», da un'azi
 | Da chiuso ad aperto (**riapertura**) | finestra «Attenzione» con motivo obbligatorio (fino a 400) | la chiusura viene tolta; Revisione «Deal riaperto dopo la vittoria» o «Deal riaperto dopo il fail» |
 | Da vinto a perso o viceversa | «Attenzione» con motivo, poi i dati della nuova chiusura | Revisione «Esito cambiato su deal chiuso» |
 | **Ritorno in Prospect** di un deal che ha già comunicazioni completate, in uscita o ricevute | «Attenzione» con motivo | Revisione «Ritorno in Prospect» |
-| **Cambio di pipeline** (sposta) | motivo obbligatorio nel modulo «Sposta» (fino a 400); si sceglie cosa il deal porta con sé (responsabile, persone a supporto, referenti) | Revisione «Cambio di pipeline»; un deal chiuso, spostato, si riapre |
+| **Cambio di pipeline** (sposta) | motivo obbligatorio nel modulo «Sposta» (fino a 400); si sceglie cosa il deal porta con sé (responsabile, persone a supporto, referenti) | Revisione «Cambio di pipeline»; ~~un deal chiuso, spostato, si riapre~~ (superato il 4/12) **dal 4/12 (Paolo): spostare un deal lo riapre, tranne se nella pipeline di arrivo lo metti Vinto, Perso o in Standby: lì sarà vinto, perso o in standby** (se era già chiuso allo stesso modo tiene motivo e cifra; altrimenti li chiede; lo standby chiede il motivo) |
 
 Principi (26/11):
 - **Niente cambi retroattivi silenziosi.** Ogni passo indietro chiede perché, e il perché resta nello storico, non modificabile.

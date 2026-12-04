@@ -588,7 +588,14 @@ function menuDeal(e, d) {
   var items = [{ icon: "open", label: "Apri deal", run: function () { scheda(d.id); } }], src = pSorg(d);
   if (ro(d)) { items.push("-", { icon: "eye", label: "Lo vedi soltanto", disabled: true, hint: "lo modifica il responsabile" }); openMenu(e, d.titolo, items); return; }
   var altre = pipNomi().filter(function (x) { return x !== src; });
-  function sub(modo) { return altre.map(function (q) { return { label: q, sub: aperteDi(q).map(function (s) { return { label: s, run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }; }) }; }); }
+  function sub(modo) { return altre.map(function (q) {
+    var v = aperteDi(q).map(function (s) { return { label: s, run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }; });
+    if (modo === "sposta") {   // 4/12 (Paolo): spostare riapre, tranne se lo metti Vinto, Perso o in Standby nella pipeline di arrivo
+      var ch = chiusiDi(q); if (ch.length) v.push("-");
+      ch.forEach(function (s) { v.push({ label: s, hint: TIPO[s] === "vinto" ? "arriva vinto" : "arriva perso", run: function () { apriSposta(d, modo, { dest: q, stato: s }); } }); });
+      v.push({ label: "Standby…", hint: "arriva in standby", run: function () { apriSposta(d, modo, { dest: q, standby: true }); } });
+    }
+    return { label: q, sub: v }; }); }
   items.push("-");
   if (altre.length) items.push({ icon: "move", label: "Sposta in un'altra pipeline", sub: sub("sposta") }, { icon: "plus", label: "Duplica in un'altra pipeline", sub: sub("duplica") });
   else items.push(puoPipeline() ? { icon: "move", label: "Nessun'altra pipeline", hint: "creane una", run: function () { apriPip(null); } } : { icon: "move", label: "Nessun'altra pipeline", disabled: true, hint: "le crea il responsabile del programma" });
@@ -1056,6 +1063,18 @@ makeDraggable(sd); $("#spX").innerHTML = icon("x");
 function contattiNoti() { var r = []; deals.forEach(function (d) { d.ct.forEach(function (c) { if (r.indexOf(c) < 0) r.push(c); }); }); return r.sort(function (a, b) { return a.localeCompare(b, "it"); }); }
 function pSorg(d) { return (S.pip && d.pl.indexOf(S.pip) >= 0) ? S.pip : d.pl[0]; }
 function aperteDi(p) { var l = defP(p).stati.filter(function (x) { return x.t === "aperto"; }).map(function (x) { return x.n; }); return l.length ? l : statiP(p); }
+function chiusiDi(p) { return defP(p).stati.filter(function (x) { return x.t === "vinto" || x.t === "perso"; }).map(function (x) { return x.n; }); }   // 4/12: Vinto e Perso della pipeline
+/* 4/12: stati che si possono scegliere spostando (aperti, poi Vinto e Perso); duplicando solo gli aperti */
+function statiSpH(p, modo, sel) { var a = aperteDi(p), c = modo === "sposta" ? chiusiDi(p) : []; return optH(a, sel) + (c.length ? '<optgroup label="Chiuso">' + optH(c, sel) + "</optgroup>" : ""); }
+function spAvviso() {   // spiega cosa succede al deal con la scelta fatta nella finestra «Sposta»
+  var o = spCtx, E = sf.elements, a = $("#spAvv"); if (!o || o.modo !== "sposta" || !a) return;
+  var d = byId(o.id), eC = esito(d, o.src), t = TIPO[E.stato.value], sb = E.standby && E.standby.checked && t === "aperto", txt;
+  if (E.standby) { E.standby.disabled = t !== "aperto"; if (t !== "aperto") E.standby.checked = false; $("#spSbW").hidden = !(E.standby.checked && t === "aperto"); }
+  if (t !== "aperto") txt = eC === t ? "Il deal resta " + (t === "vinto" ? "vinto" : "perso") + ": motivo" + (t === "vinto" ? " e cifra restano" : " resta") + " quelli registrati." : "Il deal arriva " + (t === "vinto" ? "vinto" : "perso") + ": ti chiederò il motivo" + (t === "vinto" ? " e la cifra." : ".");
+  else if (sb) txt = "Il deal arriva in standby nello stato «" + E.stato.value + "»" + (eC !== "aperto" ? ": si riapre e il motivo registrato della chiusura viene tolto." : ".");
+  else txt = eC !== "aperto" ? "Il deal è chiuso: nella nuova pipeline si riapre e il motivo (e la cifra) registrati vengono tolti." : sospeso(d) ? "Il deal è in standby: nella nuova pipeline torna attivo (spunta «In standby» per lasciarlo fermo)." : "";
+  a.textContent = txt; a.hidden = !txt;
+}
 function optH(vals, sel) { return vals.map(function (v) { return "<option" + (v === sel ? " selected" : "") + ">" + esc(v) + "</option>"; }).join(""); }
 function chkH(name, v, on) { return '<label class="chk-r"><input type="checkbox" name="' + name + '" value="' + esc(v) + '"' + (on ? " checked" : "") + "><span>" + esc(v) + "</span></label>"; }
 function spVals(name) { return [].slice.call(sf.querySelectorAll('input[name="' + name + '"]:checked')).map(function (i) { return i.value; }); }
@@ -1064,18 +1083,20 @@ function apriSposta(d, modo, pre) {
   if (!altre.length) { toast("Non c'è un'altra pipeline: creane una da «Gestisci pipeline»."); return; }
   spCtx = { id: d.id, modo: modo, src: src };
   var dup = modo === "duplica", utenti = M.utenti.map(function (u) { return u.nome; }), chiuso = esito(d, src) !== "aperto";
-  var dest0 = (pre && altre.indexOf(pre.dest) >= 0) ? pre.dest : altre[0], sOk = aperteDi(dest0), cur = st(d, src), s0 = (pre && sOk.indexOf(pre.stato) >= 0) ? pre.stato : (sOk.indexOf(cur) >= 0 ? cur : sOk[0]);
+  var dest0 = (pre && altre.indexOf(pre.dest) >= 0) ? pre.dest : altre[0], sOk = aperteDi(dest0).concat(dup ? [] : chiusiDi(dest0)), cur = st(d, src), s0 = (pre && sOk.indexOf(pre.stato) >= 0) ? pre.stato : (aperteDi(dest0).indexOf(cur) >= 0 ? cur : aperteDi(dest0)[0]);
   $("#spT").textContent = (dup ? "Duplica" : "Sposta") + " il deal in un'altra pipeline";
   sf.innerHTML = '<p class="hint">«' + esc(d.titolo) + '» · ora in <b>' + esc(src) + "</b>, stato <b>" + esc(cur) + "</b></p>" +
     (dup ? '<label>Titolo della copia<input type="text" name="titolo" value="' + esc(d.titolo) + '"></label>' : "") +
-    '<div class="due"><label>Pipeline di destinazione<select name="dest">' + optH(altre, dest0) + '</select></label><label>Stato di partenza<select name="stato">' + optH(sOk, s0) + "</select></label></div>" +
+    '<div class="due"><label>Pipeline di destinazione<select name="dest">' + optH(altre, dest0) + '</select></label><label>' + (dup ? "Stato di partenza" : "Stato nella nuova pipeline") + '<select name="stato">' + statiSpH(dest0, modo, s0) + "</select></label></div>" +
+    (!dup ? '<label class="chk-r"><input type="checkbox" name="standby"' + ((pre && pre.standby) ? " checked" : "") + '><span>In standby <span class="hint">(il deal arriva fermo, con il motivo)</span></span></label>' +
+      '<label id="spSbW"' + ((pre && pre.standby) ? "" : " hidden") + '>Motivo dello standby <span class="hint">(obbligatorio, fino a 300 caratteri)</span><textarea name="sbMot" rows="2" maxlength="300">' + esc(sospeso(d) ? sosp[d.id] : "") + "</textarea></label>" : "") +
     '<fieldset class="sp-f"><legend>Cosa si porta dietro</legend>' +
     '<label>Responsabile <span class="hint">(attuale: ' + esc(d.resp || "nessuno") + ')</span><select name="resp"><option value="">— nessuno —</option>' + optH(utenti, d.resp) + "</select></label>" +
     '<div class="sp-g"><span class="sp-l">A supporto</span><div class="sp-c">' + utenti.map(function (u) { return chkH("collab", u, d.collab.indexOf(u) >= 0); }).join("") + "</div></div>" +
     '<div class="sp-g"><span class="sp-l">Referenti (contatti)</span><div class="sp-c" id="spCt">' + (d.ct.length ? d.ct.map(function (c) { return chkH("ct", c, true); }).join("") : '<span class="hint" id="spCt0">Nessun contatto.</span>') + "</div>" +
     '<select name="ctAdd" aria-label="Aggiungi un altro contatto"><option value="">Aggiungi un altro contatto…</option>' + contattiNoti().filter(function (c) { return d.ct.indexOf(c) < 0; }).map(function (c) { return "<option>" + esc(c) + "</option>"; }).join("") + "</select></div>" +
     '<p class="hint">Azienda: ' + esc(d.az.join(", ") || "—") + (dup ? ". Le azioni, la scadenza e lo standby restano sul deal originale." : ".") + "</p></fieldset>" +
-    (!dup && chiuso ? '<p class="hint sp-av">Il deal è chiuso: nella nuova pipeline si riapre e il motivo (e la cifra) registrati vengono tolti.</p>' : "") +
+    (!dup ? '<p class="hint sp-av" id="spAvv" hidden></p>' : "") +
     (!dup ? '<label>Perché cambi pipeline? <span class="hint">(obbligatorio: resta nello storico del deal come «Revisione»)</span><textarea name="motivo" rows="3" maxlength="400" placeholder="Es.: dopo il primo contatto è emerso che interessa il corso, non il prodotto"></textarea></label>' : "") +
     '<p class="sosp-err" id="spErr" role="alert" hidden></p>' +
     '<div class="buttons"><span class="spacer"></span><button type="button" id="spAnn">Annulla</button><button type="submit" class="primary" id="spOk">' + (dup ? "Duplica" : "Sposta") + "</button></div>";
@@ -1083,11 +1104,13 @@ function apriSposta(d, modo, pre) {
     if (!CRM_ACC.puoResp(d)) sf.elements.resp.disabled = true;
     if (!CRM_ACC.gestisceTeam(d)) [].forEach.call(sf.querySelectorAll('input[name="collab"]'), function (i) { i.disabled = true; });
   }
-  sd.style.left = sd.style.top = ""; sd.classList.add("center"); openDialog(sd);
+  sd.style.left = sd.style.top = ""; sd.classList.add("center"); openDialog(sd); spAvviso();
 }
 sf.addEventListener("change", function (e) {
   var n = e.target.name, E = sf.elements;
-  if (n === "dest") { var d = byId(spCtx.id), l = aperteDi(E.dest.value), cur = st(d, spCtx.src); E.stato.innerHTML = optH(l, l.indexOf(cur) >= 0 ? cur : l[0]); }
+  if (n === "dest") { var d = byId(spCtx.id), l = aperteDi(E.dest.value), cur = st(d, spCtx.src), pr = E.stato.value, tutti = l.concat(spCtx.modo === "sposta" ? chiusiDi(E.dest.value) : []);
+    E.stato.innerHTML = statiSpH(E.dest.value, spCtx.modo, tutti.indexOf(pr) >= 0 ? pr : l.indexOf(cur) >= 0 ? cur : l[0]); }
+  if (n === "dest" || n === "stato" || n === "standby") spAvviso();   // 4/12
   if (n === "ctAdd" && e.target.value) {
     var v = e.target.value, z = $("#spCt0"); if (z) z.remove();
     $("#spCt").insertAdjacentHTML("beforeend", chkH("ct", v, true));
@@ -1103,11 +1126,8 @@ function ripFoto(d, f) {
   [[campi, "c", salvaCampi], [mod, "m", salva], [quando, "q", salvaQuando], [chius, "h", salvaChius]].forEach(function (a) { if (x[a[1]]) a[0][d.id] = x[a[1]]; else delete a[0][d.id]; a[2](); });
   applicaCampi();
 }
-sf.addEventListener("submit", function (e) {
-  e.preventDefault(); var o = spCtx; if (!o) return; var d = byId(o.id), E = sf.elements;
-  var dest = E.dest.value, stato = E.stato.value, resp = E.resp.value, collab = spVals("collab"), ct = spVals("ct");
-  if (o.modo === "sposta") {
-    var mot = (E.motivo ? E.motivo.value : "").trim(); if (!mot) { var er = $("#spErr"); er.textContent = "Spiega perché cambi pipeline: resterà nello storico del deal."; er.hidden = false; E.motivo.focus(); return; }
+/* 4/12: lo spostamento vero e proprio (dopo l'eventuale richiesta di motivo e cifra per Vinto o Perso) */
+function spEsegui(d, o, E, mot, dest, stato, resp, collab, ct, tA, sb, sbM, dati) {
     var da0 = st(d, o.src), eC = esito(d, o.src), f0 = foto(d), pl = uniq(d.pl.map(function (x) { return x === o.src ? dest : x; }));
     if (window.CRM_ACC && d.resp && resp !== d.resp && CRM_ACC.mia(d.resp)) {   // 2/12 notte: chi passa la mano spostando il deal resta collaboratore
       var ru0 = Object.assign({}, d.ruoli || {}); if (collab.indexOf(d.resp) < 0) collab.push(d.resp); ru0[d.resp] = "collaboratore"; setCampoQ(d, "ruoli", ru0); }
@@ -1115,10 +1135,23 @@ sf.addEventListener("submit", function (e) {
     setCampoQ(d, "pl", pl); setCampoQ(d, "resp", resp); setCampoQ(d, "collab", collab); setCampoQ(d, "ct", ct); salvaCampi();
     if (mod[d.id]) { delete mod[d.id][o.src]; if (!Object.keys(mod[d.id]).length) delete mod[d.id]; }
     if (quando[d.id]) { delete quando[d.id][o.src]; if (!Object.keys(quando[d.id]).length) delete quando[d.id]; }
-    forzaSt(d, dest, stato); delete chius[d.id]; salvaChius(); applicaCampi();
-    var fid = window.CRM_AZ && window.CRM_AZ.forzatura ? window.CRM_AZ.forzatura(d.id, { k: "pipeline", titolo: "Cambio di pipeline", da: "«" + o.src + "» · «" + da0 + "»", a: "«" + dest + "» · «" + stato + "»" + (eC !== "aperto" ? " (il deal era " + (eC === "vinto" ? "vinto" : "perso") + ")" : ""), motivo: mot }) : "";
+    forzaSt(d, dest, stato); if (tA === "aperto") delete chius[d.id]; else if (dati) applicaChius(d, { dati: dati }); salvaChius(); applicaCampi();
+    var sb0 = sosp[d.id], azN = dati && chius[d.id] ? chius[d.id].az : ""; if (sb) sosp[d.id] = sbM.slice(0, 300); else delete sosp[d.id]; salvaSosp(); segnaSosp(d.id);
+    var fid = window.CRM_AZ && window.CRM_AZ.forzatura ? window.CRM_AZ.forzatura(d.id, { k: "pipeline", titolo: "Cambio di pipeline", da: "«" + o.src + "» · «" + da0 + "»", a: "«" + dest + "» · «" + stato + "»" + (sb ? " in standby" : "") + (eC !== "aperto" ? " (il deal era " + (eC === "vinto" ? "vinto" : "perso") + ")" : ""), motivo: mot }) : "";
     sd.close(); disegna(); if (aperto === d.id) schedaCorpo(d);
-    toast("«" + d.titolo + "» spostato in «" + dest + "» (" + stato + ")", function () { ripFoto(d, f0); if (fid && window.CRM_AZ) window.CRM_AZ.elimina(fid); disegna(); if (aperto === d.id) schedaCorpo(d); });
+    toast("«" + d.titolo + "» spostato in «" + dest + "» (" + stato + ")", function () { ripFoto(d, f0); if (sb0 === undefined) delete sosp[d.id]; else sosp[d.id] = sb0; salvaSosp(); segnaSosp(d.id); if (azN && window.CRM_AZ) window.CRM_AZ.elimina(azN); if (fid && window.CRM_AZ) window.CRM_AZ.elimina(fid); disegna(); if (aperto === d.id) schedaCorpo(d); });
+}
+sf.addEventListener("submit", function (e) {
+  e.preventDefault(); var o = spCtx; if (!o) return; var d = byId(o.id), E = sf.elements;
+  var dest = E.dest.value, stato = E.stato.value, resp = E.resp.value, collab = spVals("collab"), ct = spVals("ct");
+  if (o.modo === "sposta") {
+    var mot = (E.motivo ? E.motivo.value : "").trim(); if (!mot) { var er = $("#spErr"); er.textContent = "Spiega perché cambi pipeline: resterà nello storico del deal."; er.hidden = false; E.motivo.focus(); return; }
+    /* 4/12 (Paolo): spostare riapre, tranne se lo metti Vinto, Perso o in Standby nella pipeline di arrivo */
+    var tA = TIPO[stato], sb = !!(E.standby && E.standby.checked && tA === "aperto"), sbM = sb ? (E.sbMot.value || "").trim() : "";
+    if (sb && !sbM) { var er2 = $("#spErr"); er2.textContent = "Scrivi il motivo dello standby."; er2.hidden = false; E.sbMot.focus(); return; }
+    var eC0 = esito(d, o.src);
+    if (tA !== "aperto" && eC0 !== tA) { chiediChiusura({ deal: d, tipo: tA, stato: stato, ok: function (dati) { if (tA === "perso") dati.nota = true; spEsegui(d, o, E, mot, dest, stato, resp, collab, ct, tA, sb, sbM, dati); } }); return; }
+    spEsegui(d, o, E, mot, dest, stato, resp, collab, ct, tA, sb, sbM, null);
   } else {
     var ts = adesso(), n = { id: nuovoId(), _nuovo: true, idm: "", titolo: (E.titolo.value || "").trim() || d.titolo, az: d.az.slice(), ct: ct, resp: resp, collab: collab, stato: stato, esito: TIPO[stato],
       origine: d.origine || "", tag: (d.tag || []).slice(), pl: [dest], creato: ts, agg: ts, fine: "", desc: d.desc || "", azioni: [], scad: "", copia_di: d.id , creato_da: window.CRM_UT ? CRM_UT.ioId() : "" };

@@ -410,3 +410,7 @@ Progetto deciso e provato da Claude in autonomia (richiesta di Paolo del 30/11: 
 `crm.js` `cardCorpo(d, p)` costruisce il corpo di ogni tessera (prima scritto due volte): `.card-h` (titolo `.card-t` + iniziali del responsabile `.card-av`, classe `vuoto` senza responsabile), `.card-s` (contatti o azienda), `.card-l` (a sinistra `.card-i` con scadenza e giorni nello stato, a destra `.card-e` con l'etichetta `etH`). Non usa più `.card-r` e `.sigla` (le regole CSS restano). `ggH` resta per gli altri usi.
 
 **Cartella di lavoro (4/12)**: la copia git è `Citiculture ROOT - CITICULTURE\99. SVILUPPO\99 APPLICATIVI\CRM`; `C:\dev\crm` è superata.
+
+### 15.10 Spostare un deal chiuso (4/12/2026, regola di Paolo)
+
+`crm.js`: `chiusiDi(p)` (stati Vinto e Perso della pipeline), `statiSpH(p, modo, sel)` (tendina degli stati della finestra «Sposta»: aperti e, solo spostando, il gruppo «Chiuso»), `spAvviso()` (riga `#spAvv` che spiega l'effetto), `spEsegui(...)` (lo spostamento, dopo l'eventuale `chiediChiusura`): stato aperto → `chius` tolto e standby tolto; Vinto/Perso → `chius` tenuto se l'esito non cambia, altrimenti scritto con `applicaChius` (il Perso registra anche la nota); casella `standby` → `sosp[id]` col motivo. L'annullamento rimette chiusura, standby e nota. Menu del tasto destro (`menuDeal`): sotto ogni pipeline di «Sposta» le voci aperte, poi Vinto, Perso, «Standby…».

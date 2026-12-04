@@ -252,6 +252,8 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
     - **Scelte secondarie da guardare** (segnalate a Paolo): Feralpi e Promotica (Brescia) messi in MILANO, potenzialmente PIACENZA; Colla S.p.A. (di Alberto, prefisso 0523) in SAN LUIGI, forse PIACENZA; Baglietto e S.I.M.A.N. (di Alberto) in SAN LUIGI, forse GENOVA; Amiu Genova e un Contship (di Paolo) in PIACENZA, forse GENOVA.
 68. **San Luigi e Politecnico** (Paolo, 4/12: «i San Luigi sono validi anche per il Politecnico, dobbiamo capire come gestirli»). Oggi un deal sta in una sola pipeline. Da decidere: scegliere una delle due con un criterio, duplicare il deal nell'altra, oppure una regola nuova (deal in più pipeline, o «vale anche per»).
 
+69. ~~**Spostare un deal chiuso senza riaprirlo** (Paolo, 4/12: «spostare un deal lo riapre tranne se lo metto come vinto, perso o in standby ALTROVE»)~~ **Fatto il 4/12**: menu «Sposta» del tasto destro con Vinto, Perso e «Standby…» sotto ogni pipeline; finestra «Sposta» con stati chiusi e casella «In standby» (motivo obbligatorio) e un avviso che dice cosa succede. `crm.js`: `chiusiDi`, `statiSpH`, `spAvviso`, `spEsegui` (copia `strumenti/crm_v8.bak`). Prova `strumenti/supabase/prova_sposta_chiuso.py` (14 controlli) OK; menu_deal, standby_scheda, standby_azione, gestisci_deal, scheda_modifica, relazioni OK.
+
 D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, barra e giorni in cima scorrendo) anche con i file di prima della modifica dell'1/12: non dipende dalla rinomina.
 ### Già fatte in questo giro (per memoria)
 - ~~Agenda a due colonne uguali (attive + Fatte), Fatte visibili di default~~

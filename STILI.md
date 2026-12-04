@@ -91,3 +91,5 @@ In `strumenti/stili/`:
 
 - Riordinare `crm.css` per argomento (oggi per strati datati, §5), con la verifica del §6 a ogni passo.
 - Le regole di forma per lo Scuro (`[data-theme="dark"] …`) sparse in `crm.css` si potrebbero raccogliere in un'unica sezione.
+
+**Aggiunta 4/12: tessere.** `crm.css` in fondo: `.card-h`, `.card-av` (cerchio delle iniziali: contorno `--c-line-strong`, fondo `--c-panel`; `.vuoto` tratteggiato), `.card-l`, `.card-i`, `.card-e`. Nessun colore nuovo: solo token del tema.

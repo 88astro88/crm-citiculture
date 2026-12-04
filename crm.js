@@ -321,8 +321,7 @@ function disegnaPipeline(l) {
     cl.forEach(function (d) {
       var mosso = mod[d.id] && mod[d.id][p] !== undefined;
       h += '<div class="block card' + (TIPO[s] === "perso" ? " perso" : "") + etC(d, p) + (mosso ? " pending" : "") + sc(d) + '"' + sTit(d) + ' draggable="true" tabindex="0" data-id="' + d.id + '" style="--c:' + "var(--c-text-3)" + '">' +
-        '<div class="card-t">' + esc(d.titolo) + '</div><div class="hint card-s">' + esc(d.ct.join(", ") || d.az.join(", ")) + '</div>' +
-        '<div class="card-r">' + "<span>" + scadH(d) + '</span>' + ggH(d, p) + '<span class="sigla">' + esc(sigla[d.resp] || "?") + "</span></div></div>";
+        cardCorpo(d, p) + "</div>";
     });
     h += "</div></div>";
   });
@@ -349,8 +348,7 @@ function disegnaBacheca(l) {
       cl.forEach(function (d) {
         var perso = esito(d, ctx()) === "perso";
         h += '<div class="block card' + (perso ? " perso" : "") + etC(d, pRif(d)) + sc(d) + '"' + sTit(d) + ' draggable="true" tabindex="0" data-id="' + d.id + '" style="--c:' + "var(--c-text-3)" + '">' +
-          '<div class="card-t">' + esc(d.titolo) + '</div><div class="hint card-s">' + esc(d.ct.join(", ") || d.az.join(", ")) + '</div>' +
-          '<div class="card-r">' + "<span>" + scadH(d) + '</span>' + ggH(d, pRif(d)) + '<span class="sigla">' + esc(sigla[d.resp] || "?") + "</span></div></div>";
+          cardCorpo(d, pRif(d)) + "</div>";
       });
       h += "</div></div>";
     });
@@ -1018,6 +1016,15 @@ function pRif(d) { var c = ctx(); return (typeof c === "string" && c && d.pl.ind
 function etD(d, p) { return window.CRM_AZ && CRM_AZ.etichettaDeal ? CRM_AZ.etichettaDeal(d.id, p) : null; }   // 29/11: etichetta del deal (regole in azioni.js)
 function etH(d, p) { var e = etD(d, p); return e ? '<span class="det ' + (e.k === "scad" ? "scaduto" : e.k === "chk" ? "chkdate" : e.k) + '" title="' + esc(e.tip || e.t) + '">' + (e.k === "chk" ? icon("calendar", "ic") : "") + esc(e.t) + "</span>" : ""; }   /* 1/12: la classe non si chiama più «scad»: i blocchi pubblicità nascondono .scad */
 function etC(d, p) { var e = etD(d, p); return e && (e.k === "vinto" || e.k === "scad" || e.k === "fermo" || e.k === "chk") ? " et-" + e.k : ""; }   // colore della tessera (perso e standby hanno già le loro classi)
+/* 4/12 (Paolo): corpo della tessera (vista Pipeline e Bacheca). In alto il titolo e, a destra, le iniziali del responsabile in un cerchio;
+   poi contatti o azienda; in basso a sinistra scadenza e giorni nello stato, a destra l'etichetta del deal allineata a destra. */
+function cardCorpo(d, p) {
+  var n = TIPO[st(d, p)] === "aperto" ? giorniStato(d, p) : null, r = d.resp ? (sigla[d.resp] || "?") : "";
+  var g = n == null ? "" : '<span class="gg' + (n >= 30 ? " vec" : "") + '" title="Nello stato da ' + n + (n === 1 ? " giorno" : " giorni") + '">' + n + " g</span>";
+  return '<div class="card-h"><div class="card-t">' + esc(d.titolo) + '</div><span class="card-av' + (r ? "" : " vuoto") + '" title="' + esc(d.resp ? "Responsabile: " + d.resp : "Senza responsabile") + '">' + esc(r || "–") + "</span></div>" +
+    '<div class="hint card-s">' + esc(d.ct.join(", ") || d.az.join(", ")) + "</div>" +
+    '<div class="card-l"><span class="card-i">' + scadH(d) + g + '</span><span class="card-e">' + etH(d, p) + "</span></div>";
+}
 function ggH(d, p) { if (TIPO[st(d, p)] !== "aperto") { var e0 = etH(d, p); return e0 ? '<span class="gg-w">' + e0 + "</span>" : ""; } var n = giorniStato(d, p); var e = etH(d, p), g = n == null ? "" : '<span class="gg' + (n >= 30 ? " vec" : "") + '" title="Nello stato da ' + n + (n === 1 ? " giorno" : " giorni") + '">' + n + " g</span>"; return '<span class="gg-w">' + g + e + "</span>"; }
 function scadTxt(d) { var g = String(d.fine || "").slice(0, 10); if (!g) return "—"; var n = Math.round((dData(OGGI) - dData(g)) / 864e5); return esc(it(g)) + (n > 0 ? ' <span class="hint">superata da ' + n + (n === 1 ? " giorno" : " giorni") + "</span>" : ""); }   // 29/11: scadenza del deal, solo data
 function obTxt(d) { var v = d.obiettivo; if (v === "" || v == null) return "—"; return "€ " + esc(Number(v).toLocaleString("it-IT")); }

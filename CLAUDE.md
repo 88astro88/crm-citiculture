@@ -75,4 +75,6 @@ Documenti di storia, da non prendere come stato attuale: `LEGGIMI.md`, `MODIFICH
 
 ## 6. Dove sta la cartella
 
+**Dal 4/12/2026 questa cartella è la copia di lavoro git** del repository GitHub `88astro88/crm-citiculture` (ramo `main`): si lavora qui, si fa commit e push da qui (il push ripubblica il sito). `C:\dev\crm` è superata. Il materiale fuori da git (copie `.bak`, copie del database in `strumenti/supabase/import/`) sta comunque qui dentro.
+
 Ramo: `Citiculture ROOT - CITICULTURE\99. SVILUPPO\99 APPLICATIVI\CRM` (sul PC «omen»: sotto `C:\Users\paolo\Citiculture\`). Da `device_bash`: `$HOME/mnt/CRM` se è collegata la sola cartella CRM, `$HOME/mnt/Citiculture ROOT - CITICULTURE/99. SVILUPPO/99 APPLICATIVI/CRM` se è collegata la radice. Lo stile di origine sta in `Desktop\calendario-unificato\stile`; i report Mokapen in `07. COMMERCIALE\02 - COMMERCIALE\CHECK CRM - PAOLO`.

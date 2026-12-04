@@ -402,3 +402,5 @@ A ogni sessione di lavoro:
 5. Copiare le idee nuove nel §15.
 6. Rilanciare le verifiche e annotare quali sono passate.
 7. (29/11) Lo stato dei lavori sta solo in `LISTA_LAVORI_CRM.md`. Se cambia un file, una funzione pubblica, un evento, una chiave salvata o una migrazione si aggiorna `ARCHITETTURA.md`; se cambia una regola di comportamento, `MODELLO_E_REGOLE.md`; se nasce o cambia una prova, `GUIDA_PROVE.md`; se nasce un documento, va aggiunto al router `CLAUDE.md`. Ciò che diventa superato si segna (barrato o riquadro «Superato», con la data), non si cancella.
+
+**Aggiunta 4/12: tessere.** Nella vista Pipeline e nella Bacheca la tessera mostra in alto il titolo e, a destra, le iniziali del responsabile in un cerchio (tratteggiato con «–» se non c'è responsabile); sotto i contatti o l'azienda; in basso a sinistra scadenza e giorni nello stato, in basso a destra l'etichetta del deal (DA FARE, IN RITARDO, CHECK DATE…) allineata a destra.

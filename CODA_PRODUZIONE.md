@@ -1,0 +1,76 @@
+# Coda di produzione del CRM
+
+Documento aperto il 4/12/2026 su richiesta di Paolo: tutte le cose **decise o da costruire** del CRM, in un solo posto, con lo stato verificato sul codice e sulla lista lavori.
+
+**Due documenti, due chat:**
+
+| Documento | Ambito | Chi ci lavora |
+|---|---|---|
+| **`CODA_PRODUZIONE.md`** (questo) | cose da costruire, correggere, decidere per costruirle | la chat di **produzione** |
+| **`IPOTESI_SVILUPPO_POSTA_E_CRM.md`** | ipotesi di sviluppo del software: posta, milestone, project management, Vivaio, report… | la chat degli **sviluppi teorici** |
+
+**Regole:**
+- Un'ipotesi passa in questa coda solo quando Paolo la decide. Nel documento delle ipotesi si segna «→ in produzione, data»; qui si aggiunge come voce nuova.
+- Il dettaglio storico di ogni voce resta in `LISTA_LAVORI_CRM.md`, con lo stesso numero.
+- I deal dubbi stanno in `CASI_DUBBI_DEAL.md`, solo nella cartella locale e fuori da git perché contiene nomi di clienti.
+- Su MEGA (`00.SKILLMASTER\CITICULTURE\CRM\`) ci sono le copie di questo documento e di quello delle ipotesi, con la data. **Gli originali sono nella cartella del CRM** (`99. SVILUPPO\99 APPLICATIVI\CRM`, copia git).
+
+Stato al **4/12/2026 sera**.
+
+---
+
+## A. In attesa di altri
+
+| # | Cosa | Stato | Prossimo passo |
+|---|---|---|---|
+| 72 | **Integrazione Outlook** (posta e calendario di ogni utente) | App «CRM Citiculture» registrata; i tre segreti sono in Supabase. Al controllo delle 17 del 4/12 su Entra c'era **solo `User.Read`**: permessi e consenso dell'amministratrice (Elena) ancora da fare. | Mandare a Elena le risposte scritte alle sue tre domande (delegato con `offline_access`; ogni utente la propria casella; indirizzo di ritorno) e l'elenco di chi deve potersi collegare. Intanto Claude può costruire tabella e funzioni su Supabase. Guida: `INTEGRAZIONE_OUTLOOK.md`. |
+
+## B. Pronte da costruire (già decise)
+
+| # | Cosa | Stato verificato |
+|---|---|---|
+| 64 | **Modello accessi, passo 8: riconciliazione e pulizia** | Il primo tempo è attivo su `public` dal 2/12. Il passo 8 è obbligatorio e ha il suo elenco nella voce 64: `utente` → `persona`; `crm-accessi` legge `utenza`; via le tabelle `utente_visibilita` e `utente_pipeline`; semplificare il controllo delle pipeline assegnate; togliere `crm_anag_c('elimina')`; prove del modello di prima. Più il tema **«responsabile senza utente»**. |
+| — | **Legami mancanti del punto Piacenza del 2/12** | Alcune azioni «superate» non sono collegate alla successiva e mostrano MANCA FOLLOW-UP (per esempio la nota Rajapack del 4/11). Si prepara l'**elenco**, si mostra a Paolo e si scrive solo dopo il suo ok. |
+| T | **Regola «Pipeline = Tutte esclude i Non assegnati»** in Agenda e nell'area Deal | 285 deal su 301 sono stati collocati il 4/12, ne restano 16 (in `CASI_DUBBI_DEAL.md`). Oggi «Tutte» li include ancora (`azioni.js`, commento «per ora»). La regola si rimette quando i 16 sono collocati. |
+| 33 | **Assegnazione forzata in importazione**: niente azioni senza data né deal senza pipeline | In parte coperta da «Da sistemare». Va messa negli strumenti di importazione: vedi «Import ed export» qui sotto. |
+| 11 | **Regole sulle anagrafiche «Avverti / Impedisci»** | Decise il 29/11, mai costruite. Vanno riviste alla luce del modello accessi del 2/12, che ha già messaggi ed eccezioni. |
+| 11 | **Uso vero di fusi e fasce orarie** degli utenti | I campi ci sono (`utente.fuso_orario`, `fascia_oraria`) e si scrivono nella finestra delle persone, ma nessuna funzione li usa: le azioni usano l'orologio del computer (`azioni.js`). |
+| 40 | **Categorie delle pipeline nell'area admin** | In parte. «Gestisci categorie» la vede solo chi ha il permesso (superadmin o gestione «tutte»), ma sta ancora nella gestione delle pipeline e non nelle Impostazioni. |
+| 36 | **Eliminare il campo Etichetta** (`tag`, «Cerca per: Etichetta», raggruppamento in Bacheca) | Si fa dopo l'ultima importazione da Mokapen, perché fino ad allora l'etichetta dice in quale pipeline va il deal. |
+| D | **Prova `barra_filtri`, controllo 3c** (Mese, barra e giorni in cima scorrendo) | Fallisce già da prima dell'1/12. Da capire se è la prova o il programma. |
+| 73.5 | **Adattività e mobile** | Capitolo aperto in `ADATTIVITA_E_MOBILE.md`. Al computer la scheda del deal resta nei margini; sul telefono esce. La segnalazione del 3/12 va riprodotta: zoom o scala di Windows? |
+| — | **Controllo a mano del sito vero** | Dopo le pubblicazioni del 2–4/12 non è mai stato verificato: modello accessi, CHECK DATE, tessere, Team, pipeline nella scheda, Salva nelle schede, touchpad. |
+| — | **Sicurezza e servizio** | Copia notturna del database; Site URL di Supabase; «Password dimenticata» da attivare. *La chiave segreta di Supabase non va revocata: deciso da Paolo il 2/12.* |
+
+## C. Da decidere prima di costruire (Paolo)
+
+| # | Domanda | Note |
+|---|---|---|
+| 68 | **Deal San Luigi validi anche per il Politecnico** | Tre strade: una pipeline sola con un criterio; una copia del deal («Duplica»); una regola nuova (deal in più pipeline, oppure «vale anche per»). |
+| 25 | **«Navigazione fissa»**: cosa intendevi? | Mai descritta. Ipotesi: la barra di ricerca e navigazione ferma in cima scorrendo; la colonna delle aree sempre visibile; i filtri laterali fissi; muoversi tra deal e schede senza perdere il punto. Se invece era la scelta di quali filtri mostrare, è la voce 38. |
+| — | **«Da gestire»: azioni completate importate senza follow-up** | Domanda dell'1/12, con tre strade: gestite se dopo c'è un'altra azione; tutte gestite; lasciare così. Nel frattempo la ricarica da Mokapen dell'1/12 ha **collegato in catena** le azioni di ogni deal: ogni completata è gestita dalla successiva, quindi «Manca follow-up» resta solo sull'ultima. Da confermare se basta. |
+| — | **Domanda di collegamento quando si crea o si modifica un'azione** (all'ultima, a una dell'elenco, a tutte le precedenti) | Sospesa da Paolo il 3/12 («non sviluppare, aspetta»). Da decidere: domanda obbligatoria, oppure riquadro sempre visibile anche in modifica. |
+| — | **Import ed export** | Rimandato il 4/12. Domande già pronte: cosa si esporta (elenco filtrato in Excel, scheda del deal, copia completa, report per pipeline); cosa si importa (contatti e aziende da Excel, aggiornamenti Mokapen, punto pipeline, deal in blocco); chi lo può fare. |
+| 72 | **Outlook**: permessi, contenuto della posta, persone fuori dal CRM, informativa | `INTEGRAZIONE_OUTLOOK.md` §4. |
+| 73.5 | **Telefono**: tutto, consultazione più azioni rapide, o sola lettura? App installabile? Tablet? | `ADATTIVITA_E_MOBILE.md` §4. |
+| 38 / 45 | **Personalizzazione** per amministratore o utente (filtri, viste preferite) | Più avanti, dopo il resto. |
+| 21 / 28 | **Documentazione unica; eventuale client desktop** | Aperte. Il client desktop di posta è nelle ipotesi (Modulo 1). |
+
+## D. Fatte di recente (per orientarsi; il dettaglio è nella lista lavori)
+
+- **1/12**: ricarica da Mokapen (57), matita su aziende e contatti (59), «A supporto» (60), «Vedi come» (61), azienda e contatti dalla scheda del deal (62), contatori dei codici (63).
+- **2–3/12**: modello accessi, primo tempo (64); punto Piacenza; barra «Stato del deal» in modifica; CHECK DATE.
+- **4/12**:
+  - tessere (65); cartella di lavoro riportata in `99 APPLICATIVI\CRM` (66);
+  - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
+  - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
+
+## E. Non qui: nel documento delle ipotesi
+
+Sono materia della chat degli sviluppi teorici finché Paolo non le decide:
+- client di posta (Modulo 1) e aggancio della posta al CRM oltre all'integrazione Outlook di base;
+- milestone tipizzate e legame azioni-stadi (Modulo 2);
+- project management (Modulo 3);
+- Vivaio (Modulo 4, voce AL: oggi c'è solo l'icona);
+- reportistica;
+- richiesta di più privilegi.

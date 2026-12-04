@@ -14,6 +14,11 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 ## 1. Da leggere sempre, prima di toccare qualcosa
 
 1. **`LISTA_LAVORI_CRM.md`**: lo stato dei lavori. È l'unico posto dove le cose da fare e i numeri sono aggiornati. Numeri = richieste di Paolo, lettere = punti di Claude, ~~barrato~~ = fatto.
+   **Dal 4/12 ci sono due documenti di sintesi, uno per chat** (decisione di Paolo):
+   - **`CODA_PRODUZIONE.md`**: cosa costruire, correggere o decidere per costruirlo. Lo usa la chat di **produzione**.
+   - **`IPOTESI_SVILUPPO_POSTA_E_CRM.md`**: ipotesi di sviluppo del software (posta, milestone, project management, Vivaio…). Lo usa la chat degli **sviluppi teorici**.
+
+   Un'ipotesi passa nella coda solo quando Paolo la decide. Le copie di entrambi stanno su MEGA in `00.SKILLMASTER\CITICULTURE\CRM\`.
 2. **Le regole di lavoro** qui sotto (§2) e **le cose da non fare mai** (§4).
 
 ## 2. Regole di lavoro di Paolo

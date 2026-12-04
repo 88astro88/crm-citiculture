@@ -10,7 +10,7 @@ un'app da far autorizzare da Outlook».
 - ID applicazione (client): `388a4c45-9e94-4940-8748-e63daa857251`
 - ID directory (tenant): `fee2ea84-e48a-4298-b528-f7316f8f734d`
 
-Da fare ancora sul portale: segreto client (§2.5, solo in Supabase), permessi (§2.6) e consenso amministratore (§2.7).
+~~Da fare ancora sul portale: segreto client (§2.5, solo in Supabase), permessi (§2.6) e consenso amministratore (§2.7).~~ (4/12) Segreto client creato; in Supabase (Edge Functions → Secrets) Paolo ha salvato `MS_CLIENT_SECRET`, `MS_CLIENT_ID`, `MS_TENANT_ID`. Da fare ancora: permessi (§2.6) e consenso amministratore (§2.7).
 
 ## 1. Come funziona, in breve
 

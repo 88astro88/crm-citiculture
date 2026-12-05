@@ -115,3 +115,16 @@ Se Microsoft chiede l'approvazione dell'amministratore, serve prima il consenso 
 **Provato col calendario vero il 5/12/2026** (Paolo, schema `collaudo`): funzioni `ms-collega` e `ms-ritorno` pubblicate dal pannello (Verify JWT spento), `collaudo` aggiunto agli schemi esposti dell'API. Primo tentativo fallito per il segreto sbagliato in Supabase (era l'ID del segreto, non il Valore: AADSTS7000215); Paolo ha creato un segreto nuovo («CRM Supabase 2») e messo il Valore in `MS_CLIENT_SECRET`. Poi: collegamento riuscito, 88 eventi copiati (da fine agosto 2026 a fine dicembre 2027, 18 di tutto il giorno, 43 occorrenze di serie), token nella cassaforte. Microsoft ha restituito come concessi anche `Mail.Read`, `Calendars.ReadWrite` e `Contacts.Read`: il consenso amministratore sui permessi del §2.6 risulta dato.
 
 **Ancora da fare**: con l'ok di Paolo, con l'ok di Paolo, migrazione 017 su `public` (dopo `copia_database.py`), commit e unione in `main`; documenti di stato dell'arte (`ARCHITETTURA`, `SCHEMA`, `VERSIONE_ONLINE`, `GUIDA_PROVE`) da riscrivere all'unione.
+
+## 6. Prossimi passi del calendario (Paolo, 5/12/2026) e cosa c'è già nel Calendario unificato
+
+Ordine di Paolo. Per ognuno, il materiale da cui partire indicato da `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` (la guida scritta dalla chat del Calendario unificato; il codice di quell'app, in `C:\Users\paolo\Desktop\calendario-unificato`, non è ancora stato letto).
+
+| # | Passo | Nel Calendario unificato |
+|---|---|---|
+| 1 | Distinguere eventi del CRM (azioni) e altri eventi | Livelli accendibili con colore per calendario, testo scuro su colori chiari; proposta: Outlook neutro con il bordo, senza confondersi coi colori di stato delle azioni (guida §3). Oggi: bordo tratteggiato e icona del calendario |
+| 2 | Inserire eventi NON CRM dal calendario del CRM | Quattro modi di modifica `full / organizer / notes / none` (guida §4.2), serie solo per occorrenza; con Graph `Calendars.ReadWrite` (già concesso) e `transactionId` contro i doppioni (§4.4) |
+| 3 | Agenda dinamica = solo task, niente eventi personali | Oggi già così nel codice (gli eventi Outlook stanno solo in Settimana e Mese); manca la spiegazione a video e nei documenti |
+| 4 | Call: link, entrare nella call | `CALL_SERVICES` (23 servizi), `unwrapLinks` (link dentro i Safe Links di Outlook), linguetta con la telecamera, `callButton` in `static/index.html`; con Graph c'è `onlineMeeting.joinUrl` (già copiato in `evento_outlook.link_call`) e la creazione di Teams con `isOnlineMeeting` (§4.5) |
+| 5 | Inviti, rifacimento, riepilogo prima di mandare | `reviewEvent`, `recapWhen`, `#recapDlg` (decisione di Paolo del 23/11, §4.3): con Graph ogni modifica a una riunione manda email da sola, quindi riepilogo sempre |
+| 6 | Sostituzioni/spostamenti tra Gmail e Outlook | `providers/google.py` (OAuth, Meet), `app.py` `transfer`, `links.py` `reconcile` (copie collegate), `LEGGIMI.md` «Spostare un evento…»; nel CRM serve impostare Outlook come «un fornitore tra altri» (guida §6) |

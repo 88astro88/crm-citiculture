@@ -72,7 +72,7 @@ Le schede qui sotto danno lo stato di ogni voce.
 
 | # | Cosa | Stato | Prossimo passo |
 |---|---|---|---|
-| 72 | **Integrazione Outlook** (posta e calendario di ogni utente) | App «CRM Citiculture» registrata; i tre segreti sono in Supabase. Al controllo delle 17 del 4/12 su Entra c'era **solo `User.Read`**: permessi e consenso dell'amministratrice (Elena) ancora da fare. | Mandare a Elena le risposte scritte alle sue tre domande (delegato con `offline_access`; ogni utente la propria casella; indirizzo di ritorno) e l'elenco di chi deve potersi collegare. Intanto Claude può costruire tabella e funzioni su Supabase. Guida: `INTEGRAZIONE_OUTLOOK.md`. |
+| 72 | **Integrazione Outlook** (posta e calendario di ogni utente) | App «CRM Citiculture» registrata; i tre segreti sono in Supabase. Al controllo delle 17 del 4/12 su Entra c'era **solo `User.Read`**: permessi e consenso dell'amministratrice (Elena) ancora da fare. | Mandare a Elena le risposte scritte alle sue tre domande (delegato con `offline_access`; ogni utente la propria casella; indirizzo di ritorno) e l'elenco di chi deve potersi collegare. Intanto Claude può costruire tabella e funzioni su Supabase. Guida: `INTEGRAZIONE_OUTLOOK.md`. **4/12 sera**: primo passo (calendario in sola lettura nelle viste Settimana e Mese) costruito sul ramo `outlook-calendario`, da provare col calendario vero di Paolo su `collaudo` (`INTEGRAZIONE_OUTLOOK.md` §5). |
 
 ## B. Pronte da costruire (già decise)
 

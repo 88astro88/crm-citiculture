@@ -825,15 +825,17 @@ function lato2() {   // 29/11: stessi filtri, nello stesso ordine, in Agenda, Se
     '<button id="az2Azz" class="ghost">Azzera filtri</button></div>';
 }
 function chip2(a) {   // Settimana e Mese: icona a sinistra, testo a sinistra: ora · prospect · pipeline · azione
+  if (a.ol) return CRM_OUTLOOK.chip(a);   // 4/12 (voce 72): evento del calendario Outlook (outlook.js), non è un'azione
   var d = a.deal ? deal(a.deal) : null, b = bk(a), ora = a.quando && !senzaOra(a) ? a.quando.slice(11, 16) + " " : "";
   var cls = ritardo(a) || ferma(a) ? "ritardo" : b === "attesa" ? "az2-att" : b === "dafare" ? "" : "fatta", tx = (d ? esc(d.titolo) : esc(etichetta(a)));
   return '<button type="button" class="ev az2-ev ' + cls + '" data-azid="' + esc(a.id) + '" title="' + esc(etichetta(a) + " · " + (d ? d.titolo + " · " + pipDi(d) : "") + (a.testo ? " · " + a.testo.slice(0, 100) : "")) + '">' + icoA(a) + "<span>" + ora + "<b>" + tx + "</b>" + (d ? " · " + esc(pipDi(d)) + " · " + esc(etichetta(a)) : "") + "</span></button>";
 }
-function senzaOra(a) { var h = a.quando ? a.quando.slice(11, 16) : ""; return !h || h === "00:00" || h === "23:00"; }   // 00:00 = solo la data; 23:00 = orario segnaposto delle vecchie azioni senza data
+function senzaOra(a) { if (a.ol) return !!a.ev.tutto; var h = a.quando ? a.quando.slice(11, 16) : ""; return !h || h === "00:00" || h === "23:00"; }   // 00:00 = solo la data; 23:00 = orario segnaposto delle vecchie azioni senza data
 function sett2(l) {   // Settimana: fasce orarie 7–23 con scorrimento; azioni impilate nella loro ora; «Senza orario» in cima, «Prima delle 7» chiusa
   var da = lun2(AZ2.ref), x0 = d2(da), x1 = d2(plus(da, 6)), ml = function (x) { return x.toLocaleDateString("it-IT", { month: "long" }); }, t0 = oggi(), n = adesso(), nowH = +n.slice(11, 13), nowM = +n.slice(14, 16), per = {}, days = [], LIM = 3;
   var tit = x0.getMonth() === x1.getMonth() ? x0.getDate() + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear() : x0.getDate() + " " + ml(x0) + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear();
   for (var i = 0; i < 7; i++) days.push(plus(da, i));
+  if (window.CRM_OUTLOOK) l = l.concat(CRM_OUTLOOK.eventi(days[0], days[6]));   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
   l.forEach(function (a) { var g = a.quando ? a.quando.slice(0, 10) : ""; if (g < days[0] || g > days[6]) return; var c = per[g] = per[g] || { s: [], p: [], h: {} };
     if (senzaOra(a)) c.s.push(a); else { var hh = +a.quando.slice(11, 13); if (hh < 7) c.p.push(a); else (c.h[hh] = c.h[hh] || []).push(a); } });
   var ordq = function (p, q) { return (p.quando || "") < (q.quando || "") ? -1 : 1; }, get = function (g, k) { return (per[g] && per[g][k] || []).slice().sort(ordq); };
@@ -856,6 +858,7 @@ function cal2(l) {
     tit = x0.getMonth() === x1.getMonth() ? x0.getDate() + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear() : x0.getDate() + " " + ml(x0) + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear();
   } else { var primo = new Date(ref.getFullYear(), ref.getMonth(), 1), ult = new Date(ref.getFullYear(), ref.getMonth() + 1, 0); da = lun2(isoD(primo)); n = Math.ceil((Math.round((ult - d2(da)) / 864e5) + 1) / 7) * 7; tit = cap2(ref.toLocaleDateString("it-IT", { month: "long", year: "numeric" })); }
   var fine = plus(da, n - 1);
+  if (window.CRM_OUTLOOK) l = l.concat(CRM_OUTLOOK.eventi(da, fine));   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
   l.forEach(function (a) { var g = a.quando ? a.quando.slice(0, 10) : ""; if (g >= da && g <= fine) { (per[g] = per[g] || []).push(a); tot++; } });
   h += '<div class="cal-bar"><button class="icon az2-fr" data-c2="prev" aria-label="Precedente">' + icon("chevL") + '</button><button data-c2="oggi">Oggi</button><button class="icon az2-fr" data-c2="next" aria-label="Successivo">' + icon("chevR") + '</button>' + filtri2() + '<h3 class="tit">' + esc(tit) + '</h3></div>';
   if (!tot) h += '<div class="hint cal-vuoto">Nessuna azione con questi filtri in questo periodo.</div>';
@@ -1056,7 +1059,8 @@ var giornoVisto = oggi();
 function tickGiorno() { if (!az2On || pdlg.open) return; if (oggi() !== giornoVisto) { giornoVisto = oggi(); AZ2.ref = oggi(); aggiornaScad(); API.ridisegna(); AZ2.vai = true; } disegna2(); }
 setInterval(tickGiorno, 60000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tickGiorno(); });
 
-window.CRM_AZ = { dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
+window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); },   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
+  dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   forzatura: creaForz, standbyScheda: standbyScheda,
   contattati: function (id) { return perDeal(id).filter(function (a) { var t = T[a.tipo]; return !a.ann && t && comm(t) && (a.dir === "out" || a.dir === "in") && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   notaFail: function (dealId, testo) { var d = deal(dealId), n = aggiungi({ tipo: "nota", dir: "", quando: adesso(), deal: dealId, ct: d ? d.ct : [], az: d ? d.az : [], testo: testo, esec: "fatta", eseguita: adesso(), deriv: "failnota" }); return n.id; },

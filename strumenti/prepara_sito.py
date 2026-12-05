@@ -8,7 +8,7 @@ import os, re, sys, shutil
 
 RADICE = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 SITO = os.path.join(RADICE, "sito")
-FILE = ["config.js", "db.js", "accessi.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "crm.css", "crm-colori.css",
+FILE = ["config.js", "db.js", "accessi.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "crm.css", "crm-colori.css",
         "stile/stile-paolo.js", "stile/stile-paolo.css"]
 PARTI = ["crm_dati.js", "stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js"]
 

@@ -66,6 +66,8 @@ if os.environ.get("CRM_ONLINE"):
                     elif f in ("crm_deal_altri", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]
                     elif f == "crm_cestino_ripristini": r = c.run("select coalesce(json_agg(x), '[]') from crm_cestino_ripristini() x")[0][0]
                     elif f in ("crm_collega_utente", "crm_ultima_altrui"): r = c.run("select %s()" % f)[0][0]
+                    elif f == "crm_outlook_stato": r = c.run("select crm_outlook_stato()")[0][0]   # 4/12 (voce 72): calendario Outlook
+                    elif f == "crm_outlook_eventi": r = c.run("select crm_outlook_eventi(cast(:a as date), cast(:b as date))", a=corpo.get("p_da"), b=corpo.get("p_a"))[0][0]
                     else: raise Exception("funzione non prevista: " + f)
                     if f == "crm_salva": c.run("release savepoint q")
                     else: c.run("rollback to savepoint q")

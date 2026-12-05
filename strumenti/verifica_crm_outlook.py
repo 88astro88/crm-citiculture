@@ -1,0 +1,65 @@
+# Verifica: eventi del calendario Outlook nelle viste Settimana e Mese (4/12/2026, voce 72, primo passo: sola lettura).
+# Pagina offline (CRM.html) con un CRM_DB finto che risponde come il database (crm_outlook_stato, crm_outlook_eventi) e come la
+# funzione «ms-collega»; poi si carica il vero outlook.js. Nessuna rete, nessun Microsoft.
+import sys, os, json
+from playwright.sync_api import sync_playwright
+root = sys.argv[1]; ERR = []; OK = []; J = json.dumps
+def chk(n, v): OK.append((n, bool(v)))
+FINTO = """(function(){
+  var p=function(n){return ('0'+n).slice(-2)}, d=function(k){var x=new Date();x.setDate(x.getDate()+k);return x.getFullYear()+'-'+p(x.getMonth()+1)+'-'+p(x.getDate())};
+  var oggi=d(0), dom=d(1), mese=d(35);
+  window.__chiamate=[]; window.__aperti=[]; window.open=function(u){window.__aperti.push(u)};
+  window.__stato={collegato:true,email:'paolo@citiculture.it',sincronizzato_il:new Date().toISOString()};
+  window.__ev=[
+    {id:'e1',titolo:'OL riunione',inizio:oggi+' 10:00',fine:oggi+' 11:00',tutto:false,web:'https://outlook.office.com/e1'},
+    {id:'e2',titolo:'OL ferie',inizio:oggi+' 00:00',fine:dom+' 00:00',tutto:true,web:'https://outlook.office.com/e2'},
+    {id:'e3',titolo:'OL sera',inizio:oggi+' 23:00',fine:oggi+' 23:30',tutto:false},
+    {id:'e4',titolo:'',privato:true,inizio:oggi+' 15:00',fine:oggi+' 16:00',tutto:false},
+    {id:'e5',titolo:'OL lontano',inizio:mese+' 09:00',fine:mese+' 10:00',tutto:false}];
+  window.CRM_DB={schema:'prova',solaLettura:false,
+    rpc:function(n,a){window.__chiamate.push(n);return Promise.resolve(n==='crm_outlook_stato'?window.__stato:n==='crm_outlook_eventi'?window.__ev:null)},
+    funzione:function(n,c){window.__chiamate.push(n+':'+c.azione+(c.forza?':forza':''));return Promise.resolve(c.azione==='sincronizza'?{ok:true,collegato:true,saltato:!c.forza,eventi:5}:{ok:true})}};
+  window.__oggi=oggi;
+})()"""
+with sync_playwright() as p:
+    b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1500, "height": 900})
+    pg.on("pageerror", lambda e: ERR.append(str(e)))
+    pg.goto("file://" + root + "/CRM.html?utente=PA"); pg.wait_for_timeout(800)
+    pg.click("#rAzioni"); pg.click("#bAz2S"); pg.wait_for_timeout(300)
+    n0 = pg.evaluate("document.querySelector('#az2Conta').textContent")
+    pg.evaluate(FINTO); pg.add_script_tag(path=os.path.join(root, "outlook.js")); pg.wait_for_timeout(500)
+    oggi = pg.evaluate("window.__oggi")
+    cella = lambda sel: pg.evaluate("(function(s){return [].map.call(document.querySelectorAll(s+' .ol-ev'),function(x){return x.textContent})})(%s)" % J(sel))
+    chk("1 Settimana: la riunione delle 10 nella fascia delle 10 di oggi", any("OL riunione" in t for t in cella('#vAz2 .wk-c[data-g="%s"][data-hh="10"]' % oggi)))
+    chk("2 evento di tutto il giorno in «Senza orario»", any("OL ferie" in t for t in cella('#vAz2 .wk-cs[data-g="%s"]' % oggi)))
+    chk("3 evento delle 23 nella fascia delle 23, non in «Senza orario»", any("OL sera" in t for t in cella('#vAz2 .wk-c[data-g="%s"][data-hh="23"]' % oggi)) and not any("OL sera" in t for t in cella('#vAz2 .wk-cs')))
+    chk("4 evento senza titolo e privato: «Privato»", any("Privato" in t for t in cella('#vAz2 .wk-c[data-g="%s"][data-hh="15"]' % oggi)))
+    chk("5 il conteggio delle azioni non cambia", pg.evaluate("document.querySelector('#az2Conta').textContent") == n0)
+    chk("6 gli eventi sono riquadri distinti (ol-ev) e non azioni (niente data-azid)", pg.evaluate("[].every.call(document.querySelectorAll('#vAz2 .ol-ev'),function(x){return !x.dataset.azid})") and pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") >= 4)
+    pg.click('#vAz2 .ol-ev[data-olid="e1"]'); pg.wait_for_timeout(300)
+    chk("7 clic: apre l'evento in Outlook, non il pannello azione", pg.evaluate("window.__aperti[0]") == "https://outlook.office.com/e1" and not pg.evaluate("!!document.querySelector('#azP[open]')"))
+    pg.click('#vAz2 .ol-ev[data-olid="e3"]'); pg.wait_for_timeout(200)
+    chk("8 clic su un evento senza indirizzo: non succede niente", pg.evaluate("window.__aperti.length") == 1 and not pg.evaluate("!!document.querySelector('#azP[open]')"))
+    pg.click("#bAz2M"); pg.wait_for_timeout(300)
+    chk("9 Mese: gli eventi di oggi nel giorno di oggi", pg.evaluate("document.querySelectorAll('#vAz2 .giorno[data-g=\"%s\"] .ol-ev').length" % oggi) >= 1)
+    pg.click("#bAz2A"); pg.wait_for_timeout(300)
+    chk("10 Agenda: nessun evento Outlook (è la lista di lavoro)", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
+    chk("11 all'avvio: stato, eventi, sincronizzazione (senza forzare)", pg.evaluate("window.__chiamate.slice(0,3).join(',')") == "crm_outlook_stato,crm_outlook_eventi,ms-collega:sincronizza")
+    # menu della sigla
+    pg.click("#rIo"); pg.wait_for_timeout(300)
+    chk("12 menu della sigla: voce «Outlook» con l'account", pg.evaluate("[].some.call(document.querySelectorAll('.ctx button'),function(b){return /Outlook/.test(b.textContent)&&/paolo@citiculture/.test(b.textContent)})"))
+    pg.keyboard.press("Escape")
+    pg.evaluate("CRM_OUTLOOK.sincronizza(true)"); pg.wait_for_timeout(300)
+    chk("13 «Aggiorna ora» forza la sincronizzazione", "ms-collega:sincronizza:forza" in pg.evaluate("window.__chiamate"))
+    # scollegato: la voce diventa «Collega Outlook» e gli eventi spariscono
+    pg.evaluate("(function(){window.CRM_DB.funzione=function(n,c){window.__chiamate.push(n+':'+c.azione);return Promise.resolve({ok:true})}})()")
+    pg.evaluate("CRM_OUTLOOK.voce().sub.filter(function(x){return x.label==='Scollega'})[0].run()"); pg.wait_for_timeout(300)
+    pg.click("#bAz2S"); pg.wait_for_timeout(300)
+    chk("14 scollegato: niente eventi nelle viste", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
+    chk("15 scollegato: la voce è «Collega Outlook»", pg.evaluate("CRM_OUTLOOK.voce().label") == "Collega Outlook")
+    chk("16 nessun errore nella pagina", not ERR)
+    b.close()
+F = [n for n, v in OK if not v]
+for n, v in OK: print(("OK  " if v else "NO  ") + n)
+if ERR: print("ERRORI:", ERR)
+print("FALLITI:", F)

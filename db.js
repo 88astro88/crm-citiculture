@@ -24,7 +24,7 @@ var KA = "crm_auth", KS = "crm_sessione";
 var VC = (function () { var v = ""; try { v = new URLSearchParams(location.search).get("vedicome") || ""; } catch (e) {} return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : ""; })();
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
-var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js"];
+var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js"];   /* 4/12: outlook.js = calendario Outlook (voce 72) */
 /* 2/12 (voce 64): se il database ha il modello nuovo degli accessi (migrazioni 013-015) si carica anche accessi.js, prima di utenti.js */
 var ACC = null;
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */
@@ -765,7 +765,7 @@ function avvia() {
 
 window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: !!VC, vediCome: VC, _costruisci: costruisci,
   /* 2/12 (voce 64): per accessi.js */
-  attendiSalvataggio: attendiSalvataggio, salvaAcc: salvaAcc, rpc: rpc, idDi: function (t, k) { return (ID[t] || {})[k] || null; }, ricarica: function () { statoSalva("altri"); },
+  attendiSalvataggio: attendiSalvataggio, salvaAcc: salvaAcc, rpc: rpc, funzione: funzione,   /* 4/12: funzione per outlook.js (voce 72) */ idDi: function (t, k) { return (ID[t] || {})[k] || null; }, ricarica: function () { statoSalva("altri"); },
   /* per le prove: stato del salvataggio e salvataggio immediato */
   salvataggio: function () { return { salvati: salvati, inSospeso: inSospeso(), bloccato: SV.bloccato, inCorso: SV.inCorso }; },
   salvaOra: function () { clearTimeout(SV.timer); SV.timer = 0; salva(); }, _codici: function () { return Object.assign({}, CODICI); }, _righe: function () { return righe(); }, _differenze: function () { return differenze(BASE, righe()); } };

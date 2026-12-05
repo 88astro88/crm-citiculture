@@ -89,3 +89,29 @@ Fatto questo, l'app esiste ed è autorizzata. Il resto, cioè funzioni, tabella 
    - oppure finiscono in una lista «da valutare».
 4. **Privacy.** Va scritta un'informativa interna per i colleghi: cosa legge il CRM, cosa conserva, come si scollega.
 5. **Tenant.** Se qualcuno usa un Outlook personale, non Microsoft 365 di Citiculture, al punto 2.3 serve l'opzione «account in qualsiasi directory e account Microsoft personali».
+
+## 5. Primo passo costruito: il calendario in sola lettura (4/12/2026 sera, ramo `outlook-calendario`)
+
+Richiesta di Paolo: «proviamo a ficcarci dentro il calendario di Microsoft del superadmin; senza modificare l'aspetto della vista calendario del CRM, connettiamolo in modo che mostri anche gli eventi del mio calendario». Segue la proposta di `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` (un solo calendario: l'area Azioni, con Outlook come livello in più; prima la sola lettura).
+
+**Cosa c'è** (sul ramo, non in `main`, nessun commit):
+- **Migrazione 017** (`017_outlook_calendario.sql`), applicata su `prova` e `collaudo`, **non** su `public`:
+  - `collegamento_microsoft`: chi ha collegato Outlook; il refresh token sta **cifrato nella cassaforte di Supabase (Vault)**, qui solo il suo codice;
+  - `accesso_microsoft_in_corso`: il «biglietto» (state + PKCE) tra il clic e il ritorno da Microsoft;
+  - `evento_outlook`: copia degli eventi, visibile **solo al proprietario**;
+  - funzioni `crm_ms_*` riservate alle funzioni dei server (rifiutano la pagina), `crm_outlook_stato()` e `crm_outlook_eventi(da, a)` per la pagina.
+- **Funzioni su Supabase** (da pubblicare dal pannello, «Verify JWT» spento): `ms-collega` (collega, sincronizza, scollega) e `ms-ritorno` (l'URI di ritorno registrato). Permessi chiesti a Microsoft: `openid profile email offline_access User.Read Calendars.Read` (solo lettura del calendario; la posta no).
+- **Pagina**: `outlook.js` (solo versione online), voce «Collega Outlook» / «Outlook» nel menu della sigla (per ora solo il superamministratore). Gli eventi compaiono in **Settimana e Mese** accanto alle azioni, come riquadri neutri col bordo tratteggiato; un clic li apre in Outlook sul web. Non sono azioni: niente pannello, conteggi, filtri; non compaiono in Agenda.
+- **Sincronizzazione**: all'apertura del CRM (al massimo ogni 5 minuti) e poi ogni 15 minuti a pagina aperta, da 3 mesi fa a 12 mesi avanti. Il giro automatico a CRM chiuso (cron) non c'è ancora: il database non ha `pg_cron`.
+
+**Provato**: funzioni del database su `prova` e `collaudo` (token non leggibile dalla pagina, solo i propri eventi, ore giuste d'inverno, d'estate e al cambio d'ora, scollega che svuota la cassaforte); `verifica_crm_outlook.py` (16 controlli, con un database finto); prove offline e online dell'area Azioni, dei menu e degli accessi.
+
+**Per provarlo col calendario vero (Paolo)**:
+1. Supabase → Edge Functions → creare `ms-collega` e `ms-ritorno` incollando `supabase/functions/<nome>/index.ts`, con «Verify JWT» spento.
+2. Supabase → Project Settings → Data API → «Exposed schemas»: aggiungere `collaudo` (è lo schema delle prove che ha il tuo account).
+3. Aprire il CRM del ramo in locale su `collaudo`, «Collega Outlook» dal menu della sigla, entrare con l'account Microsoft.
+Se Microsoft chiede l'approvazione dell'amministratore, serve prima il consenso di Elena per `Calendars.Read` (§2.7).
+
+**Provato col calendario vero il 5/12/2026** (Paolo, schema `collaudo`): funzioni `ms-collega` e `ms-ritorno` pubblicate dal pannello (Verify JWT spento), `collaudo` aggiunto agli schemi esposti dell'API. Primo tentativo fallito per il segreto sbagliato in Supabase (era l'ID del segreto, non il Valore: AADSTS7000215); Paolo ha creato un segreto nuovo («CRM Supabase 2») e messo il Valore in `MS_CLIENT_SECRET`. Poi: collegamento riuscito, 88 eventi copiati (da fine agosto 2026 a fine dicembre 2027, 18 di tutto il giorno, 43 occorrenze di serie), token nella cassaforte. Microsoft ha restituito come concessi anche `Mail.Read`, `Calendars.ReadWrite` e `Contacts.Read`: il consenso amministratore sui permessi del §2.6 risulta dato.
+
+**Ancora da fare**: con l'ok di Paolo, con l'ok di Paolo, migrazione 017 su `public` (dopo `copia_database.py`), commit e unione in `main`; documenti di stato dell'arte (`ARCHITETTURA`, `SCHEMA`, `VERSIONE_ONLINE`, `GUIDA_PROVE`) da riscrivere all'unione.

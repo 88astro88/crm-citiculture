@@ -15,7 +15,7 @@
 var DB = window.CRM_DB; if (!DB || !DB.rpc || !DB.funzione) return;
 var ST = { collegato: false, pronto: false }, EV = [], PERDAY = null, TIMER = 0, OCCUPATO = false;
 /* 6/12 (Paolo): selettore «Solo task / Tutti gli impegni» nella barra dell'area Azioni; di partenza «Solo task»; la scelta resta in questo browser.
-   L'Agenda task contiene solo task: lì il selettore è fermo su «Solo task». */
+   L'Agenda task contiene solo task: lì il selettore non c'è (Paolo, 6/12: «leva lo switch da agenda»). */
 var KM = "crm_outlook_modo", MODO = (function () { try { return localStorage.getItem(KM) === "tutti" ? "tutti" : "task"; } catch (e) { return "task"; } })();
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 function pad(n) { return ("0" + n).slice(-2); }
@@ -27,8 +27,8 @@ function avviso(m) { if (typeof toast === "function") toast(m); }
 var css = document.createElement("style");
 css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1.5px solid var(--c-accent);border-radius:999px;flex:none}" +
   "#vAz2 .ol-sel button{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;border:0;border-radius:999px;background:transparent;color:var(--c-text-2,inherit);cursor:pointer}" +
-  "#vAz2 .ol-sel button:not([disabled]):not([aria-pressed=true]):hover{background:var(--c-sunken)}#vAz2 .ol-sel button[aria-pressed=true]{background:var(--c-accent);color:var(--c-on-accent,#fff)}" +
-  "#vAz2 .ol-sel button[disabled]{opacity:.45;cursor:default}#vAz2 .ol-sel .sh{display:none}" +
+  "#vAz2 .ol-sel button:not([aria-pressed=true]):hover{background:var(--c-sunken)}#vAz2 .ol-sel button[aria-pressed=true]{background:var(--c-accent);color:var(--c-on-accent,#fff)}" +
+  "#vAz2 .ol-sel .sh{display:none}" +
   /* con il selettore la barra ha bisogno di più spazio: le scritte (degli interruttori e del selettore) si accorciano prima che in crm.css */
   "@container (max-width: 1340px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
   "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
@@ -62,14 +62,14 @@ document.addEventListener("click", function (ev) {
 });
 
 function selettore(vista) {   // HTML del selettore per la barra dell'area Azioni (vuoto se Outlook non è collegato)
-  if (!ST.collegato || DB.solaLettura) return "";
-  var ag = vista === "ag", m = ag ? "task" : MODO;
-  var b = function (k, lg, sh, tip, off) { return '<button type="button" data-olmodo="' + k + '" aria-pressed="' + (m === k) + '" title="' + esc(tip) + '"' + (off ? " disabled" : "") + '><span class="lg">' + lg + '</span><span class="sh">' + sh + "</span></button>"; };
+  if (!ST.collegato || DB.solaLettura || vista === "ag") return "";
+  var m = MODO;
+  var b = function (k, lg, sh, tip) { return '<button type="button" data-olmodo="' + k + '" aria-pressed="' + (m === k) + '" title="' + esc(tip) + '"><span class="lg">' + lg + '</span><span class="sh">' + sh + "</span></button>"; };
   return '<span class="ol-sel" role="group" aria-label="Cosa mostrare nel calendario">' + b("task", "Solo task", "Task", "Solo le azioni del CRM") +
-    b("tutti", "Tutti gli impegni", "Tutto", ag ? "L'Agenda task mostra solo i task: gli impegni si vedono in Settimana e Mese" : "Anche gli appuntamenti del tuo calendario Outlook", ag) + "</span>";
+    b("tutti", "Tutti gli impegni", "Tutto", "Anche gli appuntamenti del tuo calendario Outlook") + "</span>";
 }
 document.addEventListener("click", function (ev) {
-  var b = ev.target.closest && ev.target.closest("[data-olmodo]"); if (!b || b.disabled) return;
+  var b = ev.target.closest && ev.target.closest("[data-olmodo]"); if (!b) return;
   MODO = b.dataset.olmodo === "tutti" ? "tutti" : "task"; try { localStorage.setItem(KM, MODO); } catch (e) {}
   ridisegna();
 });

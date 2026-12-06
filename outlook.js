@@ -14,6 +14,9 @@
 "use strict";
 var DB = window.CRM_DB; if (!DB || !DB.rpc || !DB.funzione) return;
 var ST = { collegato: false, pronto: false }, EV = [], PERDAY = null, TIMER = 0, OCCUPATO = false;
+/* 6/12 (Paolo): selettore «Solo task / Tutti gli impegni» nella barra dell'area Azioni; di partenza «Solo task»; la scelta resta in questo browser.
+   L'Agenda task contiene solo task: lì il selettore è fermo su «Solo task». */
+var KM = "crm_outlook_modo", MODO = (function () { try { return localStorage.getItem(KM) === "tutti" ? "tutti" : "task"; } catch (e) { return "task"; } })();
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 function pad(n) { return ("0" + n).slice(-2); }
 function isoD(x) { return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()); }
@@ -22,7 +25,14 @@ function ridisegna() { if (window.CRM_AZ && CRM_AZ.ridisegna) CRM_AZ.ridisegna()
 function avviso(m) { if (typeof toast === "function") toast(m); }
 
 var css = document.createElement("style");
-css.textContent = ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
+css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1.5px solid var(--c-accent);border-radius:999px;flex:none}" +
+  "#vAz2 .ol-sel button{display:inline-flex;align-items:center;gap:6px;padding:3px 12px;font-size:12.5px;font-weight:600;white-space:nowrap;border:0;border-radius:999px;background:transparent;color:var(--c-text-2,inherit);cursor:pointer}" +
+  "#vAz2 .ol-sel button:not([disabled]):not([aria-pressed=true]):hover{background:var(--c-sunken)}#vAz2 .ol-sel button[aria-pressed=true]{background:var(--c-accent);color:var(--c-on-accent,#fff)}" +
+  "#vAz2 .ol-sel button[disabled]{opacity:.45;cursor:default}#vAz2 .ol-sel .sh{display:none}" +
+  /* con il selettore la barra ha bisogno di più spazio: le scritte (degli interruttori e del selettore) si accorciano prima che in crm.css */
+  "@container (max-width: 1340px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
+  "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
+  ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
   ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}";
 document.head.appendChild(css);
 
@@ -36,7 +46,7 @@ function indicizza() {
   });
 }
 function eventi(da, a) {   // elementi Outlook tra due giorni (compresi), nella forma che usano Settimana e Mese
-  if (!ST.collegato || !EV.length) return [];
+  if (!ST.collegato || !EV.length || MODO !== "tutti") return [];
   if (!PERDAY) indicizza();
   var l = []; for (var g = da, n = 0; g <= a && n < 62; g = plus(g, 1), n++) if (PERDAY[g]) l = l.concat(PERDAY[g]);
   return l;
@@ -49,6 +59,19 @@ function chip(x) {
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest && ev.target.closest("[data-olid]"); if (!b) return;
   var e = EV.filter(function (x) { return x.id === b.dataset.olid; })[0]; if (e && e.web) window.open(e.web, "_blank", "noopener");
+});
+
+function selettore(vista) {   // HTML del selettore per la barra dell'area Azioni (vuoto se Outlook non è collegato)
+  if (!ST.collegato || DB.solaLettura) return "";
+  var ag = vista === "ag", m = ag ? "task" : MODO;
+  var b = function (k, lg, sh, tip, off) { return '<button type="button" data-olmodo="' + k + '" aria-pressed="' + (m === k) + '" title="' + esc(tip) + '"' + (off ? " disabled" : "") + '><span class="lg">' + lg + '</span><span class="sh">' + sh + "</span></button>"; };
+  return '<span class="ol-sel" role="group" aria-label="Cosa mostrare nel calendario">' + b("task", "Solo task", "Task", "Solo le azioni del CRM") +
+    b("tutti", "Tutti gli impegni", "Tutto", ag ? "L'Agenda task mostra solo i task: gli impegni si vedono in Settimana e Mese" : "Anche gli appuntamenti del tuo calendario Outlook", ag) + "</span>";
+}
+document.addEventListener("click", function (ev) {
+  var b = ev.target.closest && ev.target.closest("[data-olmodo]"); if (!b || b.disabled) return;
+  MODO = b.dataset.olmodo === "tutti" ? "tutti" : "task"; try { localStorage.setItem(KM, MODO); } catch (e) {}
+  ridisegna();
 });
 
 /* dati */
@@ -87,7 +110,7 @@ function voce() {   // voce del menu della sigla (utenti.js)
     "-", { label: "Scollega", danger: true, run: scollega }] };
 }
 
-window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 if (DB.solaLettura) return;
@@ -99,6 +122,7 @@ if (DB.solaLettura) return;
 })();
 leggiStato().then(function (s) {
   if (!s.collegato) return;
+  ridisegna();   // il selettore compare appena si sa che Outlook è collegato
   return leggiEventi().then(function () { return sincronizza(false); });
 }).catch(function () { ST = { collegato: false, pronto: false }; });   // database senza la migrazione 017: Outlook semplicemente non c'è
 TIMER = setInterval(function () { sincronizza(false); }, 15 * 60e3);

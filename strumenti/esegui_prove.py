@@ -96,7 +96,7 @@ ATTESI = {
    ("nessun errore (chiaro e scuro)", lambda r: all(t["errori"] == [] for t in r))]),
  "azioni2": (j1, [
    ("scheda chiusa al cambio vista", lambda r: r["scheda_chiusa_al_cambio_vista"] is True),
-   ("tre viste", lambda r: r["viste"] == ["Agenda", "Settimana", "Mese"]),
+   ("tre viste", lambda r: r["viste"] == ["Agenda task", "Settimana", "Mese"]),
    ("area Azioni completa", lambda r: all(r["area"])),
    ("Agenda: due colonne e righe a tutta larghezza", lambda r: r["agenda_colonne"][0].startswith("Da gestire") and r["agenda_colonne"][1].startswith("Gestite") and r["riga_a_tutta_larghezza"] is True and r["agenda_giorno"] is True),
    ("oggi in cima, senza raggruppamento", lambda r: r["oggi_in_cima"][1] is True and r["senza_raggruppa"] is True),

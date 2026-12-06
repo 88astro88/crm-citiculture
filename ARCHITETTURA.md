@@ -73,7 +73,7 @@ I blocchi `<script>` in fondo a `CRM.html` devono restare esattamente quelli att
 - **Barra laterale** `<aside>`: titolo `#titolo` con il pulsante `#nuovaPip` («+ Pipeline»); `#dati` (nascosto, riassunto dei dati); `#anagSide` (filtri di Contatti e Aziende, scritto da `anag.js`); `#azSide2` (filtri dell'area Azioni, scritto da `azioni.js`); per i deal il selettore di vista `#vista` (`#bElenco`, `#bPipeline`, `#bBacheca`), «Visualizza per» `#grp` (`#g1`, `#g2`), filtri `#chkList`, «Azzera filtri» `#azz`; in fondo il tema `#tema`.
 - **Tre aree di lavoro** (`<main>`), una visibile alla volta:
   - Deal (senza id): barra con `#menuToggle`, selettore della pipeline `#amb`, ingranaggio `#gestPip`, ricerca `#fQ` con «Cerca per» `#fScope` e conteggio `#conta`, tacche `#tacche`, navigazione tra le colonne `#navCol` (`#stile`, `#navInizio`, `#navSx`, `#navDx`), «Nuovo deal» `#nuovo`; nastro `#nastro`; viste `#vElenco`, `#vPipeline`, `#vBacheca`; barra in basso `#bar` («solo in questo browser», con `#azzMod`; nascosta online).
-  - Azioni `#mAz2`: `#menuToggle4`, ricerca `#az2Q` con `#az2Scope` e `#az2Conta`, viste `#bAz2A` (Agenda), `#bAz2S` (Settimana), `#bAz2M` (Mese), «Azione» `#az2Nuovo`, vista `#vAz2`.
+  - Azioni `#mAz2`: `#menuToggle4`, ricerca `#az2Q` con `#az2Scope` e `#az2Conta`, viste `#bAz2A` («Agenda task», icona con il fulmine), `#bAz2S` (Settimana), `#bAz2M` (Mese), «Azione» `#az2Nuovo`, vista `#vAz2`.
   - Contatti e Aziende `#mAnag`: `#menuToggle2`, ricerca `#aQ` con `#aConta`, `#aNuovo`, vista `#vAnag`.
 - **Elementi creati dal codice**: l'avviso in basso `.toast` e i menu `.ctx` (`stile-paolo.js`); la freccia della scheda `.freccia` (`crm.js`); il pulsante Salva della scheda anagrafica `#anagSalva` (`anag.js`); online la schermata di accesso e attesa `#dbV`, l'avviso di salvataggio `#dbSola` e la barra «Vedi come» `#dbVC` (`db.js`).
 
@@ -261,10 +261,11 @@ Vedi §9.
 | Stato | `ST` (risposta di `crm_outlook_stato`: collegato, email, ultimo aggiornamento, errore), `EV` (eventi da `crm_outlook_eventi`, ora di Roma «aaaa-mm-gg hh:mm»), `PERDAY` (indice per giorno) |
 | Viste | `indicizza` (un elemento per giorno per gli eventi di tutto il giorno su più giorni), `eventi(da, a)` (elementi `{ol: true, id, quando, ev}` per Settimana e Mese), `chip` (pulsante `.ev.ol-ev` con `data-olid`, bordo tratteggiato da un `<style>` aggiunto dal file); un clic apre `link_web` in una scheda nuova |
 | Dati | `leggiStato`, `leggiEventi` (da 3 mesi prima a 12 mesi dopo), `sincronizza(forza)` (funzione dei server `ms-collega`, azione `sincronizza`), `collega` (va alla pagina di accesso Microsoft), `scollega` |
+| Selettore | `MODO` (`task` o `tutti`, chiave `crm_outlook_modo`), `selettore(vista)`: HTML del selettore «Solo task / Tutti gli impegni» che `filtri2` mette in fondo alla barra (vuoto se Outlook non è collegato; in Agenda fermo su «Solo task»); clic su `data-olmodo` → salva e ridisegna. `eventi()` dà eventi solo con `tutti`. Il `<style>` del file accorcia prima le scritte della barra quando c'è il selettore (`@container` 1340 e 1045 px, `:has(.ol-sel)`) |
 | Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js` per il superamministratore) |
 | Avvio | messaggio al ritorno da Microsoft (`?outlook=collegato` o `errore&motivo=…`, poi tolti dall'indirizzo); stato, eventi, sincronizzazione; di nuovo ogni 15 minuti. In «Vedi come» non parte |
 
-Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, menu dell'azione o trascinamento; non entrano nei conteggi né nei filtri; l'Agenda non li mostra.
+Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, menu dell'azione o trascinamento; non entrano nei conteggi né nei filtri; l'Agenda task non li mostra.
 
 ## 5. Oggetti pubblici `window.CRM_…`
 
@@ -424,11 +425,13 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `CRM_CONFIG` | `config.js` | `{url, chiavePubblica, schema, recuperoPassword}` |
 | `CRM_PIPECD` | `db.js`, `crm.js` (`nuovaPipCd`) | `{nome pipeline: codice di chi l'ha creata}` |
 
-### 5.9 `CRM_OUTLOOK` (`outlook.js`, 5 voci, solo online)
+### 5.9 `CRM_OUTLOOK` (`outlook.js`, 7 voci, solo online)
 
 | Voce | Cosa fa |
 |---|---|
-| `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese. |
+| `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese (vuoto con «Solo task»). |
+| `selettore(vista)` | HTML del selettore «Solo task / Tutti gli impegni» per la barra dell'area Azioni. |
+| `modo()` | `task` o `tutti`. |
 | `chip(x)` | Il riquadro di un evento. |
 | `voce()` | La voce del menu della sigla (`null` in «Vedi come»). |
 | `stato()` | Stato del collegamento e numero di eventi. |
@@ -476,6 +479,7 @@ Ogni lettura e scrittura è protetta da `try/catch`. Le chiavi marcate «dato» 
 | `crm_menu` | preferenza | `crm.js` | `aperto` o `chiuso` |
 | `crm_ordcol` | preferenza | `crm.js` | `{campo: [chiavi…]}`: ordine delle colonne della Bacheca |
 | `crm_area` | preferenza | `anag.js`, `azioni.js`, `utenti.js` | Ultima area: `deal`, `azioni`, `ct`, `az` |
+| `crm_outlook_modo` | preferenza | `outlook.js` (solo online) | `tutti` o `task`; assente = `task` |
 | `crm_az2` | preferenza | `azioni.js` | `{vista, m, fut, vis, fs, v3}`; `vista` si scrive ma non si rilegge (l'area si apre su Agenda) |
 | `tema` | preferenza | `stile-paolo.js` (letta anche dallo script in testa a `CRM.html`) | `light`, `sabbia`, `salvia`, `dark`; assente = segue il sistema operativo |
 | `crm_auth` | accesso | `db.js` | Sessione di Supabase: `{access_token, refresh_token, expires_at, email}` |
@@ -661,7 +665,7 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `anag.js` | 412 |
 | `accessi.js` | 361 |
 | `dasistemare.js` | 109 |
-| `outlook.js` | 105 |
+| `outlook.js` | 129 |
 | `stile/stile-paolo.js` | 293 |
 | `config.js` | 13 |
 | `crm_dati.js` | 1 |
@@ -670,7 +674,7 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `crm-colori.css` | 39 |
 | `CRM.html` | 225 |
 | `CRM_online.html` | 221 |
-| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5497 |
+| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5521 |
 
 **Altri numeri**
 
@@ -678,11 +682,11 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 |---|---|
 | Prove della pagina `strumenti/verifica_crm_*.py` | 56 |
 | Prove del database e della pagina online `strumenti/supabase/prova_*.py` | 17 |
-| Chiavi `localStorage` in uso | 34: 24 dati, 9 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
+| Chiavi `localStorage` in uso | 35: 24 dati, 10 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
 | Chiavi `sessionStorage` | 2 |
 | Chiavi tenute in memoria online (`db.js`, `DATI`) | 25 |
 | Finestre `<dialog>` | 23: 19 in `CRM.html`, 4 create da `accessi.js` |
-| Voci degli oggetti pubblici | 177: `CRM_API` 32, `CRM_AZ` 31, `CRM_ANAG` 21, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 5 |
+| Voci degli oggetti pubblici | 179: `CRM_API` 32, `CRM_AZ` 31, `CRM_ANAG` 21, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 7 |
 | Tabelle lette da `db.js` | 25, più 5 o 6 del modello delle utenze |
 | Tipi di azione | 15 (14 scelti a mano, più la Revisione) |
 | Sistemazioni dei dati con segno | 11 (`seedCat`, `attivati`, `crm_split_v1`, `crm_ut_v2`, `crm_azdata_v1…v7`) |

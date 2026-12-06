@@ -29,6 +29,11 @@ with sync_playwright() as p:
     n0 = pg.evaluate("document.querySelector('#az2Conta').textContent")
     pg.evaluate(FINTO); pg.add_script_tag(path=os.path.join(root, "outlook.js")); pg.wait_for_timeout(500)
     oggi = pg.evaluate("window.__oggi")
+    sel = lambda: pg.evaluate("[].map.call(document.querySelectorAll('#vAz2 .ol-sel button'),function(b){return [b.dataset.olmodo,b.getAttribute('aria-pressed'),b.disabled]})")
+    chk("0a selettore nella barra, di partenza «Solo task»", sel() == [["task", "true", False], ["tutti", "false", False]])
+    chk("0b con «Solo task» nessun impegno nelle viste", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
+    pg.click('#vAz2 [data-olmodo="tutti"]'); pg.wait_for_timeout(300)
+    chk("0c «Tutti gli impegni» acceso e ricordato", sel()[1][1] == "true" and pg.evaluate("localStorage.getItem('crm_outlook_modo')") == "tutti")
     cella = lambda sel: pg.evaluate("(function(s){return [].map.call(document.querySelectorAll(s+' .ol-ev'),function(x){return x.textContent})})(%s)" % J(sel))
     chk("1 Settimana: la riunione delle 10 nella fascia delle 10 di oggi", any("OL riunione" in t for t in cella('#vAz2 .wk-c[data-g="%s"][data-hh="10"]' % oggi)))
     chk("2 evento di tutto il giorno in «Senza orario»", any("OL ferie" in t for t in cella('#vAz2 .wk-cs[data-g="%s"]' % oggi)))
@@ -44,6 +49,8 @@ with sync_playwright() as p:
     chk("9 Mese: gli eventi di oggi nel giorno di oggi", pg.evaluate("document.querySelectorAll('#vAz2 .giorno[data-g=\"%s\"] .ol-ev').length" % oggi) >= 1)
     pg.click("#bAz2A"); pg.wait_for_timeout(300)
     chk("10 Agenda: nessun evento Outlook (è la lista di lavoro)", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
+    chk("10b Agenda: selettore fermo su «Solo task», «Tutti gli impegni» spento", sel() == [["task", "true", False], ["tutti", "false", True]])
+    chk("10c il pulsante si chiama «Agenda task» e ha il fulmine", pg.evaluate("document.querySelector('#bAz2A').textContent.trim()") == "Agenda task" and pg.evaluate("document.querySelector('#bAz2A svg').innerHTML.indexOf('M13 2L4 14')>=0"))
     chk("11 all'avvio: stato, eventi, sincronizzazione (senza forzare)", pg.evaluate("window.__chiamate.slice(0,3).join(',')") == "crm_outlook_stato,crm_outlook_eventi,ms-collega:sincronizza")
     # menu della sigla
     pg.click("#rIo"); pg.wait_for_timeout(300)
@@ -57,6 +64,7 @@ with sync_playwright() as p:
     pg.click("#bAz2S"); pg.wait_for_timeout(300)
     chk("14 scollegato: niente eventi nelle viste", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
     chk("15 scollegato: la voce è «Collega Outlook»", pg.evaluate("CRM_OUTLOOK.voce().label") == "Collega Outlook")
+    chk("15b scollegato: niente selettore", sel() == [])
     chk("16 nessun errore nella pagina", not ERR)
     b.close()
 F = [n for n, v in OK if not v]

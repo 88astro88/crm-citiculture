@@ -1,6 +1,6 @@
 # CRM Citiculture — architettura del codice
 
-> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 6/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–017), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
 
 Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le loro funzioni, gli oggetti pubblici, gli eventi, i dati salvati nel browser, le sistemazioni dei dati, `db.js`. Altrove: cosa vede chi usa il CRM in `DOCUMENTO_GENERALE_CRM.md`; le regole in `MODELLO_E_REGOLE.md`; il database in `SCHEMA.md`; Cloudflare, pubblicazione e script in `VERSIONE_ONLINE.md`; fogli di stile in `STILI.md`; prove in `GUIDA_PROVE.md`.
 
@@ -32,11 +32,12 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `anag.js` | Aree Contatti e Aziende: schede ricavate dai nomi scritti nei deal più le modifiche, legami azienda–contatto. Espone `CRM_ANAG`. |
 | `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni. Espone `CRM_DS`. |
+| `outlook.js` | Solo online: calendario Outlook in sola lettura. Voce «Collega Outlook» / «Outlook» nel menu della sigla (solo superamministratore), eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
 | `crm.css` | Componenti propri del CRM, livelli delle finestre che non sono a 50. Mappa in `STILI.md`. |
 
-Gli strumenti (`strumenti/`), le prove e la funzione dei server `supabase/functions/crm-accessi` sono descritti in `VERSIONE_ONLINE.md` e `GUIDA_PROVE.md`.
+Gli strumenti (`strumenti/`), le prove e le funzioni dei server `supabase/functions/` (`crm-accessi`, `ms-collega`, `ms-ritorno`) sono descritti in `VERSIONE_ONLINE.md` e `GUIDA_PROVE.md`.
 
 ### 2.2 Ordine di caricamento
 
@@ -49,7 +50,7 @@ Gli strumenti (`strumenti/`), le prove e la funzione dei server `supabase/functi
 
 1. Fogli di stile come offline.
 2. In fondo al corpo: `config.js` → `db.js`.
-3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js`.
+3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js`.
 
 **Dipendenze**
 
@@ -60,6 +61,7 @@ Gli strumenti (`strumenti/`), le prove e la funzione dei server `supabase/functi
 | `anag.js`, `azioni.js` | `CRM_API` | si fermano subito (`if (!API) return;`) |
 | `dasistemare.js` | `CRM_API`, `CRM_AZ`, `CRM_UT` | si ferma subito |
 | `accessi.js` | `CRM_DB.acc` | si ferma subito |
+| `outlook.js` | `CRM_DB.rpc`, `CRM_DB.funzione`; per ridisegnare `CRM_AZ.ridisegna` | senza `CRM_DB` si ferma subito; se il database non ha la migrazione 017 non mostra niente |
 
 I blocchi `<script>` in fondo a `CRM.html` devono restare esattamente quelli attesi da `prepara_sito.py` e `genera_online.py` (lista `PARTI`): se cambiano, i due script si fermano con un errore.
 
@@ -239,7 +241,7 @@ Aziende e contatti nascono dai nomi scritti nei deal (`sync`); la chiave `k` di 
 | Anteprima nella scheda del deal | `ordAsc`, `ordDesc`, `mini`, `blocco` |
 | Pannello azione (`#azP`) | `PN`, `pdlg`, `opts`, `tipiOpt`, `ctDeal`, `ctAz`, `ctUltimo`, `ctInit`, `ctRender`, `ctValori`, `apriPannello`, `apriForm`, `titolo`, `autoEs`, `rendiL`, `inModulo`, `istSnap`, `sporco`, `modAgg`, `chiudiPannello`, `applicaVista`, `riempiStato`, `rendiR`, `icoT`, `etTipo`, `tipoCtl`, `chiudiTipo`, `apriTipo`, `valori`, `agg`, `salvaForm` |
 | Nuovo contatto e nuova azienda al volo | `ncDisegna`, `ncLeggi`, `apriNuovoContatto`, `apriNuovaAzienda`, `naChiudi` |
-| Area Azioni | `az2On`, `AZ2` (`crm_az2`), `salva2`, `d2`, `lun2`, `cap2`, `col2`, `colAg`, `bk`, `pf`, `ftOk`, `lista2`, `testoCerca2`, `filtri2`, `lato2`, `chip2`, `senzaOra`, `sett2` (Settimana), `cal2` (Mese), `ag2` (Agenda), `oraSett`, `oggiAgenda`, `giornoVai`, `disegna2`, `vista2`, `chiudiFdd`, `dzPulisci`, `riapri` (trascinamento) |
+| Area Azioni (gli eventi Outlook entrano in `sett2` e `cal2` da `CRM_OUTLOOK.eventi`, `chip2` e `senzaOra` li riconoscono da `a.ol`) | `az2On`, `AZ2` (`crm_az2`), `salva2`, `d2`, `lun2`, `cap2`, `col2`, `colAg`, `bk`, `pf`, `ftOk`, `lista2`, `testoCerca2`, `filtri2`, `lato2`, `chip2`, `senzaOra`, `sett2` (Settimana), `cal2` (Mese), `ag2` (Agenda), `oraSett`, `oggiAgenda`, `giornoVai`, `disegna2`, `vista2`, `chiudiFdd`, `dzPulisci`, `riapri` (trascinamento) |
 | Risposte e fail (`#rsD`) | `tipiIn`, `contatto`, `prossimoDi`, `optStati`, `apriRisposta` |
 | Cambio area e orologio | `dettaglioAz`, `mostra2` (`crm_area`), `tickGiorno` (ogni minuto e al ritorno sulla finestra) |
 | Fine file | `CRM_AZ`, sistemazioni `crm_azdata_v1…v7` (§8), `aggiornaScad()` e primo ridisegno |
@@ -251,6 +253,18 @@ Aziende e contatti nascono dai nomi scritti nei deal (`sync`); la chiave `k` di 
 ### 4.8 `db.js`
 
 Vedi §9.
+
+### 4.9 `outlook.js` (solo online)
+
+| Tema | Funzioni e dati |
+|---|---|
+| Stato | `ST` (risposta di `crm_outlook_stato`: collegato, email, ultimo aggiornamento, errore), `EV` (eventi da `crm_outlook_eventi`, ora di Roma «aaaa-mm-gg hh:mm»), `PERDAY` (indice per giorno) |
+| Viste | `indicizza` (un elemento per giorno per gli eventi di tutto il giorno su più giorni), `eventi(da, a)` (elementi `{ol: true, id, quando, ev}` per Settimana e Mese), `chip` (pulsante `.ev.ol-ev` con `data-olid`, bordo tratteggiato da un `<style>` aggiunto dal file); un clic apre `link_web` in una scheda nuova |
+| Dati | `leggiStato`, `leggiEventi` (da 3 mesi prima a 12 mesi dopo), `sincronizza(forza)` (funzione dei server `ms-collega`, azione `sincronizza`), `collega` (va alla pagina di accesso Microsoft), `scollega` |
+| Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js` per il superamministratore) |
+| Avvio | messaggio al ritorno da Microsoft (`?outlook=collegato` o `errore&motivo=…`, poi tolti dall'indirizzo); stato, eventi, sincronizzazione; di nuovo ogni 15 minuti. In «Vedi come» non parte |
+
+Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, menu dell'azione o trascinamento; non entrano nei conteggi né nei filtri; l'Agenda non li mostra.
 
 ## 5. Oggetti pubblici `window.CRM_…`
 
@@ -291,10 +305,11 @@ Vedi §9.
 | `aggiungiAlDeal(id, campo, nome)` | Aggiunge un contatto (`ct`) o un'azienda (`az`). |
 | `rischeda()` | Ridisegna la scheda aperta. |
 
-### 5.2 `CRM_AZ` (`azioni.js`, 30 voci)
+### 5.2 `CRM_AZ` (`azioni.js`, 31 voci)
 
 | Voce | Cosa fa |
 |---|---|
+| `ridisegna()` | Ridisegna l'area Azioni se è aperta (per `outlook.js`). |
 | `dealBar(id)` | La tendina «Stato del deal» (HTML). |
 | `gestisci(id, scelta)` | Applica `aperta`, `stb`, `vinto` o `perso` all'intero deal. |
 | `manca(id)`, `gestita(id)`, `inAttesa(id)` | Stati calcolati di un'azione. |
@@ -362,7 +377,7 @@ Vedi §9.
 
 `apri()` (apre la finestra, se permesso), `conta()` (elementi da sistemare), `gruppi()` (`{pip, resp, data}`).
 
-### 5.6 `CRM_DB` (`db.js`, 21 voci, solo online)
+### 5.6 `CRM_DB` (`db.js`, 22 voci, solo online)
 
 | Voce | Cosa fa |
 |---|---|
@@ -375,6 +390,7 @@ Vedi §9.
 | `attendiSalvataggio()` | Promessa: fine dei salvataggi in corso. |
 | `salvaAcc(ops)` | Scritture di `accessi.js` (utenze, messaggi, eccezioni) in una `crm_salva` a sé. |
 | `rpc(nome, arg)` | Chiama una funzione del database. |
+| `funzione(nome, corpo)` | Chiama una funzione dei server di Supabase (`/functions/v1/`) con l'accesso di chi è entrato. |
 | `idDi(t, chiave)` | Id del database di una riga della pagina. |
 | `ricarica()` | Mostra l'avviso «clic per ricaricare». |
 | `altri` | `{az, ct}`: deal non visibili per nome di azienda e contatto. |
@@ -407,6 +423,16 @@ Vedi §9.
 | `CRM_DATI` | `crm_dati.js` offline, `db.js` online | `{meta: {dati_al, fonte, stati, stato_tipo, pipelines, utenti, generato}, deals}` |
 | `CRM_CONFIG` | `config.js` | `{url, chiavePubblica, schema, recuperoPassword}` |
 | `CRM_PIPECD` | `db.js`, `crm.js` (`nuovaPipCd`) | `{nome pipeline: codice di chi l'ha creata}` |
+
+### 5.9 `CRM_OUTLOOK` (`outlook.js`, 5 voci, solo online)
+
+| Voce | Cosa fa |
+|---|---|
+| `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese. |
+| `chip(x)` | Il riquadro di un evento. |
+| `voce()` | La voce del menu della sigla (`null` in «Vedi come»). |
+| `stato()` | Stato del collegamento e numero di eventi. |
+| `sincronizza(forza)` | Rilegge il calendario da Microsoft. |
 
 ## 6. Eventi
 
@@ -622,19 +648,20 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 10. Colori, spazi e tempi nel CSS: con i token dello stile (`STILI.md`).
 11. Una funzione pubblica, un evento, una chiave salvata o una sistemazione dei dati nuovi si scrivono in questo documento.
 
-## 13. Misure (4/12/2026)
+## 13. Misure (6/12/2026)
 
 **Righe dei file** (`wc -l`)
 
 | File | Righe |
 |---|---|
 | `crm.js` | 1811 |
-| `azioni.js` | 1112 |
+| `azioni.js` | 1116 |
 | `db.js` | 775 |
-| `utenti.js` | 514 |
+| `utenti.js` | 515 |
 | `anag.js` | 412 |
 | `accessi.js` | 361 |
 | `dasistemare.js` | 109 |
+| `outlook.js` | 105 |
 | `stile/stile-paolo.js` | 293 |
 | `config.js` | 13 |
 | `crm_dati.js` | 1 |
@@ -643,19 +670,19 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `crm-colori.css` | 39 |
 | `CRM.html` | 225 |
 | `CRM_online.html` | 221 |
-| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5387 |
+| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5497 |
 
 **Altri numeri**
 
 | Cosa | Quanti |
 |---|---|
-| Prove della pagina `strumenti/verifica_crm_*.py` | 55 |
+| Prove della pagina `strumenti/verifica_crm_*.py` | 56 |
 | Prove del database e della pagina online `strumenti/supabase/prova_*.py` | 17 |
 | Chiavi `localStorage` in uso | 34: 24 dati, 9 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
 | Chiavi `sessionStorage` | 2 |
 | Chiavi tenute in memoria online (`db.js`, `DATI`) | 25 |
 | Finestre `<dialog>` | 23: 19 in `CRM.html`, 4 create da `accessi.js` |
-| Voci degli oggetti pubblici | 170: `CRM_API` 32, `CRM_AZ` 30, `CRM_ANAG` 21, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 21, `CRM_ACC` 28 |
+| Voci degli oggetti pubblici | 177: `CRM_API` 32, `CRM_AZ` 31, `CRM_ANAG` 21, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 5 |
 | Tabelle lette da `db.js` | 25, più 5 o 6 del modello delle utenze |
 | Tipi di azione | 15 (14 scelti a mano, più la Revisione) |
 | Sistemazioni dei dati con segno | 11 (`seedCat`, `attivati`, `crm_split_v1`, `crm_ut_v2`, `crm_azdata_v1…v7`) |

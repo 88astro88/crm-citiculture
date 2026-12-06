@@ -1,6 +1,6 @@
 # SCHEMA.md — il database del CRM
 
-> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 6/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–017), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
 
 Database: Postgres su Supabase, schema `public`. Le tabelle vere sono quelle create dalle migrazioni in `strumenti/supabase/migrazioni/` (§7): in caso di dubbio fanno fede loro. I numeri di righe sono quelli del 4/12/2026.
 
@@ -59,7 +59,10 @@ Altri documenti: le regole che il database applica, spiegate per chi usa il CRM,
 | Sistema | `registro` | 2026 | Chi ha fatto cosa |
 | | `import_lotto` | 2 | Importazioni eseguite |
 | | `import_mappa` | 2400 | Corrispondenza tra id esterni e righe del database |
-| | `schema_migrazione` | 16 | Migrazioni applicate |
+| | `schema_migrazione` | 17 | Migrazioni applicate |
+| Outlook | `collegamento_microsoft` | 0 | Chi ha collegato il proprio calendario Microsoft 365 (il token sta nella cassaforte Vault) |
+| | `accesso_microsoft_in_corso` | 0 | Biglietto tra «Collega Outlook» e il ritorno da Microsoft |
+| | `evento_outlook` | 0 | Copia degli eventi del calendario di ciascuno |
 
 Azioni per tipo al 4/12: nota 646, email 15, Revisione (`forz`) 4, messaggio LinkedIn 3, telefonata 1, meeting 1, messaggio Instagram 1.
 
@@ -325,6 +328,16 @@ Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge 
 | `import_mappa` | `fonte`, `tabella`, `id_esterno`, `record_id`, `lotto_id` | Riconosce un record già importato (es. `id_esterno` = `mokapen:<id>`) |
 | `schema_migrazione` | `numero`, `nome`, `applicata_il` | La crea e la scrive `applica_migrazioni.py`; nessuna regola: dalla pagina non si legge |
 
+### 3.7 Calendario Outlook (migrazione 017)
+
+| Tabella | Campi | Note |
+|---|---|---|
+| `collegamento_microsoft` | `auth_id` (chiave: account di accesso), `email_microsoft`, `nome_microsoft`, `segreto_id` (codice del refresh token in `vault.secrets`), `permessi`, `collegato_il`, `sincronizzato_il`, `tentato_il`, `errore` | Il refresh token non sta nella tabella: sta cifrato nella cassaforte di Supabase (Vault), con nome `crm_ms_<schema>_<auth_id>` |
+| `accesso_microsoft_in_corso` | `stato` (lo «state» mandato a Microsoft, con lo schema davanti), `auth_id`, `verifica` (PKCE), `ritorno`, `creato_il` | Vale una volta sola e per 15 minuti; quelli di più di un'ora si cancellano |
+| `evento_outlook` | `auth_id` + `id` (chiave), `ical_uid`, `titolo`, `inizio`, `fine`, `tutto_il_giorno`, `luogo`, `privato`, `mostra_come`, `organizzatore`, `link_web`, `link_call`, `serie`, `aggiornato_il` | Copia degli eventi da 3 mesi prima a 12 mesi dopo (occorrenze delle serie comprese, annullati esclusi); a ogni giro si sostituiscono tutti quelli della finestra |
+
+Le tre tabelle sono legate all'account (`auth_id`), non alla persona: ognuno collega e vede solo il proprio calendario. Non hanno `crm_registra` (il registro non le segue).
+
 ## 4. Funzioni del database
 
 Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, così possono leggere tutto per decidere); fanno eccezione `crm_salva` (gira con i diritti di chi è entrato, quindi valgono le regole), `crm_tocca`, `crm_registro_immutabile`, `crm_appena_creato`, `crm_lv`. Le funzioni che usano la pagina e le regole sono riservate a chi è entrato (ruolo `authenticated`), salvo dove detto.
@@ -343,6 +356,9 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 | `crm_svuota_cestino()` | Cancella per sempre deal, azioni, aziende e contatti eliminati, con ciò che vi è legato; resta il registro | Pagina, solo superamministratore |
 | `crm_accesso_impostato(email, auth, da, creato)` | Collega l'account creato o aggiornato all'utenza con quell'email e lo scrive nel registro | Solo funzione dei server `crm-accessi` (chiave di servizio) |
 | `crm_applica_preset(utenza, preset)` | Scrive gli interruttori di un preset | Migrazione 014, script delle prove (`db.py`); non chiamabile dalla pagina |
+| `crm_outlook_stato()` | Stato del proprio collegamento a Outlook (collegato, email, nome, ultimo aggiornamento, errore); mai il token | Pagina (`outlook.js`) |
+| `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON | Pagina (`outlook.js`) |
+| `crm_ms_salva_collegamento`, `crm_ms_token`, `crm_ms_esito`, `crm_ms_salva_eventi`, `crm_ms_scollega` | Salvano e leggono il token nella cassaforte, registrano l'esito di un giro, sostituiscono gli eventi di una finestra (orari di Roma convertiti), scollegano | Solo funzioni dei server `ms-collega` e `ms-ritorno`: rifiutano chiunque non abbia il ruolo di servizio (`crm_ms_solo_servizio`) |
 
 ### 4.2 Chi sta usando il CRM
 
@@ -439,6 +455,8 @@ L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola
 | `import_lotto`, `import_mappa` | Superamministratore | Nessuno dalla pagina (gli script) |
 | `azione_tipo` | Tutti | Nessuno |
 | `schema_migrazione` | Nessuno (nessuna regola) | Nessuno |
+| `collegamento_microsoft`, `evento_outlook` | Solo il proprietario (`auth_id = auth.uid()`) | Nessuno dalla pagina (le funzioni dei server) |
+| `accesso_microsoft_in_corso` | Nessuno (nessuna regola) | Nessuno dalla pagina |
 
 ### 5.6 Interruttori del profilo che il database non applica
 
@@ -475,7 +493,7 @@ L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola
 | `pipeline_nuova` | `pipeline` | Pipeline nuova (non speciale): chi la crea la riceve in `gestisce`; le utenze con pipeline assegnate e A2 la ricevono al loro livello |
 | `pipeline_accesso_controlla` | `pipeline_accesso` | Solo il superamministratore riduce o toglie un'assegnazione data da lui; gli altri allargano, non restringono; compila `dato_da`, `dato_da_super`, `dato_il` |
 | `azienda_elimina`, `contatto_elimina` | `azienda`, `contatto` | Eliminazione nel cestino secondo C4 (o appena creata da sé) |
-| `crm_vedi_come_sola_lettura` | tutte tranne `schema_migrazione` (36) | In «Vedi come» ogni scrittura è rifiutata |
+| `crm_vedi_come_sola_lettura` | tutte tranne `schema_migrazione` (39) | In «Vedi come» ogni scrittura è rifiutata |
 
 Vincoli rimandati alla fine della transazione (non trigger, stesso effetto): un solo recapito principale per tipo e per scheda, una sola azienda principale per contatto (migrazione 016).
 
@@ -501,6 +519,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 014 | `014_conversione_accessi.sql` | 2/12 | Conversione dei dati al modello nuovo degli accessi (utenze, persone gestite, pipeline assegnate) |
 | 015 | `015_regole_accessi.sql` | 2/12 | Livelli, parete dei ruoli, regole e trigger del modello nuovo; eccezioni, veto, messaggi; `crm_svuota_cestino`; `crm_deal_altri` svuotata |
 | 016 | `016_principale_a_fine_salvataggio.sql` | 4/12 | «Un solo principale» (recapiti, azienda del contatto) controllato alla fine del salvataggio |
+| 017 | `017_outlook_calendario.sql` | 6/12 (su `prova` e `collaudo` il 4/12) | Calendario Outlook: `collegamento_microsoft`, `accesso_microsoft_in_corso`, `evento_outlook`, funzioni `crm_ms_*` e `crm_outlook_*` |
 
 Le funzioni riscritte più volte valgono nell'ultima versione: per le regole di oggi conta la 015.
 

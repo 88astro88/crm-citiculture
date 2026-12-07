@@ -37,12 +37,12 @@ Stato al **4/12/2026 sera**.
 |---|---|---|---|---|
 | 1 | Correzione | — | Controllo a mano del sito vero | Dopo le pubblicazioni del 2–4/12 nessuno l'ha guardato. |
 | 1 | Correzione | — | Legami mancanti del punto Piacenza (elenco da mostrare a Paolo) | Ci sono azioni che mostrano MANCA FOLLOW-UP per errore. |
-| 1 | Miglioramento | 72 | Outlook: costruire la parte su Supabase mentre si aspetta il consenso di Elena | Può andare avanti in parallelo all'attesa. |
+| ~~1~~ | ~~Miglioramento~~ | 72 | ~~Outlook: costruire la parte su Supabase mentre si aspetta il consenso di Elena~~ **Fatto il 6/12**: consenso dato, calendario in sola lettura in produzione. Prossimi passi 1–7 in `LISTA_LAVORI_CRM.md` voce 72 e `INTEGRAZIONE_OUTLOOK.md` §6 (il 3 è fatto). | |
 | 1 | Miglioramento | — | Copia notturna del database | Oggi la copia si fa a mano, prima delle operazioni grosse. |
 | 1 (proposta) | Correzione | 63 | Chiedere a Caterina se tra le 8:30 e le 15 dell'1/12 ha visto «NON SALVATO» | Se sì, ha perso dati da rifare. |
-| 1 (proposta) | Miglioramento | 72 | Rispondere per scritto alle tre domande di Elena, con l'elenco di chi deve potersi collegare a Outlook | Senza risposta l'app resta ferma. |
+| ~~1 (proposta)~~ | ~~Miglioramento~~ | 72 | ~~Rispondere per scritto alle tre domande di Elena, con l'elenco di chi deve potersi collegare a Outlook~~ **Superato il 6/12**: consenso dato. | |
 | 2 | Correzione | T | 16 deal «Non assegnati», poi la regola «Pipeline = Tutte esclude i Non assegnati» | Chiude il lavoro del 4/12. |
-| 2 | Correzione | D | Prova `barra_filtri`, controllo 3c | Da capire se sbaglia la prova o il programma. |
+| 2 | Correzione | D | Prova `barra_filtri`, controllo 3c: ~~da capire se sbaglia la prova o il programma~~ (6/12: fallisce anche in `main`, è un difetto) | Nel Mese barra e giorni della settimana non restano in cima scorrendo. |
 | 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
 | 2 | Miglioramento | 64 | Modello accessi, passo 8: riconciliazione e pulizia | Obbligatorio, ma «dopo qualche giorno di uso vero». |
 | 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
@@ -72,7 +72,7 @@ Le schede qui sotto danno lo stato di ogni voce.
 
 | # | Cosa | Stato | Prossimo passo |
 |---|---|---|---|
-| 72 | **Integrazione Outlook** (posta e calendario di ogni utente) | App «CRM Citiculture» registrata; i tre segreti sono in Supabase. Al controllo delle 17 del 4/12 su Entra c'era **solo `User.Read`**: permessi e consenso dell'amministratrice (Elena) ancora da fare. | Mandare a Elena le risposte scritte alle sue tre domande (delegato con `offline_access`; ogni utente la propria casella; indirizzo di ritorno) e l'elenco di chi deve potersi collegare. Intanto Claude può costruire tabella e funzioni su Supabase. Guida: `INTEGRAZIONE_OUTLOOK.md`. **4/12 sera**: primo passo (calendario in sola lettura nelle viste Settimana e Mese) costruito sul ramo `outlook-calendario`, da provare col calendario vero di Paolo su `collaudo` (`INTEGRAZIONE_OUTLOOK.md` §5). |
+| 72 | **Integrazione Outlook** (posta e calendario di ogni utente) | App «CRM Citiculture» registrata; i tre segreti sono in Supabase. Al controllo delle 17 del 4/12 su Entra c'era **solo `User.Read`**: permessi e consenso dell'amministratrice (Elena) ancora da fare. | Mandare a Elena le risposte scritte alle sue tre domande (delegato con `offline_access`; ogni utente la propria casella; indirizzo di ritorno) e l'elenco di chi deve potersi collegare. Intanto Claude può costruire tabella e funzioni su Supabase. Guida: `INTEGRAZIONE_OUTLOOK.md`. **4/12 sera**: primo passo (calendario in sola lettura nelle viste Settimana e Mese) costruito sul ramo `outlook-calendario`, ~~da provare col calendario vero di Paolo su `collaudo`~~ (`INTEGRAZIONE_OUTLOOK.md` §5). ~~Al controllo delle 17 del 4/12 … solo `User.Read`~~ **Superato il 6/12**: consenso dell'amministratrice dato; migrazione 017 su `public`, funzioni pubblicate, calendario in sola lettura in produzione (Settimana e Mese, selettore «Solo task / Tutti gli impegni», «Agenda task» solo task). Prossimi passi 1–7: `LISTA_LAVORI_CRM.md` voce 72 e `INTEGRAZIONE_OUTLOOK.md` §6 (il 3 è fatto). |
 
 ## B. Pronte da costruire (già decise)
 
@@ -120,6 +120,7 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
   - tessere (65); cartella di lavoro riportata in `99 APPLICATIVI\CRM` (66);
   - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
   - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
+- **7/12**: azioni completate nel passato (74), segnalazione di Caterina: corretto il rimbalzo dei due avvisi che impediva di salvare una nuova azione passata già completata; «Segna come completata» su un'azione passata tiene la sua data («No, completata oggi» per portarla ad adesso); la data di registrazione resta a parte.
 
 ## F. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
 

@@ -151,10 +151,16 @@ function ferma(a) {
 }
 function servSeguito(a) { return !!a && a.dir !== "in" && a.tipo !== "forz" && !a.ann && a.esec !== "fatta" && !!a.deal && dealAttivo(a.deal); }   // segnarla fatta richiede uno step successivo
 var CF = null;
-function confermaFatta(a, ok, ko) {   // «per ogni azione completata serve un follow-up»: avviso (sempre, senza «Non mostrare più»); se confermi si apre il pannello del follow-up
-  if (!servSeguito(a)) { ok(); return; }
+function confermaFatta(a, ok, ko, data) {   // «per ogni azione completata serve un follow-up»: avviso (sempre, senza «Non mostrare più»); se confermi si apre il pannello del follow-up
+  // data = true (pulsante «Segna come completata», 7/12): se l'azione è di un altro giorno chiede anche la data. Passata: «Sì, completata il …» la tiene, «No, completata oggi» la porta ad adesso; futura: diventa oggi.
+  // ok(oggi): oggi = true se la data va portata ad adesso
+  var g = data && a.quando ? a.quando.slice(0, 10) : "", pas = !!g && g < oggi(), fut = !!g && g > oggi(), seg = servSeguito(a);
+  if (!seg && !pas && !fut) { ok(!!data && !a.quando); return; }
   CF = { ok: ok, ko: ko, fatto: false }; var d = $("#cfD"); $("#cfD .dlg-head h3").textContent = "Segna come completata";
-  $("#cfB").innerHTML = '<p>Per ogni azione segnata come completata \u00e8 necessario stabilire uno step successivo (follow-up).</p><p><b>Sei sicuro di volerla segnare come completata?</b></p><div class="buttons"><span class="spacer"></span><button type="button" id="cfAnn">Annulla</button><button type="button" class="primary" id="cfSi">S\u00ec, segna come completata</button></div>';
+  var fu = seg ? "<p>Per ogni azione segnata come completata è necessario stabilire uno step successivo (follow-up): dopo si apre il pannello per crearlo.</p>" : "";
+  if (pas) $("#cfB").innerHTML = "<p>Questa azione era prevista per il <b>" + esc(it(g)) + "</b>.</p><p><b>Stai per salvare questa azione come COMPLETATA nel passato, il " + esc(it(g)) + ". Sei sicuro?</b></p>" + fu + '<div class="buttons"><span class="spacer"></span><button type="button" id="cfAnn">Annulla</button><button type="button" id="cfOggi">No, completata oggi</button><button type="button" class="primary" id="cfSi">Sì, completata il ' + esc(it(g)) + "</button></div>";
+  else if (fut) $("#cfB").innerHTML = "<p>Questa azione era prevista per il <b>" + esc(it(g)) + "</b>. Un'azione completata non può avere una data futura: <b>la data diventa oggi</b>.</p>" + fu + '<div class="buttons"><span class="spacer"></span><button type="button" id="cfAnn">Annulla</button><button type="button" class="primary" id="cfSi" data-cf-oggi="1">Sì, completata oggi</button></div>';
+  else $("#cfB").innerHTML = '<p>Per ogni azione segnata come completata \u00e8 necessario stabilire uno step successivo (follow-up).</p><p><b>Sei sicuro di volerla segnare come completata?</b></p><div class="buttons"><span class="spacer"></span><button type="button" id="cfAnn">Annulla</button><button type="button" class="primary" id="cfSi">S\u00ec, segna come completata</button></div>';
   d.style.left = d.style.top = ""; d.classList.add("center"); openDialog(d); $("#cfSi").focus();
 }
 function confermaGestita(a, ok, ko) {   // trascinamento in «Gestite» di un'azione non gestita: avviso su cosa succede (come per le «in ritardo»); confermando si apre il pannello che la gestisce
@@ -180,7 +186,9 @@ function ridisegnaTutto() {
   API.ridisegna(); API.rischeda(); if (sb) sb.scrollTop = y; if (typeof aggDbx === "function") aggDbx(); if (az2On) disegna2(); if (pdlg.open) rendiR();
 }
 function opera(msg, fn) { var s = istantanea(); fn(); ridisegnaTutto(); toast(msg, function () { ripristina(s); }); }
-function segnaFatta(a) { var p = { esec: "fatta", eseguita: adesso() }, t = T[a.tipo]; if (a.quando !== "" && a.quando.slice(0, 10) !== oggi() || !a.quando) { p.prev = a.quando; p.quando = adesso(); }
+function compTardi(a) { return a.esec === "fatta" && a.tipo !== "forz" && !!a.eseguita && !!a.quando && a.eseguita.slice(0, 10) > a.quando.slice(0, 10); }   // 7/12: completata in un giorno successivo alla sua data (registrazione retroattiva del completamento)
+function segnaFatta(a, og) {   // 7/12 (Paolo): un'azione passata resta completata alla sua data, salvo «No, completata oggi» (og); una futura, o senza data, diventa adesso. eseguita = quando è stata segnata (registrazione)
+  var p = { esec: "fatta", eseguita: adesso() }, g = a.quando ? a.quando.slice(0, 10) : ""; if (!g || g > oggi() || (og && g !== oggi())) { p.prev = a.quando; p.quando = adesso(); }
   mod(a, p); }
 function azione(id) { return tutte().filter(function (a) { return a.id === id; })[0]; }
 function creaForz(dealId, o) { var d = deal(dealId), n = aggiungi({ tipo: "forz", dir: "", quando: adesso(), deal: dealId, ct: d ? d.ct : [], az: d ? d.az : [], oggetto: o.titolo, mod: o.da && o.a ? "Da " + o.da + " a " + o.a : (o.mod || ""), testo: o.motivo || "", esec: "fatta", eseguita: adesso(), fz: { k: o.k || "", da: o.da || "", a: o.a || "" } }); return n.id; }
@@ -249,7 +257,7 @@ function apriFailRic(a) {   // Fail su una ricevuta: il deal va in fail con il m
 }
 function agisci(act, id) {
   var a = azione(id); if (!a) return; if (roA(a.deal)) { toast(MSG_ROA); ridisegnaTutto(); return; }
-  if (act === "fatta") confermaFatta(a, function () { opera("Azione segnata come COMPLETATA", function () { segnaFatta(a); }); chiediSeguito(a); }, ridisegnaTutto);
+  if (act === "fatta") confermaFatta(a, function (og) { opera("Azione segnata come COMPLETATA", function () { segnaFatta(a, og); }); chiediSeguito(a); }, ridisegnaTutto, true);
   else if (act === "followup") { if (inAp(a)) apriPannello(a.deal, { tipo: comm(T[a.tipo]) ? a.tipo : "email", dir: "out", chiudi: a.id, suff: "Rispondi" }); }
   else if (act === "infail") { if (inAp(a)) apriFailRic(a); }
   else if (act === "ripristina") opera("Azione di nuovo DA FARE", function () { mod(a, { esec: "pianificata", eseguita: "" }); });
@@ -379,7 +387,7 @@ function tileCorr(a) {   // azione attuale, in orizzontale: interruttore a sinis
   return '<div class="azp-up"><div class="azt-top1"><div class="azt-sw">' + seg + "</div>" + (a.tipo === "forz" ? "" : dealBox(a.deal) + '<span class="az-vmw">' + VMB() + '<button type="button" class="az-sv" id="azSalva2" title="Salva (Invio)" aria-label="Salva"' + (PN.vista ? " disabled" : "") + ">" + icon("save", "ic") + "</button></span>") + '</div><div class="az-r azt ' + fase(a) + '" data-azr="' + esc(a.id) + '"><div class="azt-h"><span class="az-ic">' + icoA(a) + '</span><b class="az-n">' + esc(etichetta(a)) + "</b>" + (dirL ? '<span class="az-dir">' + dirL + "</span>" : "") + badge(a, true, true) + '<span class="grow"></span><span class="az-q' + (ritardo(a) ? " ritardo" : "") + '">' + esc(fmt(a.quando)) + "</span></div>" +
     descH(a.testo) +
     '<div class="azt-g">' + c("Oggetto", esc(a.oggetto || "")) + c("Modalit\u00e0", esc(a.mod || "")) + c("Contatti", nomiAn("ct", cts) || "\u2014") + c("Altri contatti del deal", nomiAn("ct", ctd)) + c("Azienda", nomiAn("az", a.az && a.az.length ? a.az : d ? d.az : [])) + asCell + c("Esito", p.es) +
-    (a.retro ? c("Registrazione", "Inserita retroattivamente il " + esc(fmt(a.retroIl)), 1) : "") + "</div></div></div>";
+    (a.retro ? c("Registrazione", "Inserita retroattivamente il " + esc(fmt(a.retroIl)), 1) : compTardi(a) ? c("Registrazione", "Segnata COMPLETATA il " + esc(fmt(a.eseguita)), 1) : "") + "</div></div></div>";
 }
 function riponiForm() { var l = $("#azPL"), g = document.querySelector("#azP .azp-g"); if (l && g && l.parentNode !== g) g.insertBefore(l, g.firstChild); }
 function posizionaForm() {   // nella disposizione nuova, con un'azione aperta, il form va sotto il riquadro (visibile solo in modifica)
@@ -400,7 +408,7 @@ function riga(a, intest) {
   if (a.oggetto) h += '<div class="az-ogg">' + esc(a.oggetto) + "</div>";
   if (a.mod) h += '<div class="hint">' + esc(a.mod) + "</div>";
   if (a.testo) h += '<div class="az-x">' + esc(a.testo) + "</div>";
-  if (a.retro) h += '<div class="az-retro">Inserita retroattivamente il ' + esc(fmt(a.retroIl)) + "</div>";
+  if (a.retro) h += '<div class="az-retro">Inserita retroattivamente il ' + esc(fmt(a.retroIl)) + "</div>"; else if (compTardi(a)) h += '<div class="az-retro">Segnata COMPLETATA il ' + esc(fmt(a.eseguita)) + "</div>";
   if (sub) h += '<div class="az-s">' + esc(sub) + "</div>";
   return h + '<div class="az-bd">' + badge(a, true, !intest) + '<span class="grow"></span>' + (intest && az2On && AZ2.vista === "ag" ? "" : intest ? bottoni(a) : (function (r) { return r.st + r.es; })(partiB(a))) + "</div></div>";   // nello storico del pannello azione niente matita: si modifica aprendo la tessera
 }
@@ -427,7 +435,7 @@ function blocco(id) {
 var pdlg = $("#azP"), PN = { deal: "", a: null, rimanda: false, retro: false, ann: false, tipo: "", aperto: false, dir: "out" };
 try { localStorage.removeItem("crm_az_cf"); } catch (e) {}   // «Non mostrare più» per ora non esiste: l'avviso compare sempre
 var cfD = $("#cfD"); makeDraggable(cfD); $("#cfX").innerHTML = icon("x"); cfD.tryClose = function () { cfD.close(); };
-$("#cfB").addEventListener("click", function (e) { var c = CF; if (!c) return; if (e.target.id === "cfSi") { c.fatto = true; CF = null; cfD.close(); c.ok(); } else if (e.target.id === "cfAnn") cfD.close(); });
+$("#cfB").addEventListener("click", function (e) { var c = CF; if (!c) return; if (e.target.id === "cfSi" || e.target.id === "cfOggi") { c.fatto = true; CF = null; cfD.close(); c.ok(e.target.id === "cfOggi" || !!e.target.dataset.cfOggi); } else if (e.target.id === "cfAnn") cfD.close(); });   // ok(oggi): «No, completata oggi» o azione futura
 $("#cfX").addEventListener("click", function () { cfD.close(); });
 cfD.addEventListener("close", function () { var c = CF; CF = null; if (c && !c.fatto && c.ko) c.ko(); });
 $("#azPX").innerHTML = icon("x"); $("#azPX").addEventListener("click", function () { chiudiPannello(); }); makeDraggable(pdlg);
@@ -655,6 +663,10 @@ function salvaForm(confermaRetro) {
   if (futura && (dir === "in" || v.esec === "fatta")) {
     var bb = $("#azRetro"); bb.innerHTML = "<p><strong>" + (dir === "in" ? "Un'azione in entrata non può essere futura." : "Un'azione futura non può essere già COMPLETATA.") + "</strong><br>" + (dir === "in" ? "Una comunicazione in entrata l'hai già ricevuta, quindi la sua data è oggi o precedente." : "Una cosa con data futura è DA FARE, non COMPLETATA.") + " Per registrarla così devi cambiare la data: oggi o una data passata.</p><div class=\"sosp-btns\"><button type=\"button\" class=\"primary\" id=\"azBlkOk\">Imposta ad adesso</button><button type=\"button\" id=\"azRetroNo\">Cambia la data</button></div>"; bb.hidden = false; bb.scrollIntoView({ block: "nearest" }); nudge(pdlg); return;
   }
+  var compPas = dir !== "in" && v.esec === "fatta" && g < oggi() && (!a || a.esec !== "fatta");   // 7/12 (Paolo): completata nel passato, nuova o da fare → completata. Un solo avviso, che vale anche come conferma della data passata e di «già COMPLETATA» (prima i due avvisi si rimandavano l'uno all'altro)
+  if (compPas && !confermaRetro && !FATTAOK) {
+    var cb = $("#azRetro"); cb.innerHTML = "<p><strong>Stai per salvare questa azione come COMPLETATA nel passato, il " + esc(it(g)) + ". Sei sicuro?</strong><br>" + (a ? "" : "Un'azione completata non compare più tra quelle da gestire. ") + "Data e ora di oggi restano nel registro come momento in cui l'hai segnata.</p><div class=\"sosp-btns\"><button type=\"button\" class=\"primary\" id=\"azCpSi\">Sì, completata il " + esc(it(g)) + "</button><button type=\"button\" id=\"azCpOggi\">No, completata oggi</button><button type=\"button\" id=\"azRetroNo\">Cambia la data</button></div>"; cb.hidden = false; cb.scrollIntoView({ block: "nearest" }); nudge(pdlg); return;
+  }
   if (!a && dir !== "in" && v.esec === "fatta" && !FATTAOK) {   // nuova azione segnata come già fatta: chiede conferma
     var fb = $("#azRetro"); fb.innerHTML = "<p><strong>Hai segnato l'azione come già COMPLETATA.</strong><br>Un'azione fatta non compare più tra quelle da gestire. Se devi ancora farla, lasciala «DA FARE».</p><div class=\"sosp-btns\"><button type=\"button\" class=\"primary\" id=\"azFattaSi\">S\u00ec, \u00e8 gi\u00e0 COMPLETATA</button><button type=\"button\" id=\"azFattaNo\">No, segna DA FARE</button></div>"; fb.hidden = false; fb.scrollIntoView({ block: "nearest" }); nudge(pdlg); return;
   }
@@ -668,10 +680,10 @@ function salvaForm(confermaRetro) {
   if (passata) { base.retro = true; base.retroIl = adesso(); }
   var s = istantanea(), dopo = null, stN = !a ? v.stato : "", stCur = !a && stN ? API.statiDeal(did).cur : "";
   if (a) {
-    var p = base; p.datAuto = false; if (PN.rimanda) p.riprog = (a.riprog || 0) + 1; if (v.esec === "fatta" && a.esec !== "fatta") p.eseguita = adesso(); if (v.esec !== "fatta") p.eseguita = "";
+    var p = base; p.datAuto = false; if (PN.rimanda) p.riprog = (a.riprog || 0) + 1; if (v.esec === "fatta" && a.esec !== "fatta") { p.eseguita = adesso(); if (a.quando && q.slice(0, 10) !== a.quando.slice(0, 10)) p.prev = a.quando; }   /* 7/12: completata in un altro giorno da quello previsto: la data prevista resta in prev */ if (v.esec !== "fatta") p.eseguita = "";
     mod(a, p);
   } else {
-    var n = aggiungi(Object.assign(base, { eseguita: base.esec === "fatta" ? q : "" }));
+    var n = aggiungi(Object.assign(base, { eseguita: base.esec === "fatta" ? adesso() : "" }));   // 7/12: eseguita = quando è stata segnata completata (la data dell'azione è «quando»)
   }
   if (!a && dir !== "in" && n) { var lg = []; [].slice.call(document.querySelectorAll('#azPL [data-fprec]')).filter(function (c) { return c.checked; }).forEach(function (c) { var x = azione(c.dataset.fprec); if (!x) return; lg.push(x.id); }); if (lg.length) mod(n, { lega: lg }); }
   PN.chiudi = ""; PN.precSel = {}; PN.a = null; PN.rimanda = false; PN.retro = false; PN.tipo = v.tipo; PN.deal = did; PN.aperto = false; PN.ctm = null; PN.esT = false; rendiL(); ridisegnaTutto(); titolo();
@@ -684,6 +696,8 @@ $("#azP").addEventListener("click", function (e) {
   if (e.target.closest("#azSalva, #azSalva2")) salvaForm(false); else if (e.target.closest("#azScSi")) { PN.snap = istSnap(); pdlg.close(); } else if (e.target.closest("#azScNo")) { $("#azRetro").hidden = true; } else if (e.target.closest("#azScSalva")) { $("#azRetro").hidden = true; salvaForm(false); } else if (e.target.closest("#azChiudi")) { PN.aperto = false; rendiL(); var ab = $("#azAdd"); if (ab) ab.focus(); }
   else if (e.target.closest("#azBlkOk")) { var qf2 = $('#azPL [data-f="quando"]'), ef = $('#azPL [data-f="esec"]'); if (qf2) qf2.value = toLoc(adesso()); if (ef) ef.value = "fatta"; $("#azRetro").hidden = true; agg(); }
   else if (e.target.closest("#azFattaSi")) { FATTAOK = true; try { salvaForm(false); } finally { FATTAOK = false; } }
+  else if (e.target.closest("#azCpSi")) { $("#azRetro").hidden = true; PN.retro = true; FATTAOK = true; try { salvaForm(true); } finally { FATTAOK = false; } }   // 7/12: completata nel passato, confermata
+  else if (e.target.closest("#azCpOggi")) { var qo = $('#azPL [data-f="quando"]'); if (qo) qo.value = toLoc(adesso()); $("#azRetro").hidden = true; agg(); FATTAOK = true; try { salvaForm(false); } finally { FATTAOK = false; } }   // 7/12: «No, completata oggi»
   else if (e.target.closest("#azFattaNo")) { var he = $('#azPL [data-f="esec"]'), ce = $('#azPL [data-fchk="esec"]'); if (he) he.value = "pianificata"; if (ce) ce.checked = false; PN.esT = true; $("#azRetro").hidden = true; agg(); salvaForm(false); }
   else if (e.target.closest("#azRetroSi")) { PN.retro = true; salvaForm(true); } else if (e.target.closest("#azRetroNo")) { $("#azRetro").hidden = true; var qf = $('#azPL [data-f="quando"]'); if (qf) qf.focus(); }
   else if (e.target.closest("[data-dbx]") && PN.deal) { var bd = e.target.closest("[data-dbx]"), kk = bd.dataset.dbx; if (bd.disabled) return;
@@ -994,7 +1008,7 @@ $("#vAz2").addEventListener("drop", function (e) {   // due colonne: «Da gestir
   if (k === "fatta") {   // da gestire → gestite
     if (a.dir === "in") { disegna2(); if (inAp(a)) confermaGestita(a, function () { apriPannello(a.deal, { tipo: comm(T[a.tipo]) ? a.tipo : "email", dir: "out", chiudi: a.id, suff: "Rispondi" }); }, disegna2); return; }
     if (manca(a)) { disegna2(); confermaGestita(a, function () { soloData(); chiediSeguito(azione(a.id)); }, disegna2); return; }
-    confermaFatta(a, function () { opera("Azione segnata come COMPLETATA" + (nq ? " e spostata al " + it(nq.slice(0, 10)) : ""), function () { if (a.esec !== "fatta") segnaFatta(a); if (nq) mod(a, { quando: nq }); }); chiediSeguito(a); }, disegna2); return;
+    confermaFatta(a, function (og) { opera("Azione segnata come COMPLETATA" + (nq ? " e spostata al " + it(nq.slice(0, 10)) : ""), function () { if (a.esec !== "fatta") segnaFatta(a, og); if (nq) mod(a, { quando: nq }); }); chiediSeguito(a); }, disegna2, !nq); return;   // trascinata su un altro giorno: vale quel giorno; sullo stesso giorno chiede la data come il pulsante
   }
   if (gestita(a)) {   // gestite → da gestire, azione già gestita: forzatura con nota nello storico, senza annullare le azioni collegate
     if (a.deriv === "fail" || !dealAttivo(a.deal)) { disegna2(); toast(a.deriv === "fail" ? "Un fail non si riapre da qui" : "Il deal non \u00e8 attivo (chiuso, in standby o non assegnato): l'azione non pu\u00f2 tornare da gestire"); return; }
@@ -1033,7 +1047,7 @@ rsF.addEventListener("submit", function (e) {
   if (!q) err = "Indica la data e l'ora."; else if (q > adesso()) err = "Una risposta ricevuta non può avere una data futura."; else if (fail && !testo) err = "Scrivi il messaggio di fail: diventa il motivo.";
   if (err) { er.textContent = err; er.hidden = false; nudge(rsD); return; }
   var t = T[E.tipo.value] || T.nota, kind = RS.kind, stNuovo = E.stato ? E.stato.value : "", sd = API.statiDeal(a.deal), s = istantanea();
-  var n = aggiungi({ tipo: E.tipo.value, dir: comm(t) ? "in" : "", quando: q, deal: a.deal, ct: a.ct, az: a.az, assegnata: a.assegnata, testo: testo, esec: "fatta", eseguita: q, lega: [a.id], deriv: fail ? "fail" : "risp", retro: q.slice(0, 10) < oggi(), retroIl: q.slice(0, 10) < oggi() ? adesso() : "" });
+  var n = aggiungi({ tipo: E.tipo.value, dir: comm(t) ? "in" : "", quando: q, deal: a.deal, ct: a.ct, az: a.az, assegnata: a.assegnata, testo: testo, esec: "fatta", eseguita: adesso(), lega: [a.id], deriv: fail ? "fail" : "risp", retro: q.slice(0, 10) < oggi(), retroIl: q.slice(0, 10) < oggi() ? adesso() : "" });
   var u = fail ? API.fail(a.deal, testo, n.id) : null; RS = null; rsD.close(); ridisegnaTutto();
   toast(fail ? "Risposta negativa registrata: deal in fail" : "Risposta registrata", function () { ripristina(s); if (u) u(); });
   if (!fail && stNuovo && sd && stNuovo !== sd.cur) API.sposta(a.deal, stNuovo);

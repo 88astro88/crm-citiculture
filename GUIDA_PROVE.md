@@ -6,7 +6,7 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 56 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 57 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
 | **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 17 |
 
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 56 prove offline
+## 4. Le 57 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -154,11 +154,12 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `prospect_avvisi` | A | Schema base degli stati; stato proposto Attivati dopo un contatto; tipi di risposta presenti; avviso sul deal perso (rinuncia o riapertura) e sul ritorno in Prospect. |
 | `forzature` | F | Revisione: motivo obbligatorio, azione di sistema senza pulsanti, tipo non sceglibile, assente dall'Agenda; Ritorno in Prospect; nota «Azione annullata»; cambio di pipeline con motivo; sistemazione dei dati v3 eseguita. |
 
-### 4.5 Pannello azione: modulo e regole (13)
+### 4.5 Pannello azione: modulo e regole (14)
 
 | Nome | E | Cosa controlla |
 |---|---|---|
 | `nuova_non_fatta` | F | Nuova azione DA FARE di partenza, modulo orizzontale anche senza deal; «Fatta» acceso chiede conferma con due scelte; ricevute sempre fatte; domani resta da fare. |
+| `completata_passato` | F | Azione COMPLETATA nel passato: nuova con un solo avviso («Sì, completata il …» / «No, completata oggi»); «Segna come completata» su un'azione passata tiene la data o la porta ad adesso (vecchia in `prev`); su una futura la data diventa oggi, con avviso; da Modifica su un'azione importata stesso avviso, data tenuta, `eseguita` = oggi, «Segnata COMPLETATA il …» nel dettaglio. |
 | `conferma_fatta` | F | Segnare COMPLETATA chiede conferma; «Annulla» non cambia nulla; «Sì» apre il follow-up con titolo «(Follow-up)»; banner «Fissa follow-up»; badge del pannello senza passaggio del mouse. |
 | `collegamenti` | F | Gestita = azione successiva collegata: proposta e preselezione nel blocco «Gestisce le azioni precedenti», anteprima, follow-up collegato, nota «Azione annullata», badge MANCA FOLLOW-UP, sistemazione dei dati v5. |
 | `prec_unico` | F | Blocco unico con più azioni non gestite: riga compatta con «Cambia», caselle, preselezione dell'ultima uscita o della ricevuta da «Rispondi», titolo «(Rispondi)», gestione di entrambe. |
@@ -223,7 +224,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 56 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 57 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 

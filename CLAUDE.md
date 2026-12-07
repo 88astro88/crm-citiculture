@@ -21,7 +21,7 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
    - **`LISTA_LAVORI_CRM.md`**: registro dei lavori (numeri = richieste di Paolo, lettere = punti di Claude, ~~barrato~~ = fatto). **Da leggere sempre prima di toccare qualcosa.**
    - **`CODA_PRODUZIONE.md`**: cosa costruire, correggere o decidere, in che ordine. Chat di **produzione**.
    - **`IPOTESI_SVILUPPO_POSTA_E_CRM.md`** (con `RIFERIMENTI_E_NOTE_TECNICHE.md`): ipotesi di sviluppo. Chat degli **sviluppi teorici**. Un'ipotesi passa nella coda solo quando Paolo la decide.
-   - `INTEGRAZIONE_OUTLOOK.md` (chat dell'integrazione Outlook), `ADATTIVITA_E_MOBILE.md`, `CAMPI_CONTATTI_AZIENDE.md`, `COLTIVAZIONE.md`.
+   - `INTEGRAZIONE_OUTLOOK.md` e `INTEGRAZIONE_CALENDARIO_OUTLOOK.md` (chat dell'integrazione Outlook), `ADATTIVITA_E_MOBILE.md`, `CAMPI_CONTATTI_AZIENDE.md`, `COLTIVAZIONE.md`.
    Copie di coda e ipotesi su MEGA in `00.SKILLMASTER\CITICULTURE\CRM\` (vale l'originale).
 3. **Storia** — `storia/` (documenti superati, con le versioni dei documenti di stato fino al 4/12), la cronologia `MODIFICHE_25-26_NOV.md` (dal 25/11 al 4/12; il 2 e 3/12 solo in `git log`), `git log`. Non si prendono come stato attuale.
 
@@ -56,7 +56,7 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
 | Lavorare al database | `SCHEMA.md`, `VERSIONE_ONLINE.md` §4, le migrazioni in `strumenti/supabase/migrazioni/` |
 | Importare o aggiornare i dati da Mokapen | `VERSIONE_ONLINE.md` §4 (`ricarica_mokapen.py`), `ARCHITETTURA.md` §2 (`strumenti/genera_crm.py` per la versione offline) |
 | Ragionare sulla coltivazione delle aziende (o sul Vivaio) | `IPOTESI_SVILUPPO_POSTA_E_CRM.md` Modulo 4, `COLTIVAZIONE.md` |
-| Collegare il CRM a Outlook e al calendario Microsoft (voce 72) | `INTEGRAZIONE_OUTLOOK.md` |
+| Collegare il CRM a Outlook e al calendario Microsoft (voce 72) | `INTEGRAZIONE_OUTLOOK.md`; per i prossimi passi del calendario `INTEGRAZIONE_CALENDARIO_OUTLOOK.md` |
 | Sapere cosa c'è da fare o da decidere | `CODA_PRODUZIONE.md`, poi `LISTA_LAVORI_CRM.md` per il dettaglio di una voce |
 | Sapere quando e perché una cosa è cambiata | `git log`, `MODIFICHE_25-26_NOV.md`, `storia/` |
 | Deal dubbi: in più pipeline, sede sconosciuta, senza informazioni (si rivedono con Paolo, non si toccano) | `CASI_DUBBI_DEAL.md` (solo in questa cartella, fuori da git: contiene nomi di clienti e persone) |
@@ -79,7 +79,7 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
 
 ## 5. Dopo ogni modifica al programma
 
-1. `node --check` sui file toccati, poi le prove della parte toccata (`GUIDA_PROVE.md` §5); a fine sessione tutte (55 prove offline `strumenti/verifica_crm_*.py`, più le prove online di `strumenti/supabase/`).
+1. `node --check` sui file toccati, poi le prove della parte toccata (`GUIDA_PROVE.md` §5); a fine sessione tutte (57 prove offline `strumenti/verifica_crm_*.py`, più le prove online di `strumenti/supabase/`).
 2. Aggiornare `LISTA_LAVORI_CRM.md` e `CODA_PRODUZIONE.md` (barrare, aggiungere).
 3. Riscrivere nel documento di stato della parte toccata le frasi che non sono più vere (`GUIDA_CRM.md` §5 dice quale documento per quale cambiamento).
 4. Aggiungere una riga datata alla cronologia (`MODIFICHE_25-26_NOV.md`, o un nuovo file di modifiche per il periodo).

@@ -38,7 +38,7 @@ Chat: **P** = produzione (codice) · **T** = sviluppi teorici · **O** = integra
 
 ### 2.2 Stato dell'arte — com'è il sito oggi
 
-Scritti guardando codice e database (4/12/2026: codice di `main` al commit 8567dee, database `public` con le migrazioni 001–016). Niente cose da fare, niente cronaca: quando una cosa cambia si riscrive la frase. Li aggiorna la chat **P** quando cambia la parte che descrivono (`GUIDA_CRM.md` §5).
+Scritti guardando codice e database (ognuno dice in testa a che data e a quali migrazioni corrisponde: il 7/12 DOCUMENTO_GENERALE, ARCHITETTURA, SCHEMA, VERSIONE_ONLINE e GUIDA_PROVE al 6/12 con 001–017; MODELLO_E_REGOLE e STILI ancora al 4/12 con 001–016). Niente cose da fare, niente cronaca: quando una cosa cambia si riscrive la frase. Li aggiorna la chat **P** quando cambia la parte che descrivono (`GUIDA_CRM.md` §5).
 
 | Documento | È la fonte per |
 |---|---|
@@ -59,10 +59,11 @@ Scritti guardando codice e database (4/12/2026: codice di `main` al commit 8567d
 | `IPOTESI_SVILUPPO_POSTA_E_CRM.md` | Ipotesi di sviluppo (posta, milestone, project management, Vivaio): non sono decisioni | T |
 | `RIFERIMENTI_E_NOTE_TECNICHE.md` | Materiale di supporto alle ipotesi | T |
 | `INTEGRAZIONE_OUTLOOK.md` | Collegamento con Microsoft (voce 72) | O |
+| `INTEGRAZIONE_CALENDARIO_OUTLOOK.md` | Calendario Outlook: cosa serve per i prossimi passi (voce 72), estratto dalla proposta del Calendario unificato | O |
 | `ADATTIVITA_E_MOBILE.md` | Cosa fare per tablet e telefono (lo stato di oggi: `STILI.md` §6) | P |
 | `CAMPI_CONTATTI_AZIENDE.md` | Proposta dei campi di contatti e aziende (23/11), domande aperte | — |
 | `COLTIVAZIONE.md` | Idea della coltivazione delle aziende (23/11), ripresa in `IPOTESI_…` Modulo 4 | — |
-| `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` | Proposta della chat del Calendario unificato (4/12), **non ancora in git**: dove metterla lo decide Paolo | — |
+| `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` | Proposta della chat del Calendario unificato (4/12). Resta fuori da git (Paolo, 7/12): quello che serve è in `INTEGRAZIONE_CALENDARIO_OUTLOOK.md` | — |
 
 ### 2.4 Storia
 

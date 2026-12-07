@@ -270,7 +270,7 @@ Tutte si cancellano insieme al deal. Pagina: legge e scrive.
 | `oggetto`, `modalita`, `descrizione` | text | | |
 | `durata_min` | integer | | > 0 |
 | `stato` | text | (da_fare) | `da_fare` o `completata`; il resto (in ritardo, gestita…) si calcola |
-| `completata_il`, `prevista_il` | timestamptz | | Quando è stata fatta; data prevista di prima |
+| `completata_il`, `prevista_il` | timestamptz | | Quando è stata segnata completata (registrazione; la data in cui è stata fatta è `quando`); data prevista di prima |
 | `n_riprogrammazioni` | integer | (0) | |
 | `retroattiva`, `registrata_retro_il` | | | Registrata a posteriori |
 | `data_presunta` | boolean | (no) | Importata senza data |

@@ -218,7 +218,7 @@ Inviti, messaggi e telefonate sono **comunicazioni**: hanno una direzione, **in 
 
 ### 7.2 Campi
 
-Tipo, direzione, data e ora (`quando`), deal, contatti, aziende (quella del deal), assegnata a, testo, oggetto (solo email), modalità (solo meeting), stato (DA FARE o COMPLETATA), data di esecuzione, data prevista prima di un completamento (`prev`), segno «inserita retroattivamente», azioni che gestisce (`lega`), origine (`deriv`: risposta, fail, nota del fail), attesa massima (`att`), autore.
+Tipo, direzione, data e ora (`quando`), deal, contatti, aziende (quella del deal), assegnata a, testo, oggetto (solo email), modalità (solo meeting), stato (DA FARE o COMPLETATA), data di esecuzione (`eseguita`: il momento in cui è stata segnata COMPLETATA, cioè la data di registrazione del completamento; la data in cui l'azione è stata fatta è `quando`), data prevista prima di un completamento (`prev`), segno «inserita retroattivamente», azioni che gestisce (`lega`), origine (`deriv`: risposta, fail, nota del fail), attesa massima (`att`), autore.
 
 ### 7.3 Regole di base
 
@@ -226,7 +226,7 @@ Tipo, direzione, data e ora (`quando`), deal, contatti, aziende (quella del deal
 2. **Data e ora obbligatorie.** L'ora 00:00 vuol dire «solo la data».
 3. Lo stato salvato è uno solo: **DA FARE** oppure **COMPLETATA**. Il resto si calcola (§7.4).
 4. Una **nuova azione** parte come Email, in uscita, DA FARE, adesso; l'assegnatario proposto è il responsabile del deal.
-5. Salvare **COMPLETATA** una nuova azione (non ricevuta) chiede conferma.
+5. Salvare **COMPLETATA** una nuova azione (non ricevuta) chiede conferma. Se la data è di un giorno passato l'avviso è uno solo: «Stai per salvare questa azione come COMPLETATA nel passato, il …. Sei sicuro?», con «Sì, completata il …», «No, completata oggi» e «Cambia la data»; lo stesso avviso compare portando a COMPLETATA dal modulo un'azione da fare con data passata (`salvaForm`).
 6. Un'azione **in entrata** è sempre COMPLETATA (pagina e database).
 7. **Un'azione futura non può essere COMPLETATA.** La pagina lo controlla al minuto e propone «Imposta ad adesso» o «Cambia la data» (`salvaForm`); il database lo controlla al giorno, in ora di Roma (`crm_controlla_azione`). Vale anche per le ricevute.
 8. **Data passata**: salvare un'azione con data di un giorno passato, o portarla a un giorno passato dal modulo, chiede conferma e la segna per sempre «Inserita retroattivamente il …».
@@ -255,7 +255,11 @@ Un deal è **attivo** se non è in «Non assegnati», è aperto e non è in stan
 ### 7.5 Follow-up e risposte
 
 1. **Segnare COMPLETATA** un'azione da fare (non ricevuta) su un deal attivo chiede conferma: «per ogni azione completata serve uno step successivo». Con «Sì» si apre subito una nuova azione collegata, con «(Follow-up)» nel titolo.
-2. Completando in un giorno diverso da quello previsto, la data diventa adesso e quella prevista resta in `prev` (`segnaFatta`).
+2. **Completare con il pulsante** («Segna come completata»: interruttore, tasto destro, riquadro In ritardo, trascinamento in «Gestite» sullo stesso giorno) un'azione di un altro giorno chiede la data (`confermaFatta`, `segnaFatta`):
+   - azione **passata**: «Sì, completata il …» tiene la sua data; «No, completata oggi» porta la data ad adesso e quella prevista resta in `prev`;
+   - azione **futura**: la data diventa adesso (un'azione completata non può essere futura), quella prevista resta in `prev`;
+   - trascinata su un altro giorno: vale quel giorno.
+   In ogni caso `eseguita` è il momento del clic; se è di un giorno successivo alla data dell'azione, nel dettaglio compare «Segnata COMPLETATA il …» (`compTardi`), salvo che l'azione sia già «Inserita retroattivamente».
 3. Una **nuova azione** (non ricevuta) può gestire le azioni non gestite del deal: blocco «Gestisce le azioni precedenti». Le spuntate vanno nel suo `lega`.
 4. Una **ricevuta** ha tre scelte: «Lascia in sospeso», «Follow-up» (apre la risposta in uscita già collegata, con «(Rispondi)») e «Fail».
 5. Esito di un'uscita completata: **Risposta** registra una ricevuta collegata (solo tipi di comunicazione, data non futura; si può cambiare lo stato del deal ma non metterlo Perso); **Fail** chiede il testo (obbligatorio, fino a 300 caratteri), che diventa il motivo: il deal va nello stato di fail (`apriRisposta`).

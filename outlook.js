@@ -141,7 +141,11 @@ function pulsanteBarra() {
 var TT = 0;
 window.addEventListener("crm-azioni-salvate", function () {
   if (DB.solaLettura || !ST.pronto) return;
-  clearTimeout(TT); TT = setTimeout(function () { DB.funzione("ms-collega", { azione: "task", schema: DB.schema }).catch(function () {}); }, 8000);
+  clearTimeout(TT); TT = setTimeout(function giro(n) {
+    DB.funzione("ms-collega", { azione: "task", schema: DB.schema })
+      .then(function (r) { if (r && r.io && r.io.occupato && (n || 0) < 3) TT = setTimeout(function () { giro((n || 0) + 1); }, 30000); })   // 7/12: un altro giro stava scrivendo; si riprova
+      .catch(function () {});
+  }, 8000);
 });
 
 function selettore(vista) {   // HTML del selettore per la barra dell'area Azioni (vuoto se Outlook non è collegato)

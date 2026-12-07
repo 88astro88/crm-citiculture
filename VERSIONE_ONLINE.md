@@ -1,6 +1,6 @@
 # CRM Citiculture — la versione online: come è fatta e come si pubblica
 
-> **Stato dell'arte** — descrive la versione online com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–018), scritto leggendo i file (`wrangler.jsonc`, `strumenti/prepara_sito.py`, `config.js`, `db.js`, `strumenti/supabase/`, `supabase/functions/`) e il database. Non contiene cose da fare (`CODA_PRODUZIONE.md`) né storia (`storia/`, in particolare `storia/PASSAGGIO_CONSEGNE_SUPABASE.md` e `storia/PASSAGGIO_PYTHON_SUPABASE.md`).
+> **Stato dell'arte** — descrive la versione online com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), scritto leggendo i file (`wrangler.jsonc`, `strumenti/prepara_sito.py`, `config.js`, `db.js`, `strumenti/supabase/`, `supabase/functions/`) e il database. Non contiene cose da fare (`CODA_PRODUZIONE.md`) né storia (`storia/`, in particolare `storia/PASSAGGIO_CONSEGNE_SUPABASE.md` e `storia/PASSAGGIO_PYTHON_SUPABASE.md`).
 
 Qui c'è il **quadro**; il dettaglio tecnico di `db.js` (come i dati del database diventano quelli della pagina, scritture, conflitti) resta in `ARCHITETTURA.md` §9; le tabelle in `SCHEMA.md` e nelle migrazioni; le regole di accesso in `MODELLO_E_REGOLE.md` §11.
 Niente password, chiavi o stringhe di collegamento in questo documento.
@@ -47,7 +47,7 @@ Niente password, chiavi o stringhe di collegamento in questo documento.
 
 - **Un progetto Supabase, tre schemi**: `public` = dati veri · `prova` = database delle prove (le prove lavorano in transazioni annullate) · `collaudo` = copia di `public` per provare le migrazioni nuove sui dati veri (si ricrea con `ricrea_collaudo.py`).
 - La pagina sceglie lo schema da `config.js` (`public`); con `?schema=prova` (o `?schema=collaudo`) nell'indirizzo usa quello delle prove. Gli schemi aperti all'API (Data API → Exposed schemas) sono `public`, `prova` e `collaudo`.
-- **Migrazioni**: file numerati `001`–`018` in `strumenti/supabase/migrazioni/`. Si applicano con `applica_migrazioni.py` (o doppio clic su `APPLICA_MIGRAZIONI.bat`): ognuna in una transazione, quelle già applicate stanno nella tabella `schema_migrazione` e non ripassano. Opzioni: `--schema prova|collaudo`, `--elenco`, `--fino N`. Ordine: prima `prova` (e `collaudo` se serve), poi `public` **con l'ok di Paolo**.
+- **Migrazioni**: file numerati `001`–`019` in `strumenti/supabase/migrazioni/`. Si applicano con `applica_migrazioni.py` (o doppio clic su `APPLICA_MIGRAZIONI.bat`): ognuna in una transazione, quelle già applicate stanno nella tabella `schema_migrazione` e non ripassano. Opzioni: `--schema prova|collaudo`, `--elenco`, `--fino N`. Ordine: prima `prova` (e `collaudo` se serve), poi `public` **con l'ok di Paolo**.
 - **Collegamento degli script**: la stringa di collegamento sta **solo** in `%LOCALAPPDATA%\CRM Citiculture\dati\connessione.txt` (fuori da OneDrive e da git), letta da `strumenti/supabase/db.py`; non si apre, non si stampa, non si copia. Se la rete blocca la porta 5432: `CRM_DB_PORTA=6543` (Transaction pooler). Su Windows: `PYTHONIOENCODING=utf-8`.
 - **Prima di toccare i dati veri**: copia con `copia_database.py [--schema …]` (scrive un file JSON in `strumenti/supabase/import/`, fuori da git perché contiene dati personali).
 

@@ -70,7 +70,13 @@ async function accessToken(db: any, auth: string): Promise<string> {
 async function graph(at: string, metodo: string, url: string, corpo?: unknown): Promise<{ ok: boolean; status: number; j: any }> {
   const h: Record<string, string> = { Authorization: "Bearer " + at, Prefer: 'outlook.timezone="Europe/Rome"' };
   if (corpo !== undefined) h["Content-Type"] = "application/json";
-  const r = await fetch(url.startsWith("http") ? url : G + url, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  let r = await fetch(url.startsWith("http") ? url : G + url, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  for (let k = 0; k < 3 && (r.status === 429 || r.status === 503); k++) {   // 7/12: Microsoft dice «troppe richieste» (MailboxConcurrency): si aspetta e si riprova
+    await r.body?.cancel();
+    const s = Math.min(10, Number(r.headers.get("Retry-After")) || 2 * (k + 1));
+    await new Promise((ok) => setTimeout(ok, s * 1000));
+    r = await fetch(url.startsWith("http") ? url : G + url, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  }
   const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
   if (r.status === 401 || (r.status === 403 && metodo !== "GET")) throw new Avviso("Microsoft non dà il permesso di scrivere nel calendario: ricollega Outlook dal menu della sigla (Outlook › Ricollega) e accetta i permessi");
   return { ok: r.ok, status: r.status, j };
@@ -161,24 +167,40 @@ function corpoTask(t: any): any {
     isAllDay: !!t.solo_data, isReminderOn: false, showAs: "free", sensitivity: "normal" };
 }
 async function firmaDi(o: unknown): Promise<string> { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(o))))).slice(0, 32); }
-async function aPezzi<T>(l: T[], n: number, f: (x: T) => Promise<void>, fine: number) {   // n chiamate insieme, fino al tempo massimo
+async function aPezzi<T>(l: T[], n: number, f: (x: T) => Promise<void>, fine: number) {   // n chiamate insieme (Microsoft ne regge al massimo 4 per casella), fino al tempo massimo
   for (let i = 0; i < l.length && Date.now() < fine; i += n) await Promise.all(l.slice(i, i + n).map(f));
 }
-async function aggiornaTask(db: any, auth: string, at: string, controlla: boolean, fine: number): Promise<{ scritte: number; tolte: number; rimesse: number; parziale: boolean }> {
+type Esito = { scritte: number; tolte: number; rimesse: number; doppi: number; parziale: boolean; occupato?: boolean };
+async function aggiornaTask(db: any, auth: string, at: string, controlla: boolean, fine: number): Promise<Esito> {
+  // 7/12 (migrazione 019): un solo giro alla volta per persona; se un altro è in corso, questo non scrive (lo farà il prossimo)
+  const { data: preso, error: eb } = await db.rpc("crm_ms_task_blocca", { p_auth: auth, p_prendi: true }); if (eb) throw eb;
+  if (!preso) return { scritte: 0, tolte: 0, rimesse: 0, doppi: 0, parziale: false, occupato: true };
+  try { return await scriviTask(db, auth, at, controlla, fine); }
+  finally { await db.rpc("crm_ms_task_blocca", { p_auth: auth, p_prendi: false }); }
+}
+async function scriviTask(db: any, auth: string, at: string, controlla: boolean, fine: number): Promise<Esito> {
   const cal = await calendarioCrm(db, auth, at);
   const { data: voluti, error: e1 } = await db.rpc("crm_ms_task", { p_auth: auth }); if (e1) throw e1;
   const { data: scritti, error: e2 } = await db.rpc("crm_ms_task_scritti", { p_auth: auth }); if (e2) throw e2;
   const S: Record<string, any> = {}; for (const s of scritti || []) S[String(s.azione)] = s;
-  const V: Record<string, boolean> = {}; let scritte = 0, tolte = 0, rimesse = 0;
+  const V: Record<string, boolean> = {}; let scritte = 0, tolte = 0, rimesse = 0, doppi = 0;
   // il CRM comanda: eventi cambiati o cancellati in Outlook dopo l'ultima scrittura si riscrivono
   const forza: Record<string, string> = {};   // «manca»: cancellato in Outlook; «cambiato»: modificato in Outlook
-  if (controlla && (scritti || []).length) {
-    const inO: Record<string, string> = {};
+  const inO: Record<string, string> = {};   // eventi che ci sono davvero nel calendario CRM: id → ultima modifica
+  if (controlla) {
     let url: string | null = "/me/calendars/" + encodeURIComponent(cal) + "/events?$select=id,lastModifiedDateTime&$top=500";
     for (let g = 0; url && g < 20; g++) { const r = await graph(at, "GET", url); if (!r.ok) break; for (const x of r.j.value || []) inO[x.id] = x.lastModifiedDateTime; url = r.j["@odata.nextLink"] || null; }
-    for (const s of scritti || []) { const m = inO[s.evento]; if (!m) forza[String(s.azione)] = "manca"; else if (Date.parse(m) > Date.parse(s.il) + 120e3) forza[String(s.azione)] = "cambiato"; }
+    if (url) controlla = false;   // elenco non letto tutto: niente riscritture né cancellazioni a caso
   }
-  await aPezzi(voluti || [], 6, async (t: any) => {
+  if (controlla) {
+    for (const s of scritti || []) { const m = inO[s.evento]; if (!m) forza[String(s.azione)] = "manca"; else if (Date.parse(m) > Date.parse(s.il) + 120e3) forza[String(s.azione)] = "cambiato"; }
+    // il calendario è del CRM: un evento che il CRM non conosce (doppione, o aggiunto a mano in Outlook) si toglie
+    const noti: Record<string, boolean> = {}; for (const s of scritti || []) noti[s.evento] = true;
+    await aPezzi(Object.keys(inO).filter((id) => !noti[id]), 3, async (id: string) => {
+      const r = await graph(at, "DELETE", "/me/events/" + encodeURIComponent(id)); if (r.ok || r.status === 404) doppi++;
+    }, fine);
+  }
+  await aPezzi(voluti || [], 3, async (t: any) => {
     const k = String(t.id); V[k] = true;
     const corpo = corpoTask(t), f = await firmaDi(corpo), s = S[k];
     if (s && s.firma === f && !forza[k]) return;
@@ -189,12 +211,12 @@ async function aggiornaTask(db: any, auth: string, at: string, controlla: boolea
     if (forza[k]) rimesse++; else scritte++;
   }, fine);
   const via = (scritti || []).filter((s: any) => !V[String(s.azione)]);
-  await aPezzi(via, 6, async (s: any) => {
+  await aPezzi(via, 3, async (s: any) => {
     await graph(at, "DELETE", "/me/events/" + encodeURIComponent(s.evento));   // già sparito: va bene lo stesso
     const { error } = await db.rpc("crm_ms_task_segna", { p_auth: auth, p_azione: s.azione, p_evento: null, p_firma: null }); if (error) throw error;
     tolte++;
   }, fine);
-  return { scritte, tolte, rimesse, parziale: Date.now() >= fine };
+  return { scritte, tolte, rimesse, doppi, parziale: Date.now() >= fine };
 }
 
 Deno.serve(async (req: Request) => {

@@ -1,6 +1,6 @@
 # CRM Citiculture — guida alle prove automatiche
 
-> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–018), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/GUIDA_PROVE_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/GUIDA_PROVE_fino_al_2026-12-04.md`.
 
 Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono di tre tipi:
 

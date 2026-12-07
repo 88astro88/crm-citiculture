@@ -36,12 +36,14 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
   ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
   ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}" +
-  /* 7/12 (Paolo): pulsante sdoppiato «Aggiungi azione | Nuovo evento»; la metà Outlook ha il bordo tratteggiato degli eventi Outlook */
-  ".az-add2{display:flex;gap:var(--s-2,8px);align-items:stretch}.az-add2 .az-add{flex:1 1 auto;width:auto}" +
+  /* 7/12 (Paolo): «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; quello Outlook ha il bordo tratteggiato blu degli eventi Outlook */
+  ".az-add2{display:flex;gap:var(--s-2,8px);align-items:stretch}.az-add2>.az-add{flex:1 1 0;min-width:0;width:auto}.az-add2 .az-add span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
   ".ol-nuovo{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:var(--s-2,8px) var(--s-4,16px);font-weight:600;border:1.5px dashed var(--c-ol,#0f6cbd);color:var(--c-ol,#0f6cbd);background:transparent;border-radius:var(--r-2,8px);cursor:pointer}" +
   ".ol-nuovo:hover{background:color-mix(in srgb,var(--c-ol,#0f6cbd) 10%,transparent);border-style:solid}[data-theme=dark] .ol-nuovo{--c-ol:#6cb8f6}" +
-  "#olD{z-index:70;width:min(520px,94vw)}#olD form{display:grid;gap:var(--s-3,12px);min-width:min(440px,90vw)}#olD label{display:grid;gap:4px}#olD .ol-r{display:flex;gap:var(--s-3,12px)}#olD .ol-r label{flex:1}" +
-  "#olD .ol-ck{display:flex;align-items:center;gap:8px}#olD .hint{font-size:12.5px;opacity:.75}#olD .sosp-err{color:var(--c-danger,#c62828)}";
+  ".az-add.ol-nuovo[aria-expanded=true],.az-add.ol-nuovo[aria-expanded=true]:hover{background:var(--c-bg);color:var(--c-ol,#0f6cbd);border:1.5px solid var(--c-ol,#0f6cbd)}" +
+  ".az-add.ol-nuovo[aria-expanded=true] .ic{color:var(--c-ol,#0f6cbd);stroke:currentColor}.az-add.ol-nuovo[aria-expanded=true] .ic:first-child{border-color:var(--c-ol,#0f6cbd)}" +
+  /* modulo dell'evento nel pannello azione */
+  "#azP .ol-mod{margin-top:var(--s-3,12px);grid-template-columns:minmax(0,1fr)!important}#azP .ol-mod .ol-ck{display:inline-flex;flex-direction:row;align-items:center;gap:8px;justify-self:start}.ol-mod .ol-r{display:flex;gap:var(--s-3,12px)}.ol-mod .ol-r label{flex:1}.ol-mod .hint{font-size:12.5px;opacity:.75;margin:0}.ol-mod .sosp-err{color:var(--c-danger,#c62828);margin:0}";
 document.head.appendChild(css);
 
 /* elementi per le viste: uno per giorno per gli eventi di tutto il giorno su più giorni; gli altri al loro inizio */
@@ -76,54 +78,44 @@ document.addEventListener("click", function (ev) {   // 7/12 (Paolo): un clic ap
 });
 function adessoS() { var d = new Date(); return isoD(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 
-/* 7/12 (Paolo): «Nuovo evento» = evento semplice nel calendario Outlook principale (non è un'azione del CRM); di partenza senza promemoria */
-var OLD = null;
-function dlgEvento() {
-  if (OLD) return OLD;
-  OLD = document.createElement("dialog"); OLD.id = "olD"; OLD.setAttribute("aria-label", "Nuovo evento Outlook"); OLD.dataset.tier = "70";   // livello delle finestre secondarie (sopra il pannello azione)
-  OLD.innerHTML = '<div class="dlg-head"><h3>Nuovo evento Outlook</h3><button class="icon" type="button" id="olX" aria-label="Chiudi"></button></div><div class="dlg-body"><form id="olF" novalidate>' +
+/* 7/12 (Paolo): «Aggiungi evento semplice» = evento nel calendario Outlook principale (non è un'azione del CRM); di partenza senza promemoria.
+   Il modulo sta nel pannello azione, al posto del modulo dell'azione (Paolo: «non voglio questo ennesimo livello»): azioni.js lo mette con modulo() e monta(). */
+function inAgenda() { var ag = document.getElementById("bAz2A"); return !!(ag && ag.classList.contains("on") && ag.offsetParent); }
+function dtl(x) { return isoD(x) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes()); }
+function modulo(quando) {
+  var q = String(quando || "").replace(" ", "T").slice(0, 16);
+  if (!q) { var x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); q = dtl(x); }
+  var f = new Date(q); f.setHours(f.getHours() + 1);
+  return '<form id="olF" class="az-f ol-mod" novalidate>' +
     '<p class="hint">Va nel tuo calendario Outlook. <b>Non è un\u2019azione del CRM</b>: se poi serve, dal calendario del CRM «Salva come azione».</p>' +
-    '<p class="sosp-err" id="olAg" hidden>L’Agenda task mostra solo le task. Questo evento lo vedrai in Settimana e Mese.</p>' +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
+    (inAgenda() ? '<p class="sosp-err" id="olAg">L\u2019Agenda task mostra solo le task. Questo evento lo vedrai in Settimana e Mese.</p>' : "") +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
     '<label>Titolo<input type="text" name="titolo" maxlength="250" required></label>' +
-    '<label class="ol-ck"><input type="checkbox" name="tutto"> Tutto il giorno</label>' +
-    '<div class="ol-r"><label>Inizio<input type="datetime-local" name="inizio" required></label><label>Fine<input type="datetime-local" name="fine"></label></div>' +
+    '<label class="az-swl ol-ck"><input type="checkbox" name="tutto"><i></i><span>Tutto il giorno</span></label>' +
+    '<div class="ol-r"><label>Inizio<input type="datetime-local" name="inizio" required value="' + esc(q) + '"></label><label>Fine<input type="datetime-local" name="fine" value="' + esc(dtl(f)) + '"></label></div>' +
     '<label>Luogo<input type="text" name="luogo" maxlength="250"></label>' +
-    '<label class="ol-ck"><input type="checkbox" name="promemoria"> Promemoria 15 minuti prima</label>' +
+    '<label class="az-swl ol-ck"><input type="checkbox" name="promemoria"><i></i><span>Promemoria 15 minuti prima</span></label>' +
     '<p class="sosp-err" id="olErr" role="alert" hidden></p>' +
-    '<div class="buttons"><span class="spacer"></span><button type="button" id="olAnn">Annulla</button><button type="submit" class="primary" id="olOk">Crea in Outlook</button></div></form></div>';
-  document.body.appendChild(OLD);
-  if (typeof icon === "function") OLD.querySelector("#olX").innerHTML = icon("x");
-  if (typeof makeDraggable === "function") makeDraggable(OLD);
-  OLD.tryClose = function () { OLD.close(); };
-  OLD.querySelector("#olX").addEventListener("click", function () { OLD.close(); });
-  OLD.querySelector("#olAnn").addEventListener("click", function () { OLD.close(); });
-  var F = OLD.querySelector("#olF");
+    '<div class="buttons"><span class="spacer"></span><button type="button" id="olAnn">Annulla</button><button type="submit" class="primary" id="olOk">Crea in Outlook</button></div></form>';
+}
+function monta(root) {
+  var F = root.querySelector("#olF"); if (!F) return;
   F.elements.tutto.addEventListener("change", function () { ["inizio", "fine"].forEach(function (n) { var x = F.elements[n], v = x.value; x.type = F.elements.tutto.checked ? "date" : "datetime-local"; x.value = F.elements.tutto.checked ? v.slice(0, 10) : (v.length === 10 ? v + (n === "inizio" ? "T09:00" : "T10:00") : v); }); });
-  F.elements.inizio.addEventListener("change", function () { var i = F.elements.inizio.value, f = F.elements.fine; if (!i || F.elements.tutto.checked) return; if (!f.value || f.value <= i) { var d = new Date(i); d.setHours(d.getHours() + 1); f.value = isoD(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); } });
+  F.elements.inizio.addEventListener("change", function () { var i = F.elements.inizio.value, f = F.elements.fine; if (!i || F.elements.tutto.checked) return; if (!f.value || f.value <= i) { var d = new Date(i); d.setHours(d.getHours() + 1); f.value = dtl(d); } });
   F.addEventListener("submit", function (ev) {
-    ev.preventDefault(); var E = F.elements, err = OLD.querySelector("#olErr"); err.hidden = true;
+    ev.preventDefault(); var E = F.elements, err = F.querySelector("#olErr"); err.hidden = true;
     var tutto = E.tutto.checked, ini = E.inizio.value, fin = E.fine.value;
     var m = !E.titolo.value.trim() ? "Scrivi il titolo." : !ini ? "Indica " + (tutto ? "il giorno." : "giorno e ora d'inizio.") : fin && fin < ini ? "La fine è prima dell'inizio." : "";
     if (m) { err.textContent = m; err.hidden = false; return; }
-    var ok = OLD.querySelector("#olOk"); ok.disabled = true;
+    var ok = F.querySelector("#olOk"); ok.disabled = true;
     DB.funzione("ms-collega", { azione: "evento", schema: DB.schema, titolo: E.titolo.value.trim(), tutto: tutto, inizio: tutto ? ini.slice(0, 10) + "T00:00" : ini, fine: fin ? (tutto ? fin.slice(0, 10) + "T00:00" : fin) : "",
       luogo: E.luogo.value.trim(), promemoria: E.promemoria.checked })
-      .then(function () { OLD.close(); MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} avviso("Evento creato nel tuo calendario Outlook"); return leggiEventi(); })
-      .catch(function (e) { err.textContent = "Outlook: " + e.message; err.hidden = false; })
-      .then(function () { ok.disabled = false; });
+      .then(function () { MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} avviso("Evento creato nel tuo calendario Outlook"); if (window.CRM_AZ && CRM_AZ.fineEvento) CRM_AZ.fineEvento(); return leggiEventi(); })
+      .catch(function (e) { err.textContent = "Outlook: " + e.message; err.hidden = false; ok.disabled = false; });
   });
-  return OLD;
 }
-function nuovoEvento(o) {
+function nuovoEvento(o) {   // da «+ Evento» e dal menu del giorno: si apre il pannello azione già sul modulo dell'evento
   if (!puoScrivere()) { avviso("Per creare eventi collega Outlook dal menu della sigla"); return; }
-  o = o || {}; var d = dlgEvento(), F = d.querySelector("#olF"), q = String(o.quando || "").replace(" ", "T").slice(0, 16);
-  if (!q) { var x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); q = isoD(x) + "T" + pad(x.getHours()) + ":00"; }
-  F.reset(); F.elements.inizio.type = F.elements.fine.type = "datetime-local"; F.elements.inizio.value = q;
-  var f = new Date(q); f.setHours(f.getHours() + 1); F.elements.fine.value = isoD(f) + "T" + pad(f.getHours()) + ":" + pad(f.getMinutes());
-  var ag = document.getElementById("bAz2A"); d.querySelector("#olAg").hidden = !(ag && ag.classList.contains("on") && ag.offsetParent);   // aperta dall'Agenda task
-  d.querySelector("#olErr").hidden = true; d.style.left = d.style.top = ""; d.classList.add("center");
-  if (typeof openDialog === "function") openDialog(d); else d.showModal();
-  F.elements.titolo.focus();
+  o = o || {}; if (window.CRM_AZ && CRM_AZ.nuova) CRM_AZ.nuova("", { quando: o.quando || "", evento: true });
 }
 function puoScrivere() { return !!ST.collegato && !DB.solaLettura; }
 
@@ -197,7 +189,7 @@ function voce() {   // voce del menu della sigla (utenti.js)
     "-", { label: "Scollega", danger: true, run: scollega }] };
 }
 
-window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 if (DB.solaLettura) return;

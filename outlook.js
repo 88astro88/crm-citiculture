@@ -83,7 +83,7 @@ function dlgEvento() {
   OLD = document.createElement("dialog"); OLD.id = "olD"; OLD.setAttribute("aria-label", "Nuovo evento Outlook"); OLD.dataset.tier = "70";   // livello delle finestre secondarie (sopra il pannello azione)
   OLD.innerHTML = '<div class="dlg-head"><h3>Nuovo evento Outlook</h3><button class="icon" type="button" id="olX" aria-label="Chiudi"></button></div><div class="dlg-body"><form id="olF" novalidate>' +
     '<p class="hint">Va nel tuo calendario Outlook. <b>Non è un\u2019azione del CRM</b>: se poi serve, dal calendario del CRM «Salva come azione».</p>' +
-    '<p class="sosp-err" id="olAg" hidden>Attenzione: l’Agenda task gestisce solo le task. Questo evento va nel tuo calendario ordinario: lo vedrai in Settimana e Mese, non in Agenda task.</p>' +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
+    '<p class="sosp-err" id="olAg" hidden>L’Agenda task mostra solo le task. Questo evento lo vedrai in Settimana e Mese.</p>' +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
     '<label>Titolo<input type="text" name="titolo" maxlength="250" required></label>' +
     '<label class="ol-ck"><input type="checkbox" name="tutto"> Tutto il giorno</label>' +
     '<div class="ol-r"><label>Inizio<input type="datetime-local" name="inizio" required></label><label>Fine<input type="datetime-local" name="fine"></label></div>' +

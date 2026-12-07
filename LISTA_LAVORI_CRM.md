@@ -275,6 +275,7 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
       - ~~«Salva come azione» da un evento Outlook (futuro → DA FARE, passato → COMPLETATA con l'avviso della voce 74; contatti dagli invitati, deal proposto se unico); niente doppioni~~ fatto;
       - ~~calendario «CRM Citiculture» in Outlook di ogni utente collegato: proprie task e task dei propri deal assegnate ad altri (con la sigla), completate degli ultimi 30 giorni con «✓», senza promemoria e «libero»; comanda il CRM; niente da Outlook al CRM~~ fatto.
       Migrazione **018** (`prova`, `collaudo`, `public`), funzioni `ms-collega` e `ms-ritorno` riscritte (permesso `Calendars.ReadWrite`: chi è già collegato fa «Ricollega»), `outlook.js`, `azioni.js`, `anag.js` (`perEmail`), `db.js`, `utenti.js` (copie `strumenti/azioni_v9.bak`, `outlook_v1.bak`, `outlook_v3.bak`, `anag_v4.bak`, `db_v3.bak`, `utenti_v4.bak`, `ms-collega_v1.bak`, `ms-ritorno_v1.bak`, `finto_supabase_v1.bak`, `verifica_crm_outlook_v1.bak`), prove `outlook` e `prova_outlook_scrittura` (nuova). Dettaglio in `INTEGRAZIONE_OUTLOOK.md` §7.
+      - Funzioni `ms-collega` e `ms-ritorno` pubblicate da Claude dal pannello di Supabase il 7/12 (Verify JWT spento, controllato). Avviso dell'Agenda accorciato (Paolo: «più sintetico e più chiaro»).
       - Da provare con Paolo col calendario vero: «Ricollega», evento di prova, calendario «CRM Citiculture» in Outlook.
       - Da guardare a parte: la prova offline `barra_filtri` fallisce al controllo 3c (Mese, barra in cima scorrendo) anche col codice di prima.
 

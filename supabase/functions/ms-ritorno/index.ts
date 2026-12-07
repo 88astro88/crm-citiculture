@@ -6,11 +6,12 @@
 //   3. legge nome e indirizzo dell'account Microsoft (Graph /me);
 //   4. salva il refresh token nella cassaforte del database (crm_ms_salva_collegamento) e rimanda alla pagina del CRM con
 //      ?outlook=collegato (o ?outlook=errore&motivo=…).
+// 7/12/2026: permesso Calendars.ReadWrite (il CRM scrive nel calendario); basta anche la sola lettura, la scrittura poi dirà se manca.
 // Nessun segreto nella pagina, nell'indirizzo o nei documenti. Impostazione nel pannello: «Verify JWT» SPENTO (Microsoft non ha il JWT).
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SCHEMI = ["public", "prova", "collaudo"];
-const PERMESSI = "openid profile email offline_access User.Read Calendars.Read";
+const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";   // 7/12: anche scrittura (Nuovo evento, calendario «CRM Citiculture»)
 
 function chiaveServizio(): string {
   const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";

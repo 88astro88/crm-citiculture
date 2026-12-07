@@ -1,11 +1,16 @@
-// CRM Citiculture — calendario Outlook, primo passo (4/12/2026, voce 72, richiesta di Paolo). Sola lettura del calendario.
+// CRM Citiculture — calendario Outlook (4/12/2026, voce 72, richiesta di Paolo; scrittura dal 7/12/2026).
 // Funzione che gira sui server di Supabase (Edge Function «ms-collega»). La chiama la pagina del CRM, con l'accesso di chi è entrato.
 // Azioni (POST, corpo JSON, sempre con «schema»: public | prova | collaudo):
 //   «collega» {ritorno}  prepara l'accesso a Microsoft (state + PKCE) e restituisce l'indirizzo della pagina di accesso Microsoft;
 //                        da lì Microsoft torna alla funzione «ms-ritorno», che salva il collegamento e rimanda a «ritorno».
 //   «sincronizza» {forza} legge il calendario (calendarView, da 3 mesi fa a 12 mesi avanti) e rinnova la copia in evento_outlook;
-//                        senza «forza» non rilegge se l'ultimo giro ha meno di 5 minuti.
-//   «scollega»           toglie token, collegamento ed eventi.
+//                        poi aggiorna il calendario «CRM Citiculture» della persona, controllando anche gli eventi cambiati in Outlook
+//                        (il CRM comanda: si rimettono com'erano). Senza «forza» non rilegge se l'ultimo giro ha meno di 5 minuti.
+//   «evento» {titolo, inizio, fine, tutto, luogo, promemoria}  7/12: crea un evento semplice nel calendario Outlook principale
+//                        (non è un'azione del CRM); senza promemoria se non chiesto.
+//   «task»               7/12: dopo un salvataggio di azioni, aggiorna il calendario «CRM Citiculture» di tutte le persone collegate
+//                        (solo le differenze). Le task vanno senza promemoria e come «libero».
+//   «scollega»           toglie token, collegamento ed eventi (e prova a togliere il calendario «CRM Citiculture» da Outlook).
 // Segreti (Supabase → Edge Functions → Secrets): MS_CLIENT_ID, MS_TENANT_ID, MS_CLIENT_SECRET. Il refresh token sta nella cassaforte
 // del database (Vault), letto con crm_ms_token: non passa mai dalla pagina, né da git, né dai documenti.
 // Impostazione nel pannello: «Verify JWT» SPENTO (l'accesso lo controlla questa funzione, con getUser).
@@ -17,9 +22,11 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const SCHEMI = ["public", "prova", "collaudo"];
-const PERMESSI = "openid profile email offline_access User.Read Calendars.Read";
+const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";
 const RITORNI = [/^https:\/\/crm-citiculture\.citiculture\.workers\.dev(\/|$)/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/];
 const MESI_PRIMA = 3, MESI_DOPO = 12, PAUSA_MIN = 5;
+const CAL_NOME = "CRM Citiculture", SITO = "https://crm-citiculture.citiculture.workers.dev", G = "https://graph.microsoft.com/v1.0";
+const TEMPO_MAX = 110e3;   // oltre, il giro si ferma: riprende dal punto giusto al giro dopo (si scrivono solo le differenze)
 
 function risposta(stato: number, corpo: unknown): Response {
   return new Response(JSON.stringify(corpo), { status: stato, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -49,7 +56,7 @@ async function accessToken(db: any, auth: string): Promise<string> {
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) {
-    if (j.error === "invalid_grant") throw new Avviso("Il collegamento a Outlook è scaduto o è stato revocato: ricollegalo dal menu della sigla");
+    if (j.error === "invalid_grant") throw new Avviso("Il collegamento a Outlook è scaduto o è stato revocato, oppure mancano i permessi nuovi: ricollegalo dal menu della sigla (Outlook › Ricollega)");
     throw new Error("Microsoft non rinnova l'accesso: " + (j.error_description || j.error || r.status));
   }
   if (j.refresh_token && j.refresh_token !== rt) {
@@ -59,13 +66,23 @@ async function accessToken(db: any, auth: string): Promise<string> {
   return j.access_token;
 }
 
+// chiamata a Graph: restituisce {ok, status, j}; 401/403 diventano un avviso chiaro sui permessi
+async function graph(at: string, metodo: string, url: string, corpo?: unknown): Promise<{ ok: boolean; status: number; j: any }> {
+  const h: Record<string, string> = { Authorization: "Bearer " + at, Prefer: 'outlook.timezone="Europe/Rome"' };
+  if (corpo !== undefined) h["Content-Type"] = "application/json";
+  const r = await fetch(url.startsWith("http") ? url : G + url, { method: metodo, headers: h, body: corpo === undefined ? undefined : JSON.stringify(corpo) });
+  const j = r.status === 204 ? {} : await r.json().catch(() => ({}));
+  if (r.status === 401 || (r.status === 403 && metodo !== "GET")) throw new Avviso("Microsoft non dà il permesso di scrivere nel calendario: ricollega Outlook dal menu della sigla (Outlook › Ricollega) e accetta i permessi");
+  return { ok: r.ok, status: r.status, j };
+}
+
 function ora(s: string | undefined): string { return String(s || "").slice(0, 19); }   // «2026-12-04T09:00:00.0000000» → secondi
 
-async function sincronizza(db: any, auth: string): Promise<number> {
-  const at = await accessToken(db, auth);
+async function sincronizza(db: any, auth: string, at: string): Promise<number> {
   const oggi = new Date(), da = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() - MESI_PRIMA, 1)), a = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() + MESI_DOPO + 1, 1));
-  const campi = "id,iCalUId,subject,start,end,isAllDay,location,sensitivity,showAs,isOrganizer,webLink,onlineMeeting,seriesMasterId,isCancelled";
-  let url: string | null = "https://graph.microsoft.com/v1.0/me/calendarView?startDateTime=" + da.toISOString() + "&endDateTime=" + a.toISOString() + "&$select=" + campi + "&$top=500";
+  const campi = "id,iCalUId,subject,start,end,isAllDay,location,sensitivity,showAs,isOrganizer,webLink,onlineMeeting,seriesMasterId,isCancelled,attendees,organizer";
+  // solo il calendario principale (/me/calendarView): il calendario «CRM Citiculture» non si rilegge, altrimenti le task comparirebbero due volte
+  let url: string | null = G + "/me/calendarView?startDateTime=" + da.toISOString() + "&endDateTime=" + a.toISOString() + "&$select=" + campi + "&$top=500";
   const ev: unknown[] = [];
   for (let giri = 0; url && giri < 40; giri++) {
     const r: Response = await fetch(url, { headers: { Authorization: "Bearer " + at, Prefer: 'outlook.timezone="Europe/Rome"' } });
@@ -76,11 +93,12 @@ async function sincronizza(db: any, auth: string): Promise<number> {
     }
     for (const e of j.value || []) {
       if (e.isCancelled) continue;
+      const part = [e.organizer?.emailAddress?.address, ...((e.attendees || []).map((x: any) => x?.emailAddress?.address))].filter((x) => !!x).map((x: string) => x.toLowerCase());
       ev.push({
         id: e.id, ical_uid: e.iCalUId, titolo: e.subject || "", inizio: ora(e.start?.dateTime), fine: ora(e.end?.dateTime),
         tutto_il_giorno: !!e.isAllDay, luogo: e.location?.displayName || null, privato: e.sensitivity === "private" || e.sensitivity === "confidential",
         mostra_come: e.showAs || null, organizzatore: e.isOrganizer ?? null, link_web: e.webLink || null,
-        link_call: e.onlineMeeting?.joinUrl || null, serie: e.seriesMasterId || null,
+        link_call: e.onlineMeeting?.joinUrl || null, serie: e.seriesMasterId || null, partecipanti: [...new Set(part)],
       });
     }
     url = j["@odata.nextLink"] || null;
@@ -90,9 +108,99 @@ async function sincronizza(db: any, auth: string): Promise<number> {
   return Number(n) || 0;
 }
 
+/* ---- 7/12: evento semplice nel calendario principale */
+function piuMinuti(s: string, m: number): string { const d = new Date(s + "Z"); d.setUTCMinutes(d.getUTCMinutes() + m); return d.toISOString().slice(0, 19); }
+function giornoDopo(g: string): string { const d = new Date(g + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); }
+async function nuovoEvento(db: any, auth: string, at: string, c: any): Promise<{ id: string; web: string }> {
+  const titolo = String(c.titolo || "").trim().slice(0, 250); if (!titolo) throw new Avviso("Scrivi il titolo dell'evento");
+  const tutto = !!c.tutto, ini = String(c.inizio || "").slice(0, 16);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(ini)) throw new Avviso("Indica giorno e ora d'inizio");
+  let fin = String(c.fine || "").slice(0, 16);
+  const s = tutto ? ini.slice(0, 10) + "T00:00:00" : ini + ":00";
+  let e = tutto ? giornoDopo((fin || ini).slice(0, 10)) + "T00:00:00" : (fin ? fin + ":00" : piuMinuti(s, 60));
+  if (e <= s) e = tutto ? giornoDopo(ini.slice(0, 10)) + "T00:00:00" : piuMinuti(s, 30);
+  const corpo: any = { subject: titolo, start: { dateTime: s, timeZone: "Europe/Rome" }, end: { dateTime: e, timeZone: "Europe/Rome" }, isAllDay: tutto,
+    isReminderOn: !!c.promemoria, showAs: "busy" };
+  if (c.promemoria) corpo.reminderMinutesBeforeStart = 15;
+  if (c.luogo) corpo.location = { displayName: String(c.luogo).slice(0, 250) };
+  const r = await graph(at, "POST", "/me/events", corpo);
+  if (!r.ok) throw new Error("Outlook non ha creato l'evento: " + (r.j?.error?.message || r.status));
+  const x = r.j;
+  const { error } = await db.rpc("crm_ms_aggiungi_evento", { p_auth: auth, p_e: { id: x.id, ical_uid: x.iCalUId, titolo, inizio: ora(x.start?.dateTime) || s, fine: ora(x.end?.dateTime) || e,
+    tutto_il_giorno: tutto, luogo: c.luogo || null, mostra_come: "busy", link_web: x.webLink || null } });
+  if (error) throw error;
+  return { id: x.id, web: x.webLink || "" };
+}
+
+/* ---- 7/12: calendario «CRM Citiculture» con le task della persona (il CRM comanda) */
+async function calendarioCrm(db: any, auth: string, at: string): Promise<string> {
+  const { data: c } = await db.from("collegamento_microsoft").select("calendario_crm").eq("auth_id", auth).maybeSingle();
+  let id = c?.calendario_crm || "";
+  if (id) { const r = await graph(at, "GET", "/me/calendars/" + encodeURIComponent(id) + "?$select=id"); if (r.ok) return id; id = ""; }
+  // non c'è (o è stato cancellato in Outlook): si cerca per nome, altrimenti si crea
+  const l = await graph(at, "GET", "/me/calendars?$select=id,name&$top=100");
+  const giaC = (l.j?.value || []).find((x: any) => x.name === CAL_NOME);
+  if (giaC) id = giaC.id;
+  else {
+    const n = await graph(at, "POST", "/me/calendars", { name: CAL_NOME, color: "lightTeal" });
+    if (!n.ok) throw new Error("Outlook non ha creato il calendario «" + CAL_NOME + "»: " + (n.j?.error?.message || n.status));
+    id = n.j.id;
+  }
+  await db.rpc("crm_ms_calendario", { p_auth: auth, p_id: null });   // si riparte da zero: gli eventi vecchi erano nel calendario di prima
+  const { error } = await db.rpc("crm_ms_calendario", { p_auth: auth, p_id: id });
+  if (error) throw error;
+  return id;
+}
+function corpoTask(t: any): any {
+  const tit = (t.fatta ? "✓ " : "") + (t.mia ? "" : "[" + (t.assegnata || "—") + "] ") + t.tipo + (t.oggetto ? ": " + t.oggetto : "") + " · " + t.deal;
+  const testo = (t.testo ? t.testo + "\n\n" : "") + "Deal: " + t.deal + " (" + t.deal_codice + ")\nAzione " + t.codice + (t.fatta ? " · COMPLETATA" : " · DA FARE") +
+    (t.mia ? "" : " · assegnata a " + (t.assegnata || "nessuno")) + "\n\nEvento del calendario «" + CAL_NOME + "»: si modifica dal CRM (" + SITO + "). Le modifiche fatte qui vengono annullate.";
+  const ini = String(t.inizio).slice(0, 19), g = ini.slice(0, 10);
+  const start = t.solo_data ? g + "T00:00:00" : ini, end = t.solo_data ? giornoDopo(g) + "T00:00:00" : piuMinuti(ini, Math.max(15, Number(t.durata) || 30));
+  return { subject: tit.slice(0, 250), body: { contentType: "text", content: testo }, start: { dateTime: start, timeZone: "Europe/Rome" }, end: { dateTime: end, timeZone: "Europe/Rome" },
+    isAllDay: !!t.solo_data, isReminderOn: false, showAs: "free", sensitivity: "normal" };
+}
+async function firmaDi(o: unknown): Promise<string> { return b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(o))))).slice(0, 32); }
+async function aPezzi<T>(l: T[], n: number, f: (x: T) => Promise<void>, fine: number) {   // n chiamate insieme, fino al tempo massimo
+  for (let i = 0; i < l.length && Date.now() < fine; i += n) await Promise.all(l.slice(i, i + n).map(f));
+}
+async function aggiornaTask(db: any, auth: string, at: string, controlla: boolean, fine: number): Promise<{ scritte: number; tolte: number; rimesse: number; parziale: boolean }> {
+  const cal = await calendarioCrm(db, auth, at);
+  const { data: voluti, error: e1 } = await db.rpc("crm_ms_task", { p_auth: auth }); if (e1) throw e1;
+  const { data: scritti, error: e2 } = await db.rpc("crm_ms_task_scritti", { p_auth: auth }); if (e2) throw e2;
+  const S: Record<string, any> = {}; for (const s of scritti || []) S[String(s.azione)] = s;
+  const V: Record<string, boolean> = {}; let scritte = 0, tolte = 0, rimesse = 0;
+  // il CRM comanda: eventi cambiati o cancellati in Outlook dopo l'ultima scrittura si riscrivono
+  const forza: Record<string, string> = {};   // «manca»: cancellato in Outlook; «cambiato»: modificato in Outlook
+  if (controlla && (scritti || []).length) {
+    const inO: Record<string, string> = {};
+    let url: string | null = "/me/calendars/" + encodeURIComponent(cal) + "/events?$select=id,lastModifiedDateTime&$top=500";
+    for (let g = 0; url && g < 20; g++) { const r = await graph(at, "GET", url); if (!r.ok) break; for (const x of r.j.value || []) inO[x.id] = x.lastModifiedDateTime; url = r.j["@odata.nextLink"] || null; }
+    for (const s of scritti || []) { const m = inO[s.evento]; if (!m) forza[String(s.azione)] = "manca"; else if (Date.parse(m) > Date.parse(s.il) + 120e3) forza[String(s.azione)] = "cambiato"; }
+  }
+  await aPezzi(voluti || [], 6, async (t: any) => {
+    const k = String(t.id); V[k] = true;
+    const corpo = corpoTask(t), f = await firmaDi(corpo), s = S[k];
+    if (s && s.firma === f && !forza[k]) return;
+    let id = s && forza[k] !== "manca" ? s.evento : "";
+    if (id) { const r = await graph(at, "PATCH", "/me/events/" + encodeURIComponent(id), corpo); if (!r.ok) id = ""; }
+    if (!id) { const r = await graph(at, "POST", "/me/calendars/" + encodeURIComponent(cal) + "/events", corpo); if (!r.ok) throw new Error("Outlook non ha scritto la task " + t.codice + ": " + (r.j?.error?.message || r.status)); id = r.j.id; }
+    const { error } = await db.rpc("crm_ms_task_segna", { p_auth: auth, p_azione: t.id, p_evento: id, p_firma: f }); if (error) throw error;
+    if (forza[k]) rimesse++; else scritte++;
+  }, fine);
+  const via = (scritti || []).filter((s: any) => !V[String(s.azione)]);
+  await aPezzi(via, 6, async (s: any) => {
+    await graph(at, "DELETE", "/me/events/" + encodeURIComponent(s.evento));   // già sparito: va bene lo stesso
+    const { error } = await db.rpc("crm_ms_task_segna", { p_auth: auth, p_azione: s.azione, p_evento: null, p_firma: null }); if (error) throw error;
+    tolte++;
+  }, fine);
+  return { scritte, tolte, rimesse, parziale: Date.now() >= fine };
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return risposta(405, { errore: "solo POST" });
+  const inizio = Date.now(), fine = inizio + TEMPO_MAX;
   let db: any = null, auth = "";
   try {
     const url = Deno.env.get("SUPABASE_URL") || "", chiave = chiaveServizio();
@@ -126,11 +234,35 @@ Deno.serve(async (req: Request) => {
       const { data: c } = await db.from("collegamento_microsoft").select("sincronizzato_il").eq("auth_id", auth).maybeSingle();
       if (!c) return risposta(200, { ok: true, collegato: false });
       if (!corpo.forza && c.sincronizzato_il && Date.now() - Date.parse(c.sincronizzato_il) < PAUSA_MIN * 60e3) return risposta(200, { ok: true, collegato: true, saltato: true });
-      const n = await sincronizza(db, auth);
-      await db.rpc("crm_ms_esito", { p_auth: auth, p_errore: "" });
-      return risposta(200, { ok: true, collegato: true, eventi: n });
+      const at = await accessToken(db, auth);
+      const n = await sincronizza(db, auth, at);
+      let task: unknown = null, avvisoTask = "";
+      try { task = await aggiornaTask(db, auth, at, true, fine); } catch (e) { avvisoTask = String((e as Error)?.message || e); }   // la lettura è andata: la scrittura delle task dice a parte se non va
+      await db.rpc("crm_ms_esito", { p_auth: auth, p_errore: avvisoTask ? "calendario CRM: " + avvisoTask : "" });
+      return risposta(200, { ok: true, collegato: true, eventi: n, task, avvisoTask });
+    }
+    if (corpo.azione === "evento") {
+      const at = await accessToken(db, auth);
+      const r = await nuovoEvento(db, auth, at, corpo);
+      return risposta(200, { ok: true, ...r });
+    }
+    if (corpo.azione === "task") {   // dopo un salvataggio: i calendari CRM di tutte le persone collegate (prima la mia)
+      const { data: l, error } = await db.rpc("crm_ms_collegati"); if (error) throw error;
+      const tutti: string[] = (l || []).map((x: any) => typeof x === "string" ? x : x.crm_ms_collegati || Object.values(x)[0]);
+      tutti.sort((a, b) => (a === auth ? -1 : b === auth ? 1 : 0));
+      let io: unknown = null, altri = 0, rimandati = 0;
+      for (const u of tutti) {
+        if (Date.now() >= fine) { rimandati++; continue; }
+        try { const at = await accessToken(db, u); const x = await aggiornaTask(db, u, at, false, fine); if (u === auth) io = x; else altri++; }
+        catch (e) { if (u === auth) throw e; try { await db.rpc("crm_ms_esito", { p_auth: u, p_errore: "calendario CRM: " + String((e as Error)?.message || e) }); } catch (_) { /* niente */ } }
+      }
+      return risposta(200, { ok: true, io, altri, rimandati });
     }
     if (corpo.azione === "scollega") {
+      try {   // il calendario «CRM Citiculture» se ne va con il collegamento (se Microsoft lo permette ancora)
+        const { data: c } = await db.from("collegamento_microsoft").select("calendario_crm").eq("auth_id", auth).maybeSingle();
+        if (c?.calendario_crm) { const at = await accessToken(db, auth); await graph(at, "DELETE", "/me/calendars/" + encodeURIComponent(c.calendario_crm)); }
+      } catch (_) { /* scollega comunque */ }
       const { error } = await db.rpc("crm_ms_scollega", { p_auth: auth });
       if (error) throw error;
       return risposta(200, { ok: true });
@@ -138,7 +270,8 @@ Deno.serve(async (req: Request) => {
     return risposta(400, { errore: "azione sconosciuta" });
   } catch (e) {
     const msg = String((e as Error)?.message || e);
-    if (db && auth) { try { await db.rpc("crm_ms_esito", { p_auth: auth, p_errore: msg }); } catch (_) { /* niente */ } }
+    if (db && auth && corpo_non_evento(e)) { try { await db.rpc("crm_ms_esito", { p_auth: auth, p_errore: msg }); } catch (_) { /* niente */ } }
     return risposta(e instanceof Avviso ? 409 : 400, { errore: msg });
   }
 });
+function corpo_non_evento(e: unknown): boolean { return !(e instanceof Avviso && /titolo|inizio/.test(String((e as Error).message))); }   // un modulo compilato male non è un errore del collegamento

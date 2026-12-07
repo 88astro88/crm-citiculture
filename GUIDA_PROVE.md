@@ -1,6 +1,6 @@
 # CRM Citiculture — guida alle prove automatiche
 
-> **Stato dell'arte** — descrive il CRM com'è il 6/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–017), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/GUIDA_PROVE_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–018), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/GUIDA_PROVE_fino_al_2026-12-04.md`.
 
 Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono di tre tipi:
 
@@ -184,7 +184,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `agenda_dnd` | A | «Oggi» in alto all'apertura; pulsante fisso; trascinamento tra le colonne con la regola dell'uscita; contatori («Tutte» = somma); due colonne. |
 | `agenda_gestite` | F | «Da gestire» / «Gestite»: trascinamenti con avviso, follow-up, risposta; annullamenti; riapertura con nota «Azione riaperta». |
 | `26nov` | A | Righe dell'Agenda senza pulsanti; interruttore «solo da gestire» spento; ricevuta già completata. Legge anche i deal con etichetta DEAL FERMO / DEAL SCADUTO. |
-| `outlook` | F | Calendario Outlook (`outlook.js`, caricato a mano con un `CRM_DB` finto, senza rete): selettore «Solo task / Tutti gli impegni» (di partenza «Solo task», senza eventi; la scelta resta), eventi in Settimana nella fascia giusta, tutto il giorno in «Senza orario», 23:00 non in «Senza orario», privato senza titolo, conteggio invariato, niente pannello al clic (si apre Outlook sul web), Mese sì, Agenda no (niente selettore; pulsante «Agenda task» con il fulmine), chiamate all'avvio, voce del menu della sigla, «Aggiorna ora», scollega (niente selettore). |
+| `outlook` | F | Calendario Outlook (`outlook.js`, caricato a mano con un `CRM_DB` finto, senza rete): selettore «Solo task / Tutti gli impegni» (di partenza «Solo task», senza eventi; la scelta resta), eventi in Settimana nella fascia giusta, tutto il giorno in «Senza orario», 23:00 non in «Senza orario», privato senza titolo, conteggio invariato, niente pannello al clic (si apre Outlook sul web), Mese sì, Agenda no (niente selettore; pulsante «Agenda task» con il fulmine), chiamate all'avvio, voce del menu della sigla, «Aggiorna ora», scollega (niente selettore). Dal 7/12: clic su un evento → menu «Salva come azione» / «Apri in Outlook»; «Salva come azione» da un evento futuro (DA FARE) e passato (COMPLETATA alla data dell'evento), evento non più doppio; «+ Evento» e pulsante sdoppiato nel pannello; finestra «Nuovo evento» senza promemoria e chiamata `evento`; avviso solo dall'Agenda task; chiamata `task` dopo i salvataggi di azioni. |
 
 ### 4.7 Contatti e aziende (1)
 
@@ -215,7 +215,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `crm.js`: pipeline e stati | §4.4, più `gestisci_deal`, `standby_scheda`, `menu_deal` | `prova_sposta_chiuso`, `prova_pipeline_scheda` |
 | `azioni.js`: pannello azione | §4.5, più `attivati`, `forzature` | — |
 | `azioni.js`: area Azioni | §4.6, più `programmate`, `badge_storico` | — |
-| `outlook.js`, `supabase/functions/ms-*` (solo online) | `outlook` | `esegui_online.py` su `menu_deal`, `menu_azioni`; con il calendario vero: collegare dal menu della sigla su `?schema=collaudo` |
+| `outlook.js`, `supabase/functions/ms-*` (solo online) | `outlook` | `prova_outlook_scrittura`, `esegui_online.py` su `menu_deal`, `menu_azioni`; con il calendario vero: collegare dal menu della sigla su `?schema=collaudo` |
 | Menu del tasto destro, menu di `stile/stile-paolo.js` | `menu_deal`, `menu_azioni`, `nuovo_da_area`, `menu_filtri` | — |
 | `anag.js` | `anagrafiche`, `nuovo_contatto`, `contatti_sel` | `prova_recapito_principale`, `prova_scheda_contatti` |
 | `utenti.js` | `utenti`, `da_sistemare`, `pipeline_permessi` | `prova_accessi`, `prova_vedi_come_pagina`, `esegui_online.py` su `menu_deal`, `da_sistemare` |
@@ -272,6 +272,7 @@ Colonna **Su**: D = solo database; P = pagina online con il finto Supabase. **Sc
 | `prova_sposta_chiuso.py` | P | `public` | Spostare un deal in un'altra pipeline: un perso resta perso senza chiedere il motivo; un aperto che arriva Perso chiede il motivo; arrivo in Standby con motivo obbligatorio; un perso verso uno stato aperto si riapre; voci Vinto e Perso nella finestra. |
 | `prova_team_deal.py` | P | `public` | Team del deal: due campi (Collaboratori, A supporto) con caselle, niente tendina per persona; riepilogo; una persona in un solo ruolo; salvataggio nel database. |
 | `prova_recapito_principale.py` | P | `public` | Scheda di un contatto: secondo indirizzo email aggiunto e reso principale, poi di nuovo il primo; il database accetta e tiene un solo principale. Su `prova` non trova un contatto adatto. |
+| `prova_outlook_scrittura.py` | P | `prova` | Outlook in scrittura (migrazione 018) con un utente non superamministratore collegato (collegamento ed eventi finti nella transazione; funzioni Microsoft finte): voce del menu, «+ Evento», pulsante sdoppiato; «Salva come azione» da un evento con un invitato che è un contatto (Meeting DA FARE, contatto e deal proposti, `outlook_evento` nel database); evento non più doppio; chiamata `task` dopo il salvataggio; `crm_ms_task` come servizio (numero atteso, segno di completata, esclusa l'azione nata dal proprio evento) e rifiutata alla pagina. |
 | `prova_confronto.py [SIGLA] [--cestino]` | P | `prova` (fisso) | Confronta `CRM.html` caricata con un'esportazione del browser e `CRM_online.html`: deal, azioni, pipeline, schede, legami, cestino. Richiede `strumenti/supabase/import/crm_esportazione_*.json` (fuori da git, dati personali): senza quel file si ferma subito. |
 | `prova_regole.py` | D | `prova` | Regole riga per riga del modello di accesso precedente. **Su uno schema con le migrazioni 013–015 scrive «NON SI APPLICA» e si ferma**: oggi tutti gli schemi le hanno. |
 | `prova_profili.py` | D | `prova` | Profili Freelance e Referente e tipi di utente del modello precedente. Come sopra: «NON SI APPLICA». |

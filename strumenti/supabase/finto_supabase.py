@@ -56,7 +56,9 @@ def servitore(c, AUTH, stato, visto=None):
                         arg = {k: v for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
                         r = c.run("select %s(%s)" % (f, ", ".join("%s => :%s" % (k, k) for k in arg)), **arg)[0][0]; c.run("release savepoint q"); visto.setdefault(f, []).append(corpo)
                     elif f in ("crm_deal_altri", "crm_cestino_ripristini", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
-                    else: r = c.run("select %s()" % f)[0][0]; c.run("rollback to savepoint q")
+                    else:   # 7/12: con argomenti per nome se la pagina li manda (crm_outlook_eventi)
+                        arg = {k: v for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
+                        r = c.run("select %s(%s)" % (f, ", ".join("%s => :%s" % (k, k) for k in arg)), **arg)[0][0]; c.run("rollback to savepoint q")
                     c.run("reset role")
                 except Exception as e:
                     c.run("rollback to savepoint q"); c.run("reset role"); a0 = e.args[0] if e.args else e

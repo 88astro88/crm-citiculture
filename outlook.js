@@ -1,4 +1,6 @@
-/* CRM Citiculture — CALENDARIO OUTLOOK NELLE VISTE SETTIMANA E MESE (4/12/2026, voce 72, primo passo: sola lettura).
+/* CRM Citiculture — CALENDARIO OUTLOOK NELLE VISTE SETTIMANA E MESE (4/12/2026, voce 72, primo passo: sola lettura; 7/12: scrittura).
+   7/12 (Paolo): per tutti gli utenti; «Nuovo evento» (pulsante sdoppiato nel pannello, «+ Evento» nella barra, menu del giorno);
+   clic su un evento: «Salva come azione» / «Apri in Outlook»; dopo i salvataggi di azioni si aggiornano i calendari «CRM Citiculture».
    Richiesta di Paolo: «senza modificare l'aspetto della vista calendario del CRM, connettiamolo in modo che mostri anche gli eventi del mio calendario».
    Solo nella versione online (lo carica db.js dopo azioni.js); nella versione offline non c'è.
    - Il collegamento: voce «Collega Outlook» nel menu della sigla (per ora solo il superamministratore). La pagina chiede alla funzione
@@ -33,7 +35,13 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   "@container (max-width: 1340px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
   "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
   ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
-  ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}";
+  ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}" +
+  /* 7/12 (Paolo): pulsante sdoppiato «Aggiungi azione | Nuovo evento»; la metà Outlook ha il bordo tratteggiato degli eventi Outlook */
+  ".az-add2{display:flex;gap:var(--s-2,8px);align-items:stretch}.az-add2 .az-add{flex:1 1 auto;width:auto}" +
+  ".ol-nuovo{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:var(--s-2,8px) var(--s-4,16px);font-weight:600;border:1.5px dashed var(--c-ol,#0f6cbd);color:var(--c-ol,#0f6cbd);background:transparent;border-radius:var(--r-2,8px);cursor:pointer}" +
+  ".ol-nuovo:hover{background:color-mix(in srgb,var(--c-ol,#0f6cbd) 10%,transparent);border-style:solid}[data-theme=dark] .ol-nuovo{--c-ol:#6cb8f6}" +
+  "#olD{z-index:70;width:min(520px,94vw)}#olD form{display:grid;gap:var(--s-3,12px);min-width:min(440px,90vw)}#olD label{display:grid;gap:4px}#olD .ol-r{display:flex;gap:var(--s-3,12px)}#olD .ol-r label{flex:1}" +
+  "#olD .ol-ck{display:flex;align-items:center;gap:8px}#olD .hint{font-size:12.5px;opacity:.75}#olD .sosp-err{color:var(--c-danger,#c62828)}";
 document.head.appendChild(css);
 
 /* elementi per le viste: uno per giorno per gli eventi di tutto il giorno su più giorni; gli altri al loro inizio */
@@ -49,16 +57,91 @@ function eventi(da, a) {   // elementi Outlook tra due giorni (compresi), nella 
   if (!ST.collegato || !EV.length || MODO !== "tutti") return [];
   if (!PERDAY) indicizza();
   var l = []; for (var g = da, n = 0; g <= a && n < 62; g = plus(g, 1), n++) if (PERDAY[g]) l = l.concat(PERDAY[g]);
-  return l;
+  var fatti = window.CRM_AZ && CRM_AZ.daEventi ? CRM_AZ.daEventi() : {};   // 7/12: un evento già salvato come azione non compare due volte
+  return l.filter(function (x) { return !fatti[x.ev.id]; });
 }
 function chip(x) {
   var e = x.ev, ora = e.tutto ? "" : e.inizio.slice(11, 16) + " ", tit = e.titolo || (e.privato ? "Privato" : "(senza titolo)");
   var tip = "Outlook · " + tit + (e.tutto ? " · tutto il giorno" : " · " + e.inizio.slice(11, 16) + "–" + e.fine.slice(11, 16)) + (e.luogo ? " · " + e.luogo : "") + (e.web ? " · clic per aprire in Outlook" : "");
   return '<button type="button" class="ev ol-ev" data-olid="' + esc(e.id) + '" title="' + esc(tip) + '">' + (typeof icon === "function" ? icon("calendar", "ic sm") : "") + "<span>" + esc(ora) + esc(tit) + "</span></button>";
 }
-document.addEventListener("click", function (ev) {
+document.addEventListener("click", function (ev) {   // 7/12 (Paolo): un clic apre il menu «Salva come azione» / «Apri in Outlook»
   var b = ev.target.closest && ev.target.closest("[data-olid]"); if (!b) return;
-  var e = EV.filter(function (x) { return x.id === b.dataset.olid; })[0]; if (e && e.web) window.open(e.web, "_blank", "noopener");
+  var e = EV.filter(function (x) { return x.id === b.dataset.olid; })[0]; if (!e) return;
+  var fut = (e.tutto ? e.inizio.slice(0, 10) + " 00:00" : e.inizio) > adessoS(), v = [];
+  if (!DB.solaLettura && window.CRM_AZ && CRM_AZ.daEvento) v.push({ icon: "bolt", label: "Salva come azione", hint: fut ? "diventa una task (DA FARE)" : "diventa un'azione COMPLETATA", run: function () { CRM_AZ.daEvento(e); } });
+  if (e.web) v.push({ icon: "calendar", label: "Apri in Outlook", run: function () { window.open(e.web, "_blank", "noopener"); } });
+  if (!v.length) return;
+  if (typeof openMenu === "function") openMenu(ev, { text: e.titolo || "Evento Outlook", tag: "Outlook" }, v); else v[v.length - 1].run();
+});
+function adessoS() { var d = new Date(); return isoD(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+
+/* 7/12 (Paolo): «Nuovo evento» = evento semplice nel calendario Outlook principale (non è un'azione del CRM); di partenza senza promemoria */
+var OLD = null;
+function dlgEvento() {
+  if (OLD) return OLD;
+  OLD = document.createElement("dialog"); OLD.id = "olD"; OLD.setAttribute("aria-label", "Nuovo evento Outlook"); OLD.dataset.tier = "70";   // livello delle finestre secondarie (sopra il pannello azione)
+  OLD.innerHTML = '<div class="dlg-head"><h3>Nuovo evento Outlook</h3><button class="icon" type="button" id="olX" aria-label="Chiudi"></button></div><div class="dlg-body"><form id="olF" novalidate>' +
+    '<p class="hint">Va nel tuo calendario Outlook. <b>Non è un\u2019azione del CRM</b>: se poi serve, dal calendario del CRM «Salva come azione».</p>' +
+    '<p class="sosp-err" id="olAg" hidden>Attenzione: l’Agenda task gestisce solo le task. Questo evento va nel tuo calendario ordinario: lo vedrai in Settimana e Mese, non in Agenda task.</p>' +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
+    '<label>Titolo<input type="text" name="titolo" maxlength="250" required></label>' +
+    '<label class="ol-ck"><input type="checkbox" name="tutto"> Tutto il giorno</label>' +
+    '<div class="ol-r"><label>Inizio<input type="datetime-local" name="inizio" required></label><label>Fine<input type="datetime-local" name="fine"></label></div>' +
+    '<label>Luogo<input type="text" name="luogo" maxlength="250"></label>' +
+    '<label class="ol-ck"><input type="checkbox" name="promemoria"> Promemoria 15 minuti prima</label>' +
+    '<p class="sosp-err" id="olErr" role="alert" hidden></p>' +
+    '<div class="buttons"><span class="spacer"></span><button type="button" id="olAnn">Annulla</button><button type="submit" class="primary" id="olOk">Crea in Outlook</button></div></form></div>';
+  document.body.appendChild(OLD);
+  if (typeof icon === "function") OLD.querySelector("#olX").innerHTML = icon("x");
+  if (typeof makeDraggable === "function") makeDraggable(OLD);
+  OLD.tryClose = function () { OLD.close(); };
+  OLD.querySelector("#olX").addEventListener("click", function () { OLD.close(); });
+  OLD.querySelector("#olAnn").addEventListener("click", function () { OLD.close(); });
+  var F = OLD.querySelector("#olF");
+  F.elements.tutto.addEventListener("change", function () { ["inizio", "fine"].forEach(function (n) { var x = F.elements[n], v = x.value; x.type = F.elements.tutto.checked ? "date" : "datetime-local"; x.value = F.elements.tutto.checked ? v.slice(0, 10) : (v.length === 10 ? v + (n === "inizio" ? "T09:00" : "T10:00") : v); }); });
+  F.elements.inizio.addEventListener("change", function () { var i = F.elements.inizio.value, f = F.elements.fine; if (!i || F.elements.tutto.checked) return; if (!f.value || f.value <= i) { var d = new Date(i); d.setHours(d.getHours() + 1); f.value = isoD(d) + "T" + pad(d.getHours()) + ":" + pad(d.getMinutes()); } });
+  F.addEventListener("submit", function (ev) {
+    ev.preventDefault(); var E = F.elements, err = OLD.querySelector("#olErr"); err.hidden = true;
+    var tutto = E.tutto.checked, ini = E.inizio.value, fin = E.fine.value;
+    var m = !E.titolo.value.trim() ? "Scrivi il titolo." : !ini ? "Indica " + (tutto ? "il giorno." : "giorno e ora d'inizio.") : fin && fin < ini ? "La fine è prima dell'inizio." : "";
+    if (m) { err.textContent = m; err.hidden = false; return; }
+    var ok = OLD.querySelector("#olOk"); ok.disabled = true;
+    DB.funzione("ms-collega", { azione: "evento", schema: DB.schema, titolo: E.titolo.value.trim(), tutto: tutto, inizio: tutto ? ini.slice(0, 10) + "T00:00" : ini, fine: fin ? (tutto ? fin.slice(0, 10) + "T00:00" : fin) : "",
+      luogo: E.luogo.value.trim(), promemoria: E.promemoria.checked })
+      .then(function () { OLD.close(); MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} avviso("Evento creato nel tuo calendario Outlook"); return leggiEventi(); })
+      .catch(function (e) { err.textContent = "Outlook: " + e.message; err.hidden = false; })
+      .then(function () { ok.disabled = false; });
+  });
+  return OLD;
+}
+function nuovoEvento(o) {
+  if (!puoScrivere()) { avviso("Per creare eventi collega Outlook dal menu della sigla"); return; }
+  o = o || {}; var d = dlgEvento(), F = d.querySelector("#olF"), q = String(o.quando || "").replace(" ", "T").slice(0, 16);
+  if (!q) { var x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); q = isoD(x) + "T" + pad(x.getHours()) + ":00"; }
+  F.reset(); F.elements.inizio.type = F.elements.fine.type = "datetime-local"; F.elements.inizio.value = q;
+  var f = new Date(q); f.setHours(f.getHours() + 1); F.elements.fine.value = isoD(f) + "T" + pad(f.getHours()) + ":" + pad(f.getMinutes());
+  var ag = document.getElementById("bAz2A"); d.querySelector("#olAg").hidden = !(ag && ag.classList.contains("on") && ag.offsetParent);   // aperta dall'Agenda task
+  d.querySelector("#olErr").hidden = true; d.style.left = d.style.top = ""; d.classList.add("center");
+  if (typeof openDialog === "function") openDialog(d); else d.showModal();
+  F.elements.titolo.focus();
+}
+function puoScrivere() { return !!ST.collegato && !DB.solaLettura; }
+
+/* 7/12: pulsante «+ Evento» accanto a «+ Azione» nella barra dell'area Azioni */
+function pulsanteBarra() {
+  var n = document.getElementById("az2Nuovo"), b = document.getElementById("az2Evento"); if (!n) return;
+  if (!puoScrivere()) { if (b) b.remove(); return; }
+  if (b) return;
+  b = document.createElement("button"); b.type = "button"; b.id = "az2Evento"; b.className = "ol-nuovo"; b.title = "Nuovo evento nel tuo calendario Outlook (non è un\u2019azione)";
+  b.innerHTML = (typeof icon === "function" ? icon("plus") : "+") + " Evento"; b.addEventListener("click", function () { nuovoEvento({}); });
+  n.insertAdjacentElement("afterend", b);
+}
+
+/* 7/12: dopo un salvataggio di azioni si aggiornano i calendari «CRM Citiculture» di chi ha collegato Outlook (anche dei colleghi) */
+var TT = 0;
+window.addEventListener("crm-azioni-salvate", function () {
+  if (DB.solaLettura || !ST.pronto) return;
+  clearTimeout(TT); TT = setTimeout(function () { DB.funzione("ms-collega", { azione: "task", schema: DB.schema }).catch(function () {}); }, 8000);
 });
 
 function selettore(vista) {   // HTML del selettore per la barra dell'area Azioni (vuoto se Outlook non è collegato)
@@ -85,7 +168,7 @@ function sincronizza(forza) {
   if (!ST.collegato || OCCUPATO) return Promise.resolve();
   OCCUPATO = true;
   return DB.funzione("ms-collega", { azione: "sincronizza", schema: DB.schema, forza: !!forza })
-    .then(function (r) { if (r && r.collegato === false) { ST.collegato = false; EV = []; PERDAY = null; ridisegna(); return; } if (r && !r.saltato) return leggiEventi().then(leggiStato).then(function () { if (forza) avviso("Calendario Outlook aggiornato: " + (r.eventi || 0) + " eventi"); }); if (forza) avviso("Calendario Outlook già aggiornato"); })
+    .then(function (r) { if (r && r.collegato === false) { ST.collegato = false; EV = []; PERDAY = null; ridisegna(); return; } if (r && !r.saltato) return leggiEventi().then(leggiStato).then(function () { if (forza) avviso("Calendario Outlook aggiornato: " + (r.eventi || 0) + " eventi" + (r.avvisoTask ? " · calendario CRM: " + r.avvisoTask : r.task ? " · calendario CRM aggiornato" : "")); }); if (forza) avviso("Calendario Outlook già aggiornato"); })
     .catch(function (e) { ST.errore = e.message; if (forza || e.stato === 409) avviso("Outlook: " + e.message); })
     .then(function () { OCCUPATO = false; });
 }
@@ -97,7 +180,7 @@ function collega() {
 }
 function scollega() {
   DB.funzione("ms-collega", { azione: "scollega", schema: DB.schema })
-    .then(function () { ST = { collegato: false, pronto: true }; EV = []; PERDAY = null; ridisegna(); avviso("Outlook scollegato: i suoi eventi non compaiono più nel CRM"); })
+    .then(function () { ST = { collegato: false, pronto: true }; EV = []; PERDAY = null; ridisegna(); pulsanteBarra(); avviso("Outlook scollegato: i suoi eventi non compaiono più nel CRM"); })
     .catch(function (e) { avviso("Non riesco a scollegare Outlook: " + e.message); });
 }
 function hh(t) { if (!t) return "mai"; var d = new Date(t); return isoD(d) === isoD(new Date()) ? "oggi alle " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : d.toLocaleDateString("it-IT") + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -110,7 +193,7 @@ function voce() {   // voce del menu della sigla (utenti.js)
     "-", { label: "Scollega", danger: true, run: scollega }] };
 }
 
-window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 if (DB.solaLettura) return;
@@ -122,7 +205,7 @@ if (DB.solaLettura) return;
 })();
 leggiStato().then(function (s) {
   if (!s.collegato) return;
-  ridisegna();   // il selettore compare appena si sa che Outlook è collegato
+  ridisegna(); pulsanteBarra();   // il selettore e «+ Evento» compaiono appena si sa che Outlook è collegato
   return leggiEventi().then(function () { return sincronizza(false); });
 }).catch(function () { ST = { collegato: false, pronto: false }; });   // database senza la migrazione 017: Outlook semplicemente non c'è
 TIMER = setInterval(function () { sincronizza(false); }, 15 * 60e3);

@@ -1,6 +1,6 @@
 # CRM Citiculture — architettura del codice
 
-> **Stato dell'arte** — descrive il CRM com'è il 6/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–017), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–018), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
 
 Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le loro funzioni, gli oggetti pubblici, gli eventi, i dati salvati nel browser, le sistemazioni dei dati, `db.js`. Altrove: cosa vede chi usa il CRM in `DOCUMENTO_GENERALE_CRM.md`; le regole in `MODELLO_E_REGOLE.md`; il database in `SCHEMA.md`; Cloudflare, pubblicazione e script in `VERSIONE_ONLINE.md`; fogli di stile in `STILI.md`; prove in `GUIDA_PROVE.md`.
 
@@ -32,7 +32,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `anag.js` | Aree Contatti e Aziende: schede ricavate dai nomi scritti nei deal più le modifiche, legami azienda–contatto. Espone `CRM_ANAG`. |
 | `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni. Espone `CRM_DS`. |
-| `outlook.js` | Solo online: calendario Outlook in sola lettura. Voce «Collega Outlook» / «Outlook» nel menu della sigla (solo superamministratore), eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
+| `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
 | `crm.css` | Componenti propri del CRM, livelli delle finestre che non sono a 50. Mappa in `STILI.md`. |
@@ -259,13 +259,16 @@ Vedi §9.
 | Tema | Funzioni e dati |
 |---|---|
 | Stato | `ST` (risposta di `crm_outlook_stato`: collegato, email, ultimo aggiornamento, errore), `EV` (eventi da `crm_outlook_eventi`, ora di Roma «aaaa-mm-gg hh:mm»), `PERDAY` (indice per giorno) |
-| Viste | `indicizza` (un elemento per giorno per gli eventi di tutto il giorno su più giorni), `eventi(da, a)` (elementi `{ol: true, id, quando, ev}` per Settimana e Mese), `chip` (pulsante `.ev.ol-ev` con `data-olid`, bordo tratteggiato da un `<style>` aggiunto dal file); un clic apre `link_web` in una scheda nuova |
+| Viste | `indicizza` (un elemento per giorno per gli eventi di tutto il giorno su più giorni), `eventi(da, a)` (elementi `{ol: true, id, quando, ev}` per Settimana e Mese; salta gli eventi già diventati azioni, da `CRM_AZ.daEventi()`), `chip` (pulsante `.ev.ol-ev` con `data-olid`, bordo tratteggiato da un `<style>` aggiunto dal file); un clic apre `openMenu` con «Salva come azione» (`CRM_AZ.daEvento`, non in «Vedi come») e «Apri in Outlook» (`link_web`) |
+| Scrittura | `dlgEvento()` crea la finestra `#olD` (`data-tier` 70, sopra il pannello azione): titolo, tutto il giorno, inizio, fine, luogo, promemoria (spento); `nuovoEvento(o)` la apre, il salvataggio chiama `ms-collega` con azione `evento` e rilegge gli eventi; `puoScrivere()` = collegato e non in «Vedi come»; `pulsanteBarra()` mette «+ Evento» (`#az2Evento`, classe `ol-nuovo`) dopo `#az2Nuovo`. Su `crm-azioni-salvate` (da `db.js`), dopo 8 secondi senza altri salvataggi, `ms-collega` con azione `task` (calendario «CRM Citiculture» di tutti gli interessati). Il `<style>` del file dà anche `.az-add2` (pulsante sdoppiato del pannello) e `.ol-nuovo` (bordo tratteggiato blu `--c-ol`) |
 | Dati | `leggiStato`, `leggiEventi` (da 3 mesi prima a 12 mesi dopo), `sincronizza(forza)` (funzione dei server `ms-collega`, azione `sincronizza`), `collega` (va alla pagina di accesso Microsoft), `scollega` |
 | Selettore | `MODO` (`task` o `tutti`, chiave `crm_outlook_modo`), `selettore(vista)`: HTML del selettore «Solo task / Tutti gli impegni» che `filtri2` mette in fondo alla barra (vuoto se Outlook non è collegato e in Agenda task); clic su `data-olmodo` → salva e ridisegna. `eventi()` dà eventi solo con `tutti`. Il `<style>` del file accorcia prima le scritte della barra quando c'è il selettore (`@container` 1340 e 1045 px, `:has(.ol-sel)`) |
-| Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js` per il superamministratore) |
+| Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js`, per ogni utente) |
 | Avvio | messaggio al ritorno da Microsoft (`?outlook=collegato` o `errore&motivo=…`, poi tolti dall'indirizzo); stato, eventi, sincronizzazione; di nuovo ogni 15 minuti. In «Vedi come» non parte |
 
-Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, menu dell'azione o trascinamento; non entrano nei conteggi né nei filtri; l'Agenda task non li mostra.
+Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello diretto, menu dell'azione o trascinamento; non entrano nei conteggi né nei filtri; l'Agenda task non li mostra. Un'azione nata da un evento porta `olEv` (colonna `azione.outlook_evento`).
+
+In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `espre` (DA FARE o COMPLETATA), `ctpre` (contatti trovati con `CRM_ANAG.perEmail` dagli invitati) e il deal se quei contatti stanno in un solo deal attivo modificabile; con `CRM_OUTLOOK.puoScrivere()` il pulsante «Aggiungi azione» del pannello diventa `.az-add2` con `#azEvt` «Nuovo evento»; il menu del tasto destro su un giorno ha «Nuovo evento Outlook».
 
 ## 5. Oggetti pubblici `window.CRM_…`
 
@@ -306,11 +309,13 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `aggiungiAlDeal(id, campo, nome)` | Aggiunge un contatto (`ct`) o un'azienda (`az`). |
 | `rischeda()` | Ridisegna la scheda aperta. |
 
-### 5.2 `CRM_AZ` (`azioni.js`, 31 voci)
+### 5.2 `CRM_AZ` (`azioni.js`, 33 voci)
 
 | Voce | Cosa fa |
 |---|---|
 | `ridisegna()` | Ridisegna l'area Azioni se è aperta (per `outlook.js`). |
+| `daEvento(e)` | «Salva come azione» da un evento Outlook: apre il pannello compilato. |
+| `daEventi()` | Eventi Outlook già diventati azioni (non eliminate): `{idEvento: idAzione}`. |
 | `dealBar(id)` | La tendina «Stato del deal» (HTML). |
 | `gestisci(id, scelta)` | Applica `aperta`, `stb`, `vinto` o `perso` all'intero deal. |
 | `manca(id)`, `gestita(id)`, `inAttesa(id)` | Stati calcolati di un'azione. |
@@ -338,7 +343,7 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `tipi` | Il catalogo dei tipi. |
 | `stato()` | I dati salvati (`ST`). |
 
-### 5.3 `CRM_ANAG` (`anag.js`, 21 voci)
+### 5.3 `CRM_ANAG` (`anag.js`, 22 voci)
 
 | Voce | Cosa fa |
 |---|---|
@@ -355,6 +360,7 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `legato(a, c)`, `aziendeDi(c)`, `contattiDi(a)` | Legami azienda–contatto. |
 | `lega(a, c, sì)` | Scrive un legame a mano (sì) o lo toglie (no). |
 | `creaAzienda({…})`, `creaContatto({…})` | Creazione al volo con i soli campi essenziali. |
+| `perEmail(m)` | Il contatto (chiave) che ha quell'email tra i recapiti, o vuoto. |
 
 ### 5.4 `CRM_UT` (`utenti.js`, 35 voci)
 
@@ -425,7 +431,7 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `CRM_CONFIG` | `config.js` | `{url, chiavePubblica, schema, recuperoPassword}` |
 | `CRM_PIPECD` | `db.js`, `crm.js` (`nuovaPipCd`) | `{nome pipeline: codice di chi l'ha creata}` |
 
-### 5.9 `CRM_OUTLOOK` (`outlook.js`, 7 voci, solo online)
+### 5.9 `CRM_OUTLOOK` (`outlook.js`, 9 voci, solo online)
 
 | Voce | Cosa fa |
 |---|---|
@@ -436,6 +442,8 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 | `voce()` | La voce del menu della sigla (`null` in «Vedi come»). |
 | `stato()` | Stato del collegamento e numero di eventi. |
 | `sincronizza(forza)` | Rilegge il calendario da Microsoft. |
+| `nuovoEvento(o)` | Apre la finestra «Nuovo evento Outlook» (`o.quando` per la data di partenza). |
+| `puoScrivere()` | Vero se Outlook è collegato e non si è in «Vedi come». |
 
 ## 6. Eventi
 
@@ -443,6 +451,8 @@ Gli eventi Outlook non sono azioni: niente `data-azid`, quindi niente pannello, 
 |---|---|---|
 | `crm-stato` | `crm.js`: `sposta` (dopo il cambio, l'annullamento o la rinuncia), `eliminaDeal` e il suo annullamento, `ripristinaDeal`, `CRM_API.colloca`, `assegnaResp`, `eliminaMolti` e i loro annullamenti | `crm.js` (rilegge la barra `#schBar`), `azioni.js` (`aggDbx`, tendina del pannello), `dasistemare.js` (numero sulla rotellina, finestra aperta) |
 | `crm-pronto` | `crm.js`, in fondo al file | `utenti.js`: se nessuno è entrato (offline), apre la finestra di accesso |
+
+Su `window`: `crm-azioni-salvate`, lanciato da `db.js` dopo un salvataggio riuscito che contiene azioni; lo ascolta `outlook.js` (aggiorna il calendario «CRM Citiculture»).
 
 Eventi del browser con un ruolo nell'architettura: `visibilitychange` (`db.js` controlla le modifiche di altri; `azioni.js` aggiorna il giorno), `beforeunload` (`db.js` chiede conferma con un salvataggio in corso), `popstate` (`crm.js`, guardia contro l'«indietro»). Tutti gli altri collegamenti tra moduli sono chiamate dirette agli oggetti pubblici.
 
@@ -652,20 +662,20 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 10. Colori, spazi e tempi nel CSS: con i token dello stile (`STILI.md`).
 11. Una funzione pubblica, un evento, una chiave salvata o una sistemazione dei dati nuovi si scrivono in questo documento.
 
-## 13. Misure (6/12/2026)
+## 13. Misure (7/12/2026)
 
 **Righe dei file** (`wc -l`)
 
 | File | Righe |
 |---|---|
 | `crm.js` | 1811 |
-| `azioni.js` | 1116 |
-| `db.js` | 775 |
+| `azioni.js` | 1146 |
+| `db.js` | 776 |
 | `utenti.js` | 515 |
-| `anag.js` | 412 |
+| `anag.js` | 414 |
 | `accessi.js` | 361 |
 | `dasistemare.js` | 109 |
-| `outlook.js` | 129 |
+| `outlook.js` | 210 |
 | `stile/stile-paolo.js` | 293 |
 | `config.js` | 13 |
 | `crm_dati.js` | 1 |
@@ -674,19 +684,19 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `crm-colori.css` | 39 |
 | `CRM.html` | 225 |
 | `CRM_online.html` | 221 |
-| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5521 |
+| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5635 |
 
 **Altri numeri**
 
 | Cosa | Quanti |
 |---|---|
-| Prove della pagina `strumenti/verifica_crm_*.py` | 56 |
-| Prove del database e della pagina online `strumenti/supabase/prova_*.py` | 17 |
+| Prove della pagina `strumenti/verifica_crm_*.py` | 57 |
+| Prove del database e della pagina online `strumenti/supabase/prova_*.py` | 18 |
 | Chiavi `localStorage` in uso | 35: 24 dati, 10 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
 | Chiavi `sessionStorage` | 2 |
 | Chiavi tenute in memoria online (`db.js`, `DATI`) | 25 |
-| Finestre `<dialog>` | 23: 19 in `CRM.html`, 4 create da `accessi.js` |
-| Voci degli oggetti pubblici | 179: `CRM_API` 32, `CRM_AZ` 31, `CRM_ANAG` 21, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 7 |
+| Finestre `<dialog>` | 24: 19 in `CRM.html`, 4 create da `accessi.js`, 1 da `outlook.js` (`#olD`) |
+| Voci degli oggetti pubblici | 184: `CRM_API` 32, `CRM_AZ` 33, `CRM_ANAG` 22, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 9 |
 | Tabelle lette da `db.js` | 25, più 5 o 6 del modello delle utenze |
 | Tipi di azione | 15 (14 scelti a mano, più la Revisione) |
 | Sistemazioni dei dati con segno | 11 (`seedCat`, `attivati`, `crm_split_v1`, `crm_ut_v2`, `crm_azdata_v1…v7`) |

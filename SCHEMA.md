@@ -1,6 +1,6 @@
 # SCHEMA.md — il database del CRM
 
-> **Stato dell'arte** — descrive il CRM com'è il 6/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–017), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–018), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
 
 Database: Postgres su Supabase, schema `public`. Le tabelle vere sono quelle create dalle migrazioni in `strumenti/supabase/migrazioni/` (§7): in caso di dubbio fanno fede loro. I numeri di righe sono quelli del 4/12/2026.
 
@@ -63,6 +63,7 @@ Altri documenti: le regole che il database applica, spiegate per chi usa il CRM,
 | Outlook | `collegamento_microsoft` | 0 | Chi ha collegato il proprio calendario Microsoft 365 (il token sta nella cassaforte Vault) |
 | | `accesso_microsoft_in_corso` | 0 | Biglietto tra «Collega Outlook» e il ritorno da Microsoft |
 | | `evento_outlook` | 0 | Copia degli eventi del calendario di ciascuno |
+| | `outlook_task` | 0 | Task scritte nel calendario «CRM Citiculture» di ciascuno |
 
 Azioni per tipo al 4/12: nota 646, email 15, Revisione (`forz`) 4, messaggio LinkedIn 3, telefonata 1, meeting 1, messaggio Instagram 1.
 
@@ -274,6 +275,7 @@ Tutte si cancellano insieme al deal. Pagina: legge e scrive.
 | `n_riprogrammazioni` | integer | (0) | |
 | `retroattiva`, `registrata_retro_il` | | | Registrata a posteriori |
 | `data_presunta` | boolean | (no) | Importata senza data |
+| `outlook_evento` | text | | Id (Microsoft Graph) dell'evento Outlook da cui è nata l'azione con «Salva come azione» |
 | `derivazione` | text | | `risposta`, `fail`, `nota_fail`, `accettata`, `rifiutata` |
 | `origine` | text | (manuale) | `manuale`, `importata`, `sistema`; `sistema` se e solo se il tipo è `forz` |
 | `attesa_max_giorni` | integer | | Attesa massima di risposta; vuota = spenta |
@@ -328,15 +330,16 @@ Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge 
 | `import_mappa` | `fonte`, `tabella`, `id_esterno`, `record_id`, `lotto_id` | Riconosce un record già importato (es. `id_esterno` = `mokapen:<id>`) |
 | `schema_migrazione` | `numero`, `nome`, `applicata_il` | La crea e la scrive `applica_migrazioni.py`; nessuna regola: dalla pagina non si legge |
 
-### 3.7 Calendario Outlook (migrazione 017)
+### 3.7 Calendario Outlook (migrazioni 017 e 018)
 
 | Tabella | Campi | Note |
 |---|---|---|
-| `collegamento_microsoft` | `auth_id` (chiave: account di accesso), `email_microsoft`, `nome_microsoft`, `segreto_id` (codice del refresh token in `vault.secrets`), `permessi`, `collegato_il`, `sincronizzato_il`, `tentato_il`, `errore` | Il refresh token non sta nella tabella: sta cifrato nella cassaforte di Supabase (Vault), con nome `crm_ms_<schema>_<auth_id>` |
+| `collegamento_microsoft` | `auth_id` (chiave: account di accesso), `email_microsoft`, `nome_microsoft`, `segreto_id` (codice del refresh token in `vault.secrets`), `permessi`, `collegato_il`, `sincronizzato_il`, `tentato_il`, `errore`, `calendario_crm` (id del calendario «CRM Citiculture» creato in Outlook) | Il refresh token non sta nella tabella: sta cifrato nella cassaforte di Supabase (Vault), con nome `crm_ms_<schema>_<auth_id>` |
 | `accesso_microsoft_in_corso` | `stato` (lo «state» mandato a Microsoft, con lo schema davanti), `auth_id`, `verifica` (PKCE), `ritorno`, `creato_il` | Vale una volta sola e per 15 minuti; quelli di più di un'ora si cancellano |
-| `evento_outlook` | `auth_id` + `id` (chiave), `ical_uid`, `titolo`, `inizio`, `fine`, `tutto_il_giorno`, `luogo`, `privato`, `mostra_come`, `organizzatore`, `link_web`, `link_call`, `serie`, `aggiornato_il` | Copia degli eventi da 3 mesi prima a 12 mesi dopo (occorrenze delle serie comprese, annullati esclusi); a ogni giro si sostituiscono tutti quelli della finestra |
+| `evento_outlook` | `auth_id` + `id` (chiave), `ical_uid`, `titolo`, `inizio`, `fine`, `tutto_il_giorno`, `luogo`, `privato`, `mostra_come`, `organizzatore`, `link_web`, `link_call`, `serie`, `partecipanti` (email degli invitati, JSON), `aggiornato_il` | Copia degli eventi da 3 mesi prima a 12 mesi dopo (occorrenze delle serie comprese, annullati esclusi); a ogni giro si sostituiscono tutti quelli della finestra; solo il calendario principale |
+| `outlook_task` | `auth_id` + `azione_id` (chiave), `evento_id`, `firma` (riassunto di ciò che si è scritto), `scritto_il` | Quale evento del calendario «CRM Citiculture» corrisponde a quale azione; senza riferimento all'azione (se sparisce, il giro successivo toglie l'evento). Nessuna regola per la pagina: la usano solo le funzioni dei server |
 
-Le tre tabelle sono legate all'account (`auth_id`), non alla persona: ognuno collega e vede solo il proprio calendario. Non hanno `crm_registra` (il registro non le segue).
+Le quattro tabelle sono legate all'account (`auth_id`), non alla persona: ognuno collega e vede solo il proprio calendario. Non hanno `crm_registra` (il registro non le segue).
 
 ## 4. Funzioni del database
 
@@ -358,7 +361,7 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 | `crm_applica_preset(utenza, preset)` | Scrive gli interruttori di un preset | Migrazione 014, script delle prove (`db.py`); non chiamabile dalla pagina |
 | `crm_outlook_stato()` | Stato del proprio collegamento a Outlook (collegato, email, nome, ultimo aggiornamento, errore); mai il token | Pagina (`outlook.js`) |
 | `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON | Pagina (`outlook.js`) |
-| `crm_ms_salva_collegamento`, `crm_ms_token`, `crm_ms_esito`, `crm_ms_salva_eventi`, `crm_ms_scollega` | Salvano e leggono il token nella cassaforte, registrano l'esito di un giro, sostituiscono gli eventi di una finestra (orari di Roma convertiti), scollegano | Solo funzioni dei server `ms-collega` e `ms-ritorno`: rifiutano chiunque non abbia il ruolo di servizio (`crm_ms_solo_servizio`) |
+| `crm_ms_salva_collegamento`, `crm_ms_token`, `crm_ms_esito`, `crm_ms_salva_eventi`, `crm_ms_scollega`, `crm_ms_aggiungi_evento`, `crm_ms_collegati`, `crm_ms_task`, `crm_ms_task_scritti`, `crm_ms_task_segna`, `crm_ms_calendario` | Salvano e leggono il token nella cassaforte, registrano l'esito di un giro, sostituiscono gli eventi di una finestra (orari di Roma convertiti, con gli invitati), aggiungono l'evento appena creato dal CRM, scollegano (togliendo anche le task scritte); elencano gli account collegati; `crm_ms_task(auth)` dà le task del calendario «CRM Citiculture» di quell'account (azioni assegnate alla sua persona o sui deal di cui è responsabile; niente Revisioni, ricevute, eliminate, né le azioni nate da un suo evento Outlook; DA FARE da 90 giorni prima, COMPLETATE degli ultimi 30 giorni, fino a 400 giorni dopo), `crm_ms_task_scritti` e `crm_ms_task_segna` leggono e scrivono `outlook_task`, `crm_ms_calendario` ricorda il calendario creato | Solo funzioni dei server `ms-collega` e `ms-ritorno`: rifiutano chiunque non abbia il ruolo di servizio (`crm_ms_solo_servizio`) |
 
 ### 4.2 Chi sta usando il CRM
 
@@ -455,7 +458,7 @@ L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola
 | `import_lotto`, `import_mappa` | Superamministratore | Nessuno dalla pagina (gli script) |
 | `azione_tipo` | Tutti | Nessuno |
 | `schema_migrazione` | Nessuno (nessuna regola) | Nessuno |
-| `collegamento_microsoft`, `evento_outlook` | Solo il proprietario (`auth_id = auth.uid()`) | Nessuno dalla pagina (le funzioni dei server) |
+| `collegamento_microsoft`, `evento_outlook` (`outlook_task`: nessuno) | Solo il proprietario (`auth_id = auth.uid()`) | Nessuno dalla pagina (le funzioni dei server) |
 | `accesso_microsoft_in_corso` | Nessuno (nessuna regola) | Nessuno dalla pagina |
 
 ### 5.6 Interruttori del profilo che il database non applica
@@ -520,6 +523,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 015 | `015_regole_accessi.sql` | 2/12 | Livelli, parete dei ruoli, regole e trigger del modello nuovo; eccezioni, veto, messaggi; `crm_svuota_cestino`; `crm_deal_altri` svuotata |
 | 016 | `016_principale_a_fine_salvataggio.sql` | 4/12 | «Un solo principale» (recapiti, azienda del contatto) controllato alla fine del salvataggio |
 | 017 | `017_outlook_calendario.sql` | 6/12 (su `prova` e `collaudo` il 4/12) | Calendario Outlook: `collegamento_microsoft`, `accesso_microsoft_in_corso`, `evento_outlook`, funzioni `crm_ms_*` e `crm_outlook_*` |
+| 018 | `018_outlook_scrittura.sql` | 7/12 | Outlook in scrittura: `azione.outlook_evento`, `evento_outlook.partecipanti`, `collegamento_microsoft.calendario_crm`, tabella `outlook_task`, funzioni delle task e dell'evento nuovo |
 
 Le funzioni riscritte più volte valgono nell'ultima versione: per le regole di oggi conta la 015.
 

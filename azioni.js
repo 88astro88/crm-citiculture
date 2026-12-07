@@ -68,7 +68,7 @@ if (!ST || typeof ST !== "object") ST = {};
 ST.nuove = ST.nuove || []; ST.ov = ST.ov || {}; ST.seq = ST.seq || 0;
 function salva() { try { localStorage.setItem(KEY, JSON.stringify(ST)); } catch (e) {} }
 var cache = null, cacheN = -1, DM = {};
-function vuota() { return { id: "", tipo: "nota", dir: "", quando: "", deal: "", ct: [], az: [], assegnata: "", autore: "", testo: "", oggetto: "", mod: "", durata: "", esec: "fatta", eseguita: "", prev: "", riprog: 0, retro: false, retroIl: "", lega: [], deriv: "", ann: false, imp: false, creata: "", att: 999 }; }   // att = attesa massima in giorni; 999 = spenta (29/11)
+function vuota() { return { id: "", tipo: "nota", dir: "", quando: "", deal: "", ct: [], az: [], assegnata: "", autore: "", testo: "", oggetto: "", mod: "", durata: "", esec: "fatta", eseguita: "", prev: "", riprog: 0, retro: false, retroIl: "", lega: [], deriv: "", ann: false, imp: false, creata: "", att: 999, olEv: "" }; }   // olEv (7/12) = evento Outlook da cui è nata · att = attesa massima in giorni; 999 = spenta (29/11)
 function tutte() {
   var ds = API.deals(); if (cache && cacheN === ds.length) return cache.filter(function (a) { return !a.ann; });
   var l = []; DM = {};
@@ -329,7 +329,9 @@ document.addEventListener("contextmenu", function (e) {
   if (c) { g = c.dataset.g; q = g + " " + ("0" + c.dataset.hh).slice(-2) + ":00"; }
   else if (gd && gd.dataset.g && gd.dataset.g !== "~") { g = gd.dataset.g; q = g === oggi() ? adesso() : g + " 09:00"; }
   else return;
-  openMenu(e, "Questo giorno", [{ icon: "plus", label: "Nuova azione", hint: it(g) + (c ? " alle " + q.slice(11, 16) : ""), run: function () { apriPannello("", { quando: q }); } }]);
+  var vg = [{ icon: "plus", label: "Nuova azione", hint: it(g) + (c ? " alle " + q.slice(11, 16) : ""), run: function () { apriPannello("", { quando: q }); } }];
+  if (window.CRM_OUTLOOK && CRM_OUTLOOK.puoScrivere && CRM_OUTLOOK.puoScrivere()) vg.push({ icon: "calendar", label: "Nuovo evento Outlook", hint: "non è un'azione", run: function () { CRM_OUTLOOK.nuovoEvento({ quando: q }); } });   // 7/12
+  openMenu(e, "Questo giorno", vg);
 });
 
 /* ---- una riga/tessera */
@@ -458,6 +460,8 @@ function ctInit(r) {
   PN.ctU = u;
   if (PN.a && c.length) { PN.cts = c; PN.ctm = c.every(function (x) { return dl.indexOf(x) >= 0 || az.indexOf(x) < 0; }) ? "deal" : "az"; PN.ctn = ""; }
   else if (PN.a) { PN.cts = []; PN.ctm = "deal"; PN.ctn = ""; }
+  else if (PN.ctpre && PN.ctpre.length && PN.ctpre.some(function (x) { return dl.indexOf(x) >= 0 || az.indexOf(x) >= 0; })) {   // 7/12: contatti dell'evento Outlook (invitati che sono nel CRM)
+    var inD = PN.ctpre.filter(function (x) { return dl.indexOf(x) >= 0; }); PN.ctn = ""; PN.ctm = inD.length ? "deal" : "az"; PN.cts = inD.length ? inD : PN.ctpre.filter(function (x) { return az.indexOf(x) >= 0; }); }
   else { PN.ctn = ""; if (u) { PN.ctm = "ult"; PN.cts = [u]; } else { PN.ctm = "deal"; PN.cts = dl.length ? [dl[0]] : []; } }
 }
 function ctRender() {
@@ -477,7 +481,8 @@ function apriPannello(dealId, o) {
   var ro0 = roA(o.id && azione(o.id) ? azione(o.id).deal : dealId);
   if (ro0) { if (!o.id && (o.tipo || o.chiudi)) { toast(MSG_ROA); return; } o = { id: o.id }; }   // a supporto: solo in visualizzazione
   var a = o.id ? azione(o.id) : null; if (a && a.tipo === "forz") { a = null; o = Object.assign({}, o); delete o.id; }   // una forzatura non si modifica
-  PN = { sto: true, qpre: o.quando || "", aperto: !!(a || !dealId || o.tipo), dir: a && a.dir ? a.dir : o.dir || "out", chiudi: o.chiudi || "", precSel: {}, fisso: !!(dealId || a), deal: a ? a.deal : dealId || "", a: a, vista: !!a && !o.rimanda && !o.modifica, rimanda: !!o.rimanda, retro: false, ann: PN.ann, tipo: o.tipo || "", suff: o.suff || "", sto: !a && !!dealId };
+  PN = { sto: true, qpre: o.quando || "", aperto: !!(a || !dealId || o.tipo), dir: a && a.dir ? a.dir : o.dir || "out", chiudi: o.chiudi || "", precSel: {}, fisso: !!(dealId || a), deal: a ? a.deal : dealId || "", a: a, vista: !!a && !o.rimanda && !o.modifica, rimanda: !!o.rimanda, retro: false, ann: PN.ann, tipo: o.tipo || "", suff: o.suff || "", sto: !a && !!dealId,
+    olEv: o.olEv || "", tpre: o.testo || "", espre: o.esec || "", ctpre: o.cts || [] };   // 7/12 (voce 72): da un evento Outlook («Salva come azione»)
   rendiL(); rendiR(); titolo();
   if (!pdlg.open) { pdlg.style.left = pdlg.style.top = ""; pdlg.classList.add("center"); openDialog(pdlg); }
   modAgg();
@@ -491,11 +496,12 @@ function titolo() {
 }
 function autoEs(q) { return q && q > adesso() ? "pianificata" : "fatta"; }
 function rendiL() {
-  var a = PN.a, r = a ? Object.assign({}, a) : Object.assign(vuota(), { tipo: PN.tipo || "email", dir: PN.dir || "out", deal: PN.deal, quando: PN.qpre || adesso(), esec: "" });
+  var a = PN.a, r = a ? Object.assign({}, a) : Object.assign(vuota(), { tipo: PN.tipo || "email", dir: PN.dir || "out", deal: PN.deal, quando: PN.qpre || adesso(), esec: PN.espre || "", testo: PN.tpre || "" });
   if (!a && PN.tipo && !comm(T[PN.tipo])) r.dir = "";
   if (a && PN.rimanda) { r.esec = "pianificata"; r.quando = r.quando ? plus(r.quando.slice(0, 10), 1) + " " + (r.quando.slice(11, 16) && r.quando.slice(11, 16) !== "00:00" ? r.quando.slice(11, 16) : "09:00") : plus(oggi(), 1) + " 09:00"; }
   var d = deal(PN.deal), u = API.utenti().map(function (x) { return x.nome; }), cur = ""; if (!PN.ctm) ctInit(r);
   var btn = a ? '<div class="az-vm" role="group" aria-label="Visualizza o modifica"><button type="button" data-vm="v" title="Visualizza" aria-label="Visualizza">' + icon("eye", "ic") + '</button><button type="button" data-vm="m" title="Modifica" aria-label="Modifica">' + icon("edit", "ic") + "</button></div>" : '<button type="button" class="primary az-add" id="azAdd" aria-expanded="' + PN.aperto + '">' + icon("bolt", "ic") + "<span>Aggiungi azione</span>" + icon("down", "ic chev") + "</button>";
+  if (!a && window.CRM_OUTLOOK && CRM_OUTLOOK.puoScrivere && CRM_OUTLOOK.puoScrivere()) btn = '<div class="az-add2">' + btn + '<button type="button" class="ol-nuovo" id="azEvt" title="Evento semplice nel tuo calendario Outlook: non è un’azione del CRM">' + icon("calendar", "ic") + "<span>Nuovo evento</span></button></div>";   // 7/12 (Paolo): pulsante sdoppiato
   if (!PN.aperto && !a) { $("#azPL").innerHTML = btn; return; }
   var sw = '<div class="az-sw" role="group" aria-label="Direzione"><button type="button" data-dirsw="out" class="' + (PN.dir !== "in" ? "on" : "") + '">In uscita</button><button type="button" data-dirsw="in" class="' + (PN.dir === "in" ? "on" : "") + '">In entrata</button></div>';
   $("#azPL").innerHTML = btn + sw +
@@ -597,6 +603,7 @@ $("#azPL").addEventListener("click", function (e) {
     if (cb.dataset.ctm === "new") { if (!PN.deal) { var er = $("#azErr"); er.textContent = "Scegli prima il deal: il nuovo contatto viene collegato a lui."; er.hidden = false; return; }
       apriNuovoContatto({ dealId: PN.deal, consentiNuovaAz: true, ok: function (k) { PN.ctm = "deal"; if (PN.cts.indexOf(k) < 0) PN.cts.push(k); ctRender(); agg(); } }); return; }
     PN.ctm = cb.dataset.ctm; ctRender(); return; }
+  if (e.target.closest("#azEvt")) { CRM_OUTLOOK.nuovoEvento({ quando: PN.qpre || "" }); return; }   // 7/12: evento semplice in Outlook
   if (e.target.closest("#azAdd") && roA(PN.deal)) { toast(MSG_ROA); return; }
   if (e.target.closest("#azAdd")) { PN.aperto = !PN.aperto; rendiL(); var tb = $(PN.aperto ? "#azTB" : "#azAdd"); if (tb) tb.focus(); return; }
   var sb = e.target.closest("[data-dirsw]");
@@ -683,10 +690,10 @@ function salvaForm(confermaRetro) {
     var p = base; p.datAuto = false; if (PN.rimanda) p.riprog = (a.riprog || 0) + 1; if (v.esec === "fatta" && a.esec !== "fatta") { p.eseguita = adesso(); if (a.quando && q.slice(0, 10) !== a.quando.slice(0, 10)) p.prev = a.quando; }   /* 7/12: completata in un altro giorno da quello previsto: la data prevista resta in prev */ if (v.esec !== "fatta") p.eseguita = "";
     mod(a, p);
   } else {
-    var n = aggiungi(Object.assign(base, { eseguita: base.esec === "fatta" ? adesso() : "" }));   // 7/12: eseguita = quando è stata segnata completata (la data dell'azione è «quando»)
+    var n = aggiungi(Object.assign(base, { eseguita: base.esec === "fatta" ? adesso() : "", olEv: PN.olEv || "" }));   // olEv: nata da un evento Outlook   // 7/12: eseguita = quando è stata segnata completata (la data dell'azione è «quando»)
   }
   if (!a && dir !== "in" && n) { var lg = []; [].slice.call(document.querySelectorAll('#azPL [data-fprec]')).filter(function (c) { return c.checked; }).forEach(function (c) { var x = azione(c.dataset.fprec); if (!x) return; lg.push(x.id); }); if (lg.length) mod(n, { lega: lg }); }
-  PN.chiudi = ""; PN.precSel = {}; PN.a = null; PN.rimanda = false; PN.retro = false; PN.tipo = v.tipo; PN.deal = did; PN.aperto = false; PN.ctm = null; PN.esT = false; rendiL(); ridisegnaTutto(); titolo();
+  PN.chiudi = ""; PN.precSel = {}; PN.olEv = ""; PN.tpre = ""; PN.espre = ""; PN.ctpre = []; PN.a = null; PN.rimanda = false; PN.retro = false; PN.tipo = v.tipo; PN.deal = did; PN.aperto = false; PN.ctm = null; PN.esT = false; rendiL(); ridisegnaTutto(); titolo();
   toast(a ? "Azione aggiornata" : futura ? "Cosa da fare registrata" : passata ? "Azione registrata come retroattiva" : "Azione registrata", function () { ripristina(s); });
   PN.stSel = null; if (dopo) apriRisposta(dopo.a, dopo.k);
   if (stN && stN !== stCur) API.sposta(did, stN);
@@ -1073,7 +1080,16 @@ var giornoVisto = oggi();
 function tickGiorno() { if (!az2On || pdlg.open) return; if (oggi() !== giornoVisto) { giornoVisto = oggi(); AZ2.ref = oggi(); aggiornaScad(); API.ridisegna(); AZ2.vai = true; } disegna2(); }
 setInterval(tickGiorno, 60000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tickGiorno(); });
 
-window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); },   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
+/* 7/12 (Paolo, voce 72): «Salva come azione» su un evento Outlook. Apre il pannello già compilato: Meeting, data e ora, titolo e luogo nella descrizione;
+   futuro → DA FARE (task), passato → COMPLETATA (con l'avviso «completata nel passato»). Gli invitati che sono contatti del CRM diventano i contatti;
+   se stanno in un solo deal attivo, quel deal è proposto. L'azione ricorda l'evento (olEv): il riquadro tratteggiato non compare più. */
+function daEvento(e) {
+  if (!e) return; var q = e.tutto ? e.inizio.slice(0, 10) + " 00:00" : e.inizio, fut = q > adesso();
+  var cts = []; (e.part || []).forEach(function (m) { var k = window.CRM_ANAG && CRM_ANAG.perEmail ? CRM_ANAG.perEmail(m) : ""; if (k && cts.indexOf(k) < 0) cts.push(k); });
+  var ds = cts.length ? API.deals().filter(function (d) { return dealAttivo(d.id) && !roA(d.id) && (d.ct || []).some(function (c) { return cts.indexOf(c) >= 0; }); }) : [];
+  apriPannello(ds.length === 1 ? ds[0].id : "", { tipo: "meeting", quando: q, testo: (e.titolo || "") + (e.luogo ? " — " + e.luogo : ""), olEv: e.id, esec: fut ? "pianificata" : "fatta", cts: cts, suff: "da Outlook" });
+}
+window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); }, daEvento: daEvento, daEventi: function () { var m = {}; tutte().forEach(function (x) { if (x.olEv && !x.ann) m[x.olEv] = x.id; }); return m; },   /* 7/12: eventi Outlook già diventati azioni */   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
   dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   forzatura: creaForz, standbyScheda: standbyScheda,
   contattati: function (id) { return perDeal(id).filter(function (a) { var t = T[a.tipo]; return !a.ann && t && comm(t) && (a.dir === "out" || a.dir === "in") && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },

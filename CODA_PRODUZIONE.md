@@ -121,6 +121,7 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
   - 285 deal collocati (67); spostare chiuso o in standby (69); Team a due campi (70); pipeline nella scheda (71);
   - difetti del 3/12 (73): Salva e Invio, descrizione compressa, barre delle colonne, migrazione 016, touchpad.
 - **7/12**: azioni completate nel passato (74), segnalazione di Caterina: corretto il rimbalzo dei due avvisi che impediva di salvare una nuova azione passata già completata; «Segna come completata» su un'azione passata tiene la sua data («No, completata oggi» per portarla ad adesso); la data di registrazione resta a parte.
+- **7/12**: Outlook in scrittura e per tutti gli utenti (72): «Nuovo evento», «Salva come azione», calendario «CRM Citiculture» con le task (senza promemoria, comanda il CRM). Migrazione 018. Resta da provare col calendario vero dopo «Ricollega».
 
 ## F. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
 

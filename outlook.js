@@ -38,6 +38,8 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}" +
   /* 7/12 (Paolo): «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; quello Outlook ha il bordo tratteggiato blu degli eventi Outlook */
   ".az-add2{display:flex;gap:var(--s-2,8px);align-items:stretch}.az-add2>.az-add{flex:1 1 0;min-width:0;width:auto}.az-add2 .az-add span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+  /* stessa altezza in ogni stato: lo spazio del cerchietto attorno all'icona c'è sempre, il cerchietto si vede solo sul pulsante aperto */
+  ".az-add2 .az-add .ic:first-child{box-sizing:content-box;padding:3px;border:1px solid transparent;border-radius:50%}.az-add2 .az-add[aria-expanded=true] .ic:first-child{border-color:currentColor}" +
   ".ol-nuovo{flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:var(--s-2,8px) var(--s-4,16px);font-weight:600;border:1.5px dashed var(--c-ol,#0f6cbd);color:var(--c-ol,#0f6cbd);background:transparent;border-radius:var(--r-2,8px);cursor:pointer}" +
   ".ol-nuovo:hover{background:color-mix(in srgb,var(--c-ol,#0f6cbd) 10%,transparent);border-style:solid}[data-theme=dark] .ol-nuovo{--c-ol:#6cb8f6}" +
   ".az-add.ol-nuovo[aria-expanded=true],.az-add.ol-nuovo[aria-expanded=true]:hover{background:var(--c-bg);color:var(--c-ol,#0f6cbd);border:1.5px solid var(--c-ol,#0f6cbd)}" +

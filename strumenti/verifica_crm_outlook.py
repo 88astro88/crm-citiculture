@@ -77,6 +77,9 @@ with sync_playwright() as p:
     pg.click("#azEvt"); pg.wait_for_timeout(300)
     chk("8i il modulo dell'evento si apre nel pannello (nessuna finestra sopra), promemoria spento", pg.evaluate("!!document.querySelector('#azPL #olF') && !document.querySelector('#olD') && document.querySelectorAll('dialog[open]').length===1 && document.querySelector('#azEvt').getAttribute('aria-expanded')==='true' && !document.querySelector('#azPL .az-sw')") and not pg.evaluate("document.querySelector('#olF').elements.promemoria.checked"))
     chk("8i2 stessa larghezza del modulo dell'azione", pg.evaluate("Math.abs(document.querySelector('#olF').getBoundingClientRect().width - document.querySelector('#azPL .az-add2').getBoundingClientRect().width) < 2"))
+    H = "[document.querySelector('#azAdd'),document.querySelector('#azEvt')].map(function(e){return Math.round(e.getBoundingClientRect().height)})"
+    hs = [pg.evaluate(H)]; pg.click("#azEvt"); pg.wait_for_timeout(200); hs.append(pg.evaluate(H)); pg.click("#azAdd"); pg.wait_for_timeout(300); hs.append(pg.evaluate(H)); pg.click("#azAdd"); pg.wait_for_timeout(200); pg.click("#azEvt"); pg.wait_for_timeout(200)
+    chk("8i3 i due pulsanti hanno la stessa altezza con evento aperto, tutto chiuso, azione aperta (%s)" % hs, len(set(x for h in hs for x in h)) == 1)   # 7/12 (Paolo)
     pg.fill("#olF [name=titolo]", "Prova evento"); pg.fill("#olF [name=luogo]", "Sede"); pg.click("#olOk"); pg.wait_for_timeout(400)
     ce = pg.evaluate("(window.__corpi||[]).filter(function(c){return c.azione==='evento'})[0]||null")
     chk("8j mandato a Outlook come evento semplice, senza promemoria", ce is not None and ce["titolo"] == "Prova evento" and ce["luogo"] == "Sede" and ce["promemoria"] is False and not pg.evaluate("!!document.querySelector('#olF')") and pg.evaluate("document.querySelector('#azP').open"))

@@ -446,3 +446,4 @@ Voci della lista lavori tra parentesi. Tutte ricontrollate sul codice il 29/11.
 - 7/12 sera (Paolo): nel pannello azione «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; il modulo dell'evento Outlook sta nel pannello, non più in una finestra sopra; «+ Evento» apre il pannello già sul modulo.
 - 7/12 sera (Paolo): selettore «Solo task / Tutti gli impegni / **Solo il mio calendario**»: con la terza scelta Settimana e Mese mostrano solo gli appuntamenti Outlook.
 - 7/12 sera: prova `barra_filtri` 3c corretta (con pochi dati il Mese non scorreva; ora finestra bassa). 57 prove offline su 57 OK.
+- 7/12 sera (Paolo): «Aggiungi azione» e «Aggiungi evento semplice» della stessa altezza in ogni stato.

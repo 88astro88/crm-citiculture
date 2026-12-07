@@ -860,7 +860,7 @@ function sett2(l) {   // Settimana: fasce orarie 7–23 con scorrimento; azioni 
   var da = lun2(AZ2.ref), x0 = d2(da), x1 = d2(plus(da, 6)), ml = function (x) { return x.toLocaleDateString("it-IT", { month: "long" }); }, t0 = oggi(), n = adesso(), nowH = +n.slice(11, 13), nowM = +n.slice(14, 16), per = {}, days = [], LIM = 3;
   var tit = x0.getMonth() === x1.getMonth() ? x0.getDate() + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear() : x0.getDate() + " " + ml(x0) + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear();
   for (var i = 0; i < 7; i++) days.push(plus(da, i));
-  if (window.CRM_OUTLOOK) l = l.concat(CRM_OUTLOOK.eventi(days[0], days[6]));   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
+  if (window.CRM_OUTLOOK) l = (CRM_OUTLOOK.modo() === "mio" ? [] : l).concat(CRM_OUTLOOK.eventi(days[0], days[6]));   /* 7/12 (Paolo): «Solo il mio calendario» = senza le azioni */   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
   l.forEach(function (a) { var g = a.quando ? a.quando.slice(0, 10) : ""; if (g < days[0] || g > days[6]) return; var c = per[g] = per[g] || { s: [], p: [], h: {} };
     if (senzaOra(a)) c.s.push(a); else { var hh = +a.quando.slice(11, 13); if (hh < 7) c.p.push(a); else (c.h[hh] = c.h[hh] || []).push(a); } });
   var ordq = function (p, q) { return (p.quando || "") < (q.quando || "") ? -1 : 1; }, get = function (g, k) { return (per[g] && per[g][k] || []).slice().sort(ordq); };
@@ -883,10 +883,10 @@ function cal2(l) {
     tit = x0.getMonth() === x1.getMonth() ? x0.getDate() + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear() : x0.getDate() + " " + ml(x0) + " – " + x1.getDate() + " " + ml(x1) + " " + x1.getFullYear();
   } else { var primo = new Date(ref.getFullYear(), ref.getMonth(), 1), ult = new Date(ref.getFullYear(), ref.getMonth() + 1, 0); da = lun2(isoD(primo)); n = Math.ceil((Math.round((ult - d2(da)) / 864e5) + 1) / 7) * 7; tit = cap2(ref.toLocaleDateString("it-IT", { month: "long", year: "numeric" })); }
   var fine = plus(da, n - 1);
-  if (window.CRM_OUTLOOK) l = l.concat(CRM_OUTLOOK.eventi(da, fine));   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
+  if (window.CRM_OUTLOOK) l = (CRM_OUTLOOK.modo() === "mio" ? [] : l).concat(CRM_OUTLOOK.eventi(da, fine));   /* 7/12 (Paolo): «Solo il mio calendario» = senza le azioni */   // 4/12 (voce 72): eventi del calendario Outlook accanto alle azioni
   l.forEach(function (a) { var g = a.quando ? a.quando.slice(0, 10) : ""; if (g >= da && g <= fine) { (per[g] = per[g] || []).push(a); tot++; } });
   h += '<div class="cal-bar"><button class="icon az2-fr" data-c2="prev" aria-label="Precedente">' + icon("chevL") + '</button><button data-c2="oggi">Oggi</button><button class="icon az2-fr" data-c2="next" aria-label="Successivo">' + icon("chevR") + '</button>' + filtri2() + '<h3 class="tit">' + esc(tit) + '</h3></div>';
-  if (!tot) h += '<div class="hint cal-vuoto">Nessuna azione con questi filtri in questo periodo.</div>';
+  if (!tot) h += '<div class="hint cal-vuoto">' + (window.CRM_OUTLOOK && CRM_OUTLOOK.modo() === "mio" ? "Nessun appuntamento del tuo calendario in questo periodo." : "Nessuna azione con questi filtri in questo periodo.") + "</div>";
   h += '<div class="cal-grid' + (sett ? ' sett' : '') + '">'; if (!sett) h += GG2.map(function (g) { return '<div class="cal-dow">' + g + "</div>"; }).join("");
   for (var i = 0; i < n; i++) {
     var g = plus(da, i), x = d2(g), arr = (per[g] || []).slice().sort(function (p, q) { return (p.quando || "") < (q.quando || "") ? -1 : 1; }), lim = sett ? 999 : 4, ap = !!AZ2.aperti[g], vis = ap ? arr : arr.slice(0, lim);

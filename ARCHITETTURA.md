@@ -262,7 +262,7 @@ Vedi §9.
 | Viste | `indicizza` (un elemento per giorno per gli eventi di tutto il giorno su più giorni), `eventi(da, a)` (elementi `{ol: true, id, quando, ev}` per Settimana e Mese; salta gli eventi già diventati azioni, da `CRM_AZ.daEventi()`), `chip` (pulsante `.ev.ol-ev` con `data-olid`, bordo tratteggiato da un `<style>` aggiunto dal file); un clic apre `openMenu` con «Salva come azione» (`CRM_AZ.daEvento`, non in «Vedi come») e «Apri in Outlook» (`link_web`) |
 | Scrittura | `modulo(quando)` dà l'HTML del modulo dell'evento `#olF` (classe `az-f ol-mod`: titolo, tutto il giorno, inizio, fine, luogo, promemoria spento; avviso `#olAg` se si è in Agenda task), che `azioni.js` mette nel pannello al posto del modulo dell'azione; `monta(radice)` aggancia i controlli e l'invio (`ms-collega` con azione `evento`, poi `CRM_AZ.fineEvento()` e rilettura degli eventi); `nuovoEvento(o)` apre il pannello già sul modulo (`CRM_AZ.nuova("", {quando, evento: true})`); `puoScrivere()` = collegato e non in «Vedi come»; `pulsanteBarra()` mette «+ Evento» (`#az2Evento`, classe `ol-nuovo`) dopo `#az2Nuovo`. Su `crm-azioni-salvate` (da `db.js`), dopo 8 secondi senza altri salvataggi, `ms-collega` con azione `task` (calendario «CRM Citiculture» di tutti gli interessati); se risponde che un altro giro sta già scrivendo (`io.occupato`), riprova dopo 30 secondi, fino a 3 volte. Il `<style>` del file dà anche `.az-add2` (i due pulsanti del pannello, stessa larghezza), `.ol-nuovo` (bordo blu `--c-ol`) e `.ol-mod` (modulo a una colonna) |
 | Dati | `leggiStato`, `leggiEventi` (da 3 mesi prima a 12 mesi dopo), `sincronizza(forza)` (funzione dei server `ms-collega`, azione `sincronizza`), `collega` (va alla pagina di accesso Microsoft), `scollega` |
-| Selettore | `MODO` (`task` o `tutti`, chiave `crm_outlook_modo`), `selettore(vista)`: HTML del selettore «Solo task / Tutti gli impegni» che `filtri2` mette in fondo alla barra (vuoto se Outlook non è collegato e in Agenda task); clic su `data-olmodo` → salva e ridisegna. `eventi()` dà eventi solo con `tutti`. Il `<style>` del file accorcia prima le scritte della barra quando c'è il selettore (`@container` 1340 e 1045 px, `:has(.ol-sel)`) |
+| Selettore | `MODO` (`task`, `tutti` o `mio`, chiave `crm_outlook_modo`), `selettore(vista)`: HTML del selettore «Solo task / Tutti gli impegni / Solo il mio calendario» che `filtri2` mette in fondo alla barra (vuoto se Outlook non è collegato e in Agenda task); clic su `data-olmodo` → salva e ridisegna. `eventi()` dà eventi con `tutti` e `mio`; con `mio` `sett2` e `cal2` (`azioni.js`) non mettono le azioni. Il `<style>` del file accorcia prima le scritte della barra quando c'è il selettore (`@container` 1420 e 1045 px, `:has(.ol-sel)`) |
 | Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js`, per ogni utente) |
 | Avvio | messaggio al ritorno da Microsoft (`?outlook=collegato` o `errore&motivo=…`, poi tolti dall'indirizzo); stato, eventi, sincronizzazione; di nuovo ogni 15 minuti. In «Vedi come» non parte |
 
@@ -437,7 +437,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | Voce | Cosa fa |
 |---|---|
 | `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese (vuoto con «Solo task»). |
-| `selettore(vista)` | HTML del selettore «Solo task / Tutti gli impegni» per la barra dell'area Azioni. |
+| `selettore(vista)` | HTML del selettore «Solo task / Tutti gli impegni / Solo il mio calendario» per la barra dell'area Azioni. |
 | `modo()` | `task` o `tutti`. |
 | `chip(x)` | Il riquadro di un evento. |
 | `voce()` | La voce del menu della sigla (`null` in «Vedi come»). |
@@ -491,7 +491,7 @@ Ogni lettura e scrittura è protetta da `try/catch`. Le chiavi marcate «dato» 
 | `crm_menu` | preferenza | `crm.js` | `aperto` o `chiuso` |
 | `crm_ordcol` | preferenza | `crm.js` | `{campo: [chiavi…]}`: ordine delle colonne della Bacheca |
 | `crm_area` | preferenza | `anag.js`, `azioni.js`, `utenti.js` | Ultima area: `deal`, `azioni`, `ct`, `az` |
-| `crm_outlook_modo` | preferenza | `outlook.js` (solo online) | `tutti` o `task`; assente = `task` |
+| `crm_outlook_modo` | preferenza | `outlook.js` (solo online) | `task`, `tutti` o `mio`; assente = `task` |
 | `crm_az2` | preferenza | `azioni.js` | `{vista, m, fut, vis, fs, v3}`; `vista` si scrive ma non si rilegge (l'area si apre su Agenda) |
 | `tema` | preferenza | `stile-paolo.js` (letta anche dallo script in testa a `CRM.html`) | `light`, `sabbia`, `salvia`, `dark`; assente = segue il sistema operativo |
 | `crm_auth` | accesso | `db.js` | Sessione di Supabase: `{access_token, refresh_token, expires_at, email}` |

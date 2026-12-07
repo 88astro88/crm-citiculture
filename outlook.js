@@ -18,7 +18,7 @@ var DB = window.CRM_DB; if (!DB || !DB.rpc || !DB.funzione) return;
 var ST = { collegato: false, pronto: false }, EV = [], PERDAY = null, TIMER = 0, OCCUPATO = false;
 /* 6/12 (Paolo): selettore «Solo task / Tutti gli impegni» nella barra dell'area Azioni; di partenza «Solo task»; la scelta resta in questo browser.
    L'Agenda task contiene solo task: lì il selettore non c'è (Paolo, 6/12: «leva lo switch da agenda»). */
-var KM = "crm_outlook_modo", MODO = (function () { try { return localStorage.getItem(KM) === "tutti" ? "tutti" : "task"; } catch (e) { return "task"; } })();
+var KM = "crm_outlook_modo", MODI = ["task", "tutti", "mio"], MODO = (function () { try { var v = localStorage.getItem(KM); return MODI.indexOf(v) >= 0 ? v : "task"; } catch (e) { return "task"; } })();   // 7/12 (Paolo): terza scelta «Solo il mio calendario» (mio)
 var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
 function pad(n) { return ("0" + n).slice(-2); }
 function isoD(x) { return x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()); }
@@ -32,7 +32,7 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   "#vAz2 .ol-sel button:not([aria-pressed=true]):hover{background:var(--c-sunken)}#vAz2 .ol-sel button[aria-pressed=true]{background:var(--c-accent);color:var(--c-on-accent,#fff)}" +
   "#vAz2 .ol-sel .sh{display:none}" +
   /* con il selettore la barra ha bisogno di più spazio: le scritte (degli interruttori e del selettore) si accorciano prima che in crm.css */
-  "@container (max-width: 1340px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
+  "@container (max-width: 1420px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
   "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
   ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
   ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}" +
@@ -56,7 +56,7 @@ function indicizza() {
   });
 }
 function eventi(da, a) {   // elementi Outlook tra due giorni (compresi), nella forma che usano Settimana e Mese
-  if (!ST.collegato || !EV.length || MODO !== "tutti") return [];
+  if (!ST.collegato || !EV.length || MODO === "task") return [];
   if (!PERDAY) indicizza();
   var l = []; for (var g = da, n = 0; g <= a && n < 62; g = plus(g, 1), n++) if (PERDAY[g]) l = l.concat(PERDAY[g]);
   var fatti = window.CRM_AZ && CRM_AZ.daEventi ? CRM_AZ.daEventi() : {};   // 7/12: un evento già salvato come azione non compare due volte
@@ -109,7 +109,7 @@ function monta(root) {
     var ok = F.querySelector("#olOk"); ok.disabled = true;
     DB.funzione("ms-collega", { azione: "evento", schema: DB.schema, titolo: E.titolo.value.trim(), tutto: tutto, inizio: tutto ? ini.slice(0, 10) + "T00:00" : ini, fine: fin ? (tutto ? fin.slice(0, 10) + "T00:00" : fin) : "",
       luogo: E.luogo.value.trim(), promemoria: E.promemoria.checked })
-      .then(function () { MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} avviso("Evento creato nel tuo calendario Outlook"); if (window.CRM_AZ && CRM_AZ.fineEvento) CRM_AZ.fineEvento(); return leggiEventi(); })
+      .then(function () { if (MODO === "task") { MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} } avviso("Evento creato nel tuo calendario Outlook"); if (window.CRM_AZ && CRM_AZ.fineEvento) CRM_AZ.fineEvento(); return leggiEventi(); })
       .catch(function (e) { err.textContent = "Outlook: " + e.message; err.hidden = false; ok.disabled = false; });
   });
 }
@@ -145,11 +145,11 @@ function selettore(vista) {   // HTML del selettore per la barra dell'area Azion
   var m = MODO;
   var b = function (k, lg, sh, tip) { return '<button type="button" data-olmodo="' + k + '" aria-pressed="' + (m === k) + '" title="' + esc(tip) + '"><span class="lg">' + lg + '</span><span class="sh">' + sh + "</span></button>"; };
   return '<span class="ol-sel" role="group" aria-label="Cosa mostrare nel calendario">' + b("task", "Solo task", "Task", "Solo le azioni del CRM") +
-    b("tutti", "Tutti gli impegni", "Tutto", "Anche gli appuntamenti del tuo calendario Outlook") + "</span>";
+    b("tutti", "Tutti gli impegni", "Tutto", "Le azioni del CRM e gli appuntamenti del tuo calendario Outlook") + b("mio", "Solo il mio calendario", "Mio", "Solo gli appuntamenti del tuo calendario Outlook, senza le azioni del CRM") + "</span>";
 }
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest && ev.target.closest("[data-olmodo]"); if (!b) return;
-  MODO = b.dataset.olmodo === "tutti" ? "tutti" : "task"; try { localStorage.setItem(KM, MODO); } catch (e) {}
+  MODO = MODI.indexOf(b.dataset.olmodo) >= 0 ? b.dataset.olmodo : "task"; try { localStorage.setItem(KM, MODO); } catch (e) {}
   ridisegna();
 });
 

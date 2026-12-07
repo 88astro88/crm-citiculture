@@ -32,7 +32,7 @@ with sync_playwright() as p:
     pg.evaluate(FINTO); pg.add_script_tag(path=os.path.join(root, "outlook.js")); pg.wait_for_timeout(500)
     oggi = pg.evaluate("window.__oggi")
     sel = lambda: pg.evaluate("[].map.call(document.querySelectorAll('#vAz2 .ol-sel button'),function(b){return [b.dataset.olmodo,b.getAttribute('aria-pressed'),b.disabled]})")
-    chk("0a selettore nella barra, di partenza «Solo task»", sel() == [["task", "true", False], ["tutti", "false", False]])
+    chk("0a selettore nella barra, di partenza «Solo task»", sel() == [["task", "true", False], ["tutti", "false", False], ["mio", "false", False]])
     chk("0b con «Solo task» nessun impegno nelle viste", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
     pg.click('#vAz2 [data-olmodo="tutti"]'); pg.wait_for_timeout(300)
     chk("0c «Tutti gli impegni» acceso e ricordato", sel()[1][1] == "true" and pg.evaluate("localStorage.getItem('crm_outlook_modo')") == "tutti")
@@ -93,6 +93,18 @@ with sync_playwright() as p:
     pg.click("#olAnn"); pg.wait_for_timeout(200)
     pg.click("#bAz2M"); pg.wait_for_timeout(300)
     chk("9 Mese: gli eventi di oggi nel giorno di oggi", pg.evaluate("document.querySelectorAll('#vAz2 .giorno[data-g=\"%s\"] .ol-ev').length" % oggi) >= 1)
+    # 7/12 (Paolo): terza scelta «Solo il mio calendario»: appuntamenti sì, azioni no; barra su una riga
+    nAz = pg.evaluate("document.querySelectorAll('#vAz2 [data-azid]').length")   # Mese con «Tutti gli impegni»
+    for v in ("#bAz2M", "#bAz2S"):
+        pg.click(v); pg.wait_for_timeout(200); pg.click('#vAz2 [data-olmodo="mio"]'); pg.wait_for_timeout(300)
+        chk("9b %s «Solo il mio calendario»: appuntamenti sì, azioni no" % v, pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") >= 1 and pg.evaluate("document.querySelectorAll('#vAz2 [data-azid]').length") == 0 and pg.evaluate("localStorage.getItem('crm_outlook_modo')") == "mio")
+    for w in (1920, 1700, 1600, 1400, 1200, 1100):
+        pg.set_viewport_size({"width": w, "height": 900}); pg.wait_for_timeout(250)
+        chk("9c barra su una riga a %d px con tre scelte" % w, pg.evaluate("Math.round(document.querySelector('#vAz2 .cal-bar').getBoundingClientRect().height)") <= 48 and pg.evaluate("(function(){var b=document.querySelector('#vAz2 .cal-bar');return b.scrollWidth<=b.clientWidth+1})()"))
+        if w == 1920: chk("9c2 a 1920 px le scritte lunghe («Solo il mio calendario»)", pg.evaluate("getComputedStyle(document.querySelector('#vAz2 [data-olmodo=mio] .lg')).display") != "none")
+    pg.set_viewport_size({"width": 1400, "height": 900}); pg.click("#bAz2M"); pg.wait_for_timeout(200); pg.click('#vAz2 [data-olmodo="tutti"]'); pg.wait_for_timeout(300)
+    chk("9d «Tutti gli impegni»: tornano le azioni (%d)" % nAz, nAz >= 1 and pg.evaluate("document.querySelectorAll('#vAz2 [data-azid]').length") == nAz)
+    pg.click("#bAz2M"); pg.wait_for_timeout(300)
     pg.click("#bAz2A"); pg.wait_for_timeout(300)
     chk("10 Agenda: nessun evento Outlook (è la lista di lavoro)", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
     chk("10b Agenda task: niente selettore", sel() == [])

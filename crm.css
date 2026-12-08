@@ -945,6 +945,8 @@ body.sch-mod .layout > :not(dialog) { pointer-events: none; }
 /* ---- 29/11: ritocchi estetici (punto 15) */
 /* pannello azione senza azione aperta: il riquadro in cima non fa da cornice al solo pulsante «Aggiungi azione» */
 #azP #azPE:not(:has(.az-f)), #azP.azp-b #azPE:not(:has(.az-f)) { background: transparent; padding: 0; border-radius: 0; }
+/* 8/12 (Paolo): con un modulo aperto i pulsanti in cima restano larghi come a modulo chiuso (escono dal margine interno del riquadro grigio) */
+#azP.azp-b #azPE:has(.az-f) #azPL > .az-add2, #azP.azp-b #azPE:has(.az-f) #azPL > .az-add { margin-left: calc(-1 * var(--s-4)); margin-right: calc(-1 * var(--s-4)); width: calc(100% + 2 * var(--s-4)); }
 /* schede di contatto e azienda: angolo colorato con icona, come la scheda del deal e il pannello azione */
 #anagD .dlg-head:has(.azp-tp) { padding-left: 0; padding-top: 0; padding-bottom: 0; }
 #anagD #anagT:has(.azp-tp) { display: flex; align-items: center; gap: var(--s-2); align-self: stretch; min-width: 0; }

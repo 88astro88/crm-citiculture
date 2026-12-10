@@ -118,7 +118,7 @@ Se Microsoft chiede l'approvazione dell'amministratore, serve prima il consenso 
 
 ## 6. Prossimi passi del calendario (Paolo, 5/12/2026) e cosa c'è già nel Calendario unificato
 
-Ordine di Paolo. **7/12: quello che serve per ogni passo è in `INTEGRAZIONE_CALENDARIO_OUTLOOK.md`.** Per ognuno, il materiale da cui partire indicato da `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` (la guida scritta dalla chat del Calendario unificato; il codice di quell'app, in `C:\Users\paolo\Desktop\calendario-unificato`, non è ancora stato letto).
+Ordine di Paolo. **Quello che serve per i passi ancora da fare è in `INTEGRAZIONE_CALENDARIO_OUTLOOK.md` (aggiornato il 10/12).** Per ognuno, il materiale da cui partire indicato da `CALENDARIO_UNICO_DA_CALENDARIO_UNIFICATO.md` (la guida scritta dalla chat del Calendario unificato; il codice di quell'app, in `C:\Users\paolo\Desktop\calendario-unificato`, non è ancora stato letto).
 
 | # | Passo | Nel Calendario unificato |
 |---|---|---|

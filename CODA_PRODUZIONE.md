@@ -42,7 +42,7 @@ Stato al **4/12/2026 sera**.
 | 1 (proposta) | Correzione | 63 | Chiedere a Caterina se tra le 8:30 e le 15 dell'1/12 ha visto «NON SALVATO» | Se sì, ha perso dati da rifare. |
 | ~~1 (proposta)~~ | ~~Miglioramento~~ | 72 | ~~Rispondere per scritto alle tre domande di Elena, con l'elenco di chi deve potersi collegare a Outlook~~ **Superato il 6/12**: consenso dato. | |
 | 2 | Correzione | T | 16 deal «Non assegnati», poi la regola «Pipeline = Tutte esclude i Non assegnati» | Chiude il lavoro del 4/12. |
-| 2 | Correzione | D | Prova `barra_filtri`, controllo 3c: ~~da capire se sbaglia la prova o il programma~~ (6/12: fallisce anche in `main`, è un difetto) | Nel Mese barra e giorni della settimana non restano in cima scorrendo. |
+| ~~2~~ | ~~Correzione~~ | D | ~~Prova `barra_filtri`, controllo 3c~~ **Risolto il 7/12**: era la prova (finestra troppo alta), non il CRM. | |
 | 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
 | 2 | Miglioramento | 64 | Modello accessi, passo 8: riconciliazione e pulizia | Obbligatorio, ma «dopo qualche giorno di uso vero». |
 | 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
@@ -86,7 +86,7 @@ Le schede qui sotto danno lo stato di ogni voce.
 | 11 | **Uso vero di fusi e fasce orarie** degli utenti | I campi ci sono (`utente.fuso_orario`, `fascia_oraria`) e si scrivono nella finestra delle persone, ma nessuna funzione li usa: le azioni usano l'orologio del computer (`azioni.js`). |
 | 40 | **Categorie delle pipeline nell'area admin** | In parte. «Gestisci categorie» la vede solo chi ha il permesso (superadmin o gestione «tutte»), ma sta ancora nella gestione delle pipeline e non nelle Impostazioni. |
 | 36 | **Eliminare il campo Etichetta** (`tag`, «Cerca per: Etichetta», raggruppamento in Bacheca) | Si fa dopo l'ultima importazione da Mokapen, perché fino ad allora l'etichetta dice in quale pipeline va il deal. |
-| D | **Prova `barra_filtri`, controllo 3c** (Mese, barra e giorni in cima scorrendo) | Fallisce già da prima dell'1/12. Da capire se è la prova o il programma. |
+| D | ~~**Prova `barra_filtri`, controllo 3c** (Mese, barra e giorni in cima scorrendo)~~ | ~~Fallisce già da prima dell'1/12. Da capire se è la prova o il programma.~~ **Risolto il 7/12**: la prova usa una finestra bassa. |
 | 73.5 | **Adattività e mobile** | Capitolo aperto in `ADATTIVITA_E_MOBILE.md`. Al computer la scheda del deal resta nei margini; sul telefono esce. La segnalazione del 3/12 va riprodotta: zoom o scala di Windows? |
 | — | **Controllo a mano del sito vero** | Dopo le pubblicazioni del 2–4/12 non è mai stato verificato: modello accessi, CHECK DATE, tessere, Team, pipeline nella scheda, Salva nelle schede, touchpad. |
 | — | **Sicurezza e servizio** | Copia notturna del database; Site URL di Supabase; «Password dimenticata» da attivare. *La chiave segreta di Supabase non va revocata: deciso da Paolo il 2/12.* |

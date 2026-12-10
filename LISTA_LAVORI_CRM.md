@@ -302,7 +302,7 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
     - `azioni.js` (copia `strumenti/azioni_v8.bak`): `confermaFatta`, `segnaFatta`, `compTardi`, `salvaForm`. Prova nuova `verifica_crm_completata_passato`; verificato anche online come Caterina (transazione annullata).
     - Intanto, se serve, la data si cambia da Modifica.
 
-D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, barra e giorni in cima scorrendo) anche con i file di prima della modifica dell'1/12: non dipende dalla rinomina. **6/12**: fallisce anche in `main` → è un **difetto** (Mese: barra e giorni della settimana non restano in cima scorrendo), da correggere; vedi anche voce 34.
+D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, barra e giorni in cima scorrendo) anche con i file di prima della modifica dell'1/12: non dipende dalla rinomina. ~~**6/12**: fallisce anche in `main` → è un **difetto** (Mese: barra e giorni della settimana non restano in cima scorrendo), da correggere; vedi anche voce 34.~~ **Superato il 7/12**: non era un difetto del CRM, la prova ora usa una finestra bassa (voce 72).
 ### Già fatte in questo giro (per memoria)
 - ~~Agenda a due colonne uguali (attive + Fatte), Fatte visibili di default~~
 - ~~Quattro pillole filtro con contatori (Tutte · Da fare · Senza risposta · Senza follow-up)~~

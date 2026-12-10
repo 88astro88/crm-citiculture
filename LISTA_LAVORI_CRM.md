@@ -269,6 +269,8 @@ Convenzione: **numeri = richieste di Paolo**, **lettere = punti miei** (dubbi, v
       5. **Inviti**: rifacimento degli inviti, riepilogo prima di mandare.
       6. **Sostituzioni/spostamenti di eventi tra calendari** Gmail (Google) e Outlook.
       7. Il resto che verrà («e tanta altra roba»).
+      8. **Stessa riunione salvata come azione da due colleghi** (Paolo, 10/12: «Sì»). Oggi nascono due azioni nel deal, perché `azione.outlook_evento` è l'id dell'evento nella casella di ciascuno. Da fare: riconoscere la riunione dal suo codice unico (`ical_uid`, già letto): chi la salva per secondo vede «già registrata da X» e viene aggiunto come partecipante all'azione esistente.
+      9. **L'azione nata da un evento segue l'evento quando cambia in Outlook** (Paolo, 10/12: «sì»). Oggi l'azione resta com'è. Da costruire.
     - **7/12, Outlook in scrittura e per tutti** (Paolo: «fai tutto, fallo per tutti gli utenti… eventi e task in Outlook di default senza notifica»; poi: dall'Agenda task «non bloccarlo, ma avverti»):
       - ~~Outlook per ogni utente, non solo il superamministratore~~ fatto (`utenti.js`);
       - ~~pulsante sdoppiato «Aggiungi azione | Nuovo evento» nel pannello, «+ Evento» nella barra, «Nuovo evento Outlook» nel menu del giorno; evento semplice nel calendario principale, promemoria spento di partenza; dall'Agenda task con l'avviso~~ fatto;

@@ -1,6 +1,6 @@
 # CRM Citiculture — Stili (fogli, colori, temi, adattamento agli schermi)
 
-> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/STILI_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/STILI_fino_al_2026-12-04.md`.
 
 Qui c'è tutto ciò che riguarda l'aspetto: quali fogli di stile esistono, dove si mette una modifica, i colori, i temi e come la pagina si adatta alla larghezza dello schermo. Cosa vede e fa chi usa il CRM sta in `DOCUMENTO_GENERALE_CRM.md`; file, funzioni e chiavi salvate in `ARCHITETTURA.md`.
 
@@ -21,6 +21,8 @@ Ogni foglio può usare le variabili dei fogli caricati prima. Se due regole dico
 | `crm.css` | **Componenti propri del CRM**: elenco, pipeline e tessere, scheda del deal, area Azioni, pannello azione, Contatti e Aziende, colonna delle aree, finestre degli utenti, pagina di accesso, «Da sistemare» (§5). |
 
 Va con i fogli anche `stile/stile-paolo.js`, che dà i comportamenti legati all'aspetto: tema (`applyTheme`), avviso a comparsa (`toast`), scossa (`nudge`), finestre trascinabili (`openDialog`, `makeDraggable`), menu del tasto destro (`openMenu`), icone (`icon`), livelli delle finestre (classi `sopra`, `sotto`, `con-fin`). Il dettaglio delle funzioni sta in `ARCHITETTURA.md`.
+
+Due file JavaScript aggiungono alla pagina un proprio blocco di stile (`<style>`), fuori dai tre fogli: `outlook.js` (selettore del calendario, eventi Outlook, «Aggiungi evento semplice» e il suo modulo, §5.3) e `db.js` (schermata di accesso `#dbV`).
 
 `stile/` non si sovrascrive con la versione del Calendario unificato senza confrontarle: qui ha delle aggiunte (titolo del menu con etichetta, sottomenu, livelli delle finestre).
 
@@ -110,16 +112,16 @@ Il foglio è ordinato per strati successivi, non per argomento: la stessa area c
 | Tacche compatte | `.tacche.compatto`, `.scrub`, `.scrub-th` |
 | Contatti e Aziende | `body.anag …`, `#anagSide`, `#anagD`, `#catD` |
 | Azioni nella scheda e pannello azione | `.az-f`, `.az-r`, `.az-m`, `.az-big`; `#azP`, `.azp-g`, `.azp-l`, `.azp-r`; intestazione sempre visibile delle finestre (`dialog > .dlg-head`); «Aggiungi azione» (`.az-add`); «Ultime azioni» (`.az-head`); «Presente in altri deal» (`.rel-btn`, `#relD`) |
-| Area Azioni: Agenda | `body.azi2 …`, `#azSide2`, `.az2-ev`, `.az2-day`, `.az2-ag`, `.az2-top`, `.az2-bar`, `.az2-colh` |
+| Area Azioni: Agenda task | `body.azi2 …`, `#azSide2`, `.az2-ev`, `.az2-day`, `.az2-ag`, `.az2-top`, `.az2-bar`, `.az2-colh` |
 | Vinti e persi, avvisi di conferma | `.st-i`, `.chiu-blk`; `#avD`, `.av-r`; intestazioni delle colonne speciali (`.col.pros`, `.col.vinto`, `.col.perso` `.col-h`) |
 | Interruttori e Revisioni | `.az2-fut`, `.az-swb`, `.az-swl`; Revisioni (`.az-r.sis`, `.az-m.sis`, `.az-b.sis`) |
 | Pannello azione: stato e disposizione | DA FARE ⇄ COMPLETATA (`.az-swo`), IN RITARDO (`.az-b.conf`), occhio e matita (`.az-vm`), sola lettura per chi è a supporto (`.sch-ro`, `#azPL.az-ro`); disposizione a tutta larghezza (`#azP.azp-b`), storico a scomparsa (`.azp-st`) |
-| Agenda: rifiniture | colonna unica larga due (`.az2-mega`), trascinamento (`.dz-h`, `.dz-v`), filtri a pillola (`.az2-f`), tessere (`.az-int2`, `button.ev.az2-ev`), titolo del pannello (`.azp-tp`, `.azp-up`), standby dal modulo (`#azStb`) |
+| Agenda task: rifiniture | colonna unica larga due (`.az2-mega`), trascinamento (`.dz-h`, `.dz-v`), filtri a pillola (`.az2-f`), tessere (`.az-int2`, `button.ev.az2-ev`), titolo del pannello (`.azp-tp`, `.azp-up`), standby dal modulo (`#azStb`) |
 | Settimana a fasce orarie | `#vAz2 .wk`, `.wk-top`, `.wk-hd`, `.wk-body`, `.wk-now` |
 | «Gestisce le azioni precedenti» | `.az-pr`, `.az-pv`, `.az-ps`, `.az-plist` |
-| Intestazioni dell'Agenda e badge | `.az2-tit`, `.az2-fs`; badge a tre colori con inversione al passaggio (`.az-b.hv`); avviso «segna come completata» (`#cfD`) |
+| Intestazioni dell'Agenda task e badge | `.az2-tit`, `.az2-fs`; badge a tre colori con inversione al passaggio (`.az-b.hv`); avviso «segna come completata» (`#cfD`) |
 | Contatto dell'azione | `.az-ctw`, `.az-sw4` |
-| Barra comune ad Agenda, Settimana e Mese | `#vAz2 .cal-bar`, `.az2-fl`, `.az2-fg`, caselle dei filtri (`.az2-f .cb`) |
+| Barra comune ad Agenda task, Settimana e Mese | `#vAz2 .cal-bar`, `.az2-fl`, `.az2-fg`, caselle dei filtri (`.az2-f .cb`) |
 | «Stato del deal» | `.az-dbx`, `.dbx-…`; barra fissa in fondo alla scheda (`#sch[open]`, `.sch-bar`); `.sosp-mot` |
 | Azioni future | `.az-r.pianificata`, `.az-b.prog`, `.az2-day.fut` |
 | Modulo azione | stato nuova azione a due mezze pillole (`.az-seg`); sfondo inerte durante la scrittura (`body.az-mod`); intestazione colorata (`#azP .azp-tp`); occhio, matita, Salva (`.az-vmw`, `.az-sv`) |
@@ -140,6 +142,8 @@ Il foglio è ordinato per strati successivi, non per argomento: la stessa area c
 | Altri componenti della scheda e del pannello | menu delle pipeline nella scheda (`button.tag.pip.pl-cambia`), Salva di contatti e aziende (`.anag-sv`), descrizione lunga su 4 righe (`.azt-lunga`) |
 | Barra di scorrimento delle colonne della pipeline | `#vPipeline .col .cards::-webkit-scrollbar…`: filo sottile a riposo, pallino col mouse sopra |
 | Scorrimento orizzontale | `html, body, * { overscroll-behavior-x: none; }` (§6.4) |
+| Pulsanti in cima al pannello azione (8/12) | con un modulo aperto restano larghi come a modulo chiuso (`#azP.azp-b #azPE:has(.az-f) #azPL > .az-add2`); con due pulsanti quello aperto è pieno del suo colore (accento per «Aggiungi azione», blu Outlook per `.ol-nuovo`), l'altro grigio e spento (`.az-add2:has(> [aria-expanded="true"]) > .az-add[aria-expanded="false"]`) |
+| Ricerca del deal (modulo azione e «Collega a Deal») | campo con la lente (`.dl-w`, `.dl-s`, `.dl-q`), elenco dei risultati sotto (`.dl-l`, `.dl-o`, `.dl-n`) |
 
 **Livelli** (`z-index`) delle finestre: 50 finestre normali (base di `dialog`), 60 pannello azione e «Presente in altri deal», 70 finestre secondarie (`#ncD`, `#naD`, `#rsD`, `#chiuD`), 80 avvisi di conferma (`#avD`, `#cfD`), 90–91 pagina di accesso, 100 finestra «Chi sei» (`#chiD`). Dentro uno stesso livello l'ordine lo decide `stile/stile-paolo.js` (l'ultima aperta sta davanti).
 
@@ -156,6 +160,18 @@ Il foglio è ordinato per strati successivi, non per argomento: la stessa area c
 | FINESTRE, MENU, AVVISI | `dialog` (non modale, larga `min(460px, 94vw)`, alta al massimo lo schermo meno 24 px), `.dlg-head`, `.buttons`; barra delle modifiche non salvate `.savebar` e scossa `.nudge`; menu del tasto destro `.ctx`; avviso a comparsa `.toast`; palette dei comandi `.palette`; comparsa di una vista `.swap-in` |
 | ADATTAMENTO E MOVIMENTO | regole a 900 e 720 px e «Riduci animazioni» (§6) |
 | In fondo | frecce e sottomenu del menu del tasto destro (`.ctx-arr`, `.ctx-sub`); livelli delle finestre: in primo piano bordo d'accento e ombra forte (`dialog.sopra`), sotto «spente» (`dialog.sotto`), pannello di lavoro spento e senza effetto al passaggio quando c'è una finestra aperta (`body.con-fin`), esclusa la colonna stretta delle aree |
+
+### 5.3 Stile di `outlook.js`
+
+Il blocco di stile che `outlook.js` aggiunge alla pagina (solo online, con il calendario Outlook):
+
+| Blocco | Regole |
+|---|---|
+| Selettore del calendario nella barra dell'area Azioni (Settimana e Mese) | `#vAz2 .ol-sel`: pillola col bordo del colore d'accento; la scelta attiva piena (`button[aria-pressed=true]`); scritta lunga `.lg` e corta `.sh` (§6.2) |
+| Eventi Outlook in Settimana e Mese | `.ev.ol-ev`: fondo trasparente, **bordo grigio tratteggiato** (pieno al passaggio del mouse). Il grigio è il valore di riserva `#9aa0a6` di `var(--line-strong, var(--line, #9aa0a6))`: le due variabili non esistono nei fogli, quindi è lo stesso grigio in tutti i temi |
+| «Aggiungi azione» e «Aggiungi evento semplice» | `.az-add2`: i due pulsanti affiancati della stessa larghezza e altezza (lo spazio del cerchietto attorno all'icona c'è sempre, il cerchietto si vede solo sul pulsante aperto) |
+| «Aggiungi evento semplice» | `.ol-nuovo`: **bordo blu tratteggiato** e testo blu Outlook (`var(--c-ol, #0f6cbd)`; nello Scuro `--c-ol: #6cb8f6`), pieno al passaggio del mouse. Da aperto vale la regola di `crm.css` del §5.1 (pieno di blu), più forte di quella di `outlook.js` (fondo del pannello e bordo blu pieno), che quindi non si applica |
+| Modulo dell'evento nel pannello azione | `#azP .ol-mod` (una colonna), spunta «Collega a Deal» (`.ol-ck`), riga di due campi (`.ol-r`), nota (`.hint`), ricerca del deal (`.ol-dl`) |
 
 ## 6. Adattamento agli schermi
 
@@ -187,6 +203,13 @@ La barra dell'area Azioni (`#vAz2 .cal-bar`) è un contenitore che misura sé st
 |---|---|
 | ≤ 1010 px | Le scritte degli interruttori si accorciano: «Solo da gestire», «Anche future» (`.az2-fut .sh` al posto di `.lg`). |
 | ≤ 760 px | Restano solo gli interruttori, senza scritta (la scritta intera sta nel suggerimento); il pulsante dei filtri (`.az2-fbtn`) può stringersi. |
+
+Quando nella barra c'è il selettore del calendario Outlook (`.cal-bar:has(.ol-sel)`), le regole di `outlook.js` accorciano le scritte prima:
+
+| Larghezza della barra | Cosa cambia |
+|---|---|
+| ≤ 1420 px | Il selettore passa alle scritte corte (`.ol-sel .sh` al posto di `.lg`) e l'interruttore delle future alla scritta corta. |
+| ≤ 1045 px | L'interruttore delle future resta senza scritta; il pulsante dei filtri può stringersi. |
 
 ### 6.3 Altre misure che si adattano
 

@@ -1,6 +1,6 @@
 # CRM Citiculture — modello e regole di comportamento
 
-> **Stato dell'arte** — descrive il CRM com'è il 4/12/2026 (codice del ramo `main` al commit 8567dee e database `public` con le migrazioni 001–016), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/MODELLO_E_REGOLE_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/MODELLO_E_REGOLE_fino_al_2026-12-04.md`.
 
 Questo documento dice **cosa si può e non si può fare** e **come si calcolano** stati, etichette e permessi. Ogni regola indica chi la applica: la **pagina** (i file `.js`) o il **database** (vincoli, trigger, regole di riga). Online valgono tutte e due: se la pagina lascia passare una cosa che il database rifiuta, il salvataggio non avviene e compare «NON SALVATO».
 
@@ -274,11 +274,11 @@ Il pannello di un deal mostra il modulo per aggiungere o modificare e la lista d
 
 ### 7.7 Area Azioni
 
-L'area si apre sempre su **Agenda**; le altre viste sono **Settimana** e **Mese**.
+L'area si apre sempre su **Agenda task** (nel testo, in breve, «Agenda»); le altre viste sono **Settimana** e **Mese**. L'Agenda task contiene solo le azioni del CRM: gli eventi Outlook si vedono in Settimana e Mese.
 
 - Non compaiono: le Revisioni; le azioni da fare dei deal chiusi; le azioni future, salvo che si chieda di vederle.
 - Filtri rapidi: Tutte, In scadenza oggi, **Scadute** (In ritardo o Azione ferma), Senza risposta, Senza follow-up. Filtri laterali: assegnatario, categoria, pipeline, stato, canale, tipo, direzione.
-- L'Agenda mostra al massimo 400 righe.
+- L'Agenda task mostra al massimo 400 righe.
 - Una nuova azione dal «+» parte adesso se il giorno è oggi, alle 09:00 se è un altro giorno.
 
 Trascinamenti, colonne e viste: `DOCUMENTO_GENERALE_CRM.md`.

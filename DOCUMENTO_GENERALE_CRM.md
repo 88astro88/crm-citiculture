@@ -139,7 +139,7 @@ Nella vista Pipeline e in Bacheca: **indicatore di posizione** scelto con il pul
 
 ### 3.2 Azioni
 
-L'area per il lavoro di tutti i giorni. Si apre sempre sulla vista **Agenda**.
+L'area per il lavoro di tutti i giorni. Si apre sempre sulla vista **Agenda task** (pulsante col fulmine; nel resto del documento, in breve, «Agenda»).
 
 **Barra degli strumenti**: pulsante del menu laterale · ricerca con «Cerca per» (Tutto, Deal, Azienda, Contatto, Testo, Categoria, Pipeline; riparte da «Tutto») e conteggio · viste **Agenda task** (icona con il fulmine), **Settimana**, **Mese** · **+ Azione** (tasto N). In Settimana e Mese, nella seconda riga dopo i due interruttori, il selettore **Solo task / Tutti gli impegni / Solo il mio calendario** (bordato nel colore di dettaglio; solo online, solo con Outlook collegato): di partenza «Solo task»; la scelta resta nel browser. «Solo il mio calendario» mostra gli appuntamenti di Outlook senza le azioni. Con poco spazio le scritte diventano «Task / Tutto / Mio».
 
@@ -149,7 +149,7 @@ L'area per il lavoro di tutti i giorni. Si apre sempre sulla vista **Agenda**.
 
 | Vista | Com'è |
 |---|---|
-| **Agenda** | Due colonne, **Da gestire** e **Gestite**, con il loro numero; una riga per giorno, con l'intestazione del mese. In alto oggi e i giorni passati (dal più recente), poi «Senza data», in fondo i giorni futuri. Frecce su e giù: un giorno alla volta; Oggi riporta a oggi. I filtri rapidi agiscono sulla sola colonna Da gestire. Con «solo da gestire» la colonna Gestite sparisce. Al massimo 400 azioni («restringi i filtri»). |
+| **Agenda task** | Due colonne, **Da gestire** e **Gestite**, con il loro numero; una riga per giorno, con l'intestazione del mese. In alto oggi e i giorni passati (dal più recente), poi «Senza data», in fondo i giorni futuri. Frecce su e giù: un giorno alla volta; Oggi riporta a oggi. I filtri rapidi agiscono sulla sola colonna Da gestire. Con «solo da gestire» la colonna Gestite sparisce. Al massimo 400 azioni («restringi i filtri»). |
 | **Settimana** | Sette giorni con le fasce orarie dalle 7 alle 23; in cima «Senza orario», poi «Prima delle 7» (chiusa, con il numero, si apre con un clic). Fino a 3 azioni per fascia, poi «+N altri». Una linea rossa segna l'ora attuale; aprendo la vista si scorre all'ora corrente. «+» su ogni giorno. |
 | **Mese** | Calendario del mese, fino a 4 azioni per giorno, poi «+N altri». «+» su ogni giorno. |
 
@@ -344,7 +344,7 @@ Ciò che il CRM fa da solo. Le regole esatte dei calcoli: `MODELLO_E_REGOLE.md`.
 | Quando | Cosa succede |
 |---|---|
 | **Prima di disegnare la pagina** | Il tema è quello scelto in quel browser; alla prima apertura segue chiaro o scuro del sistema operativo. |
-| **All'apertura** | Si riapre l'ultima area; nei Deal l'ultima vista, la pipeline e i filtri; nelle Azioni sempre l'Agenda, con i filtri rapidi e gli interruttori di prima (i filtri laterali ripartono vuoti); Contatti e Aziende ripartono senza filtri; «Cerca per» riparte da «Tutto». |
+| **All'apertura** | Si riapre l'ultima area; nei Deal l'ultima vista, la pipeline e i filtri; nelle Azioni sempre l'Agenda task, con i filtri rapidi e gli interruttori di prima (i filtri laterali ripartono vuoti); Contatti e Aziende ripartono senza filtri; «Cerca per» riparte da «Tutto». |
 | **Dopo l'accesso** | Si parte dalla vista Pipeline dei Deal; se ci sono messaggi nuovi, un messaggio lo dice. |
 | **A ogni modifica** | Salvataggio immediato nel database, una chiamata per gesto, con la pillola che ne dice lo stato (§2.3); senza rete riprova da solo. Il database scrive il registro di chi ha fatto cosa. |
 | **A ogni modifica delle azioni** | Si ricalcolano la data della prossima azione da fare di ogni deal (colonna «Scadenza» dell'Elenco e data sulla tessera), le etichette dei deal e i badge delle azioni. |

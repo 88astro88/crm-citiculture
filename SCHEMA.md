@@ -1,6 +1,6 @@
 # SCHEMA.md — il database del CRM
 
-> **Stato dell'arte** — descrive il CRM com'è il 7/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
 
 Database: Postgres su Supabase, schema `public`. Le tabelle vere sono quelle create dalle migrazioni in `strumenti/supabase/migrazioni/` (§7): in caso di dubbio fanno fede loro. I numeri di righe sono quelli del 4/12/2026.
 
@@ -16,7 +16,7 @@ Altri documenti: le regole che il database applica, spiegate per chi usa il CRM,
 6. **Registro.** Ogni creazione, modifica (campo per campo) ed eliminazione sulle tabelle dei dati la scrive il database nella tabella `registro`, non la pagina. Il registro non si modifica e non si cancella. Le importazioni non ci scrivono (restano in `import_lotto`).
 7. **Ora di Roma.** Le date con ora sono `timestamptz` (istanti assoluti). Il giorno «di calendario» si conta in ora di Roma: il controllo «un'azione completata non sta in un giorno futuro» usa `Europe/Rome`, e `db.js` (`roma()`) mostra gli orari in ora di Roma. `utente.fuso_orario` vale `Europe/Rome` per tutti.
 8. **Codici leggibili** oltre all'id interno (`bigint`): `DL-` deal, `AC-` azioni, `AZ-` aziende, `CT-` contatti, sei cifre. I record nuovi li ricevono da `crm_salva`, con quattro contatori (`crm_seq_deal`, `crm_seq_azione`, `crm_seq_azienda`, `crm_seq_contatto`) partiti sopra il massimo esistente. I deal importati da Mokapen tengono il codice con l'id Mokapen (che sta anche in `idm`). Le persone hanno un codice `U-` più la sigla. Il codice non cambia mai.
-9. **Riga per riga.** Tutte le 37 tabelle hanno le regole riga per riga (RLS) accese: dalla pagina si legge e si scrive solo ciò che le regole permettono (§5).
+9. **Riga per riga.** Tutte le 41 tabelle hanno le regole riga per riga (RLS) accese: dalla pagina si legge e si scrive solo ciò che le regole permettono (§5).
 10. **Persone e utenze.** La tabella `utente` è l'elenco delle **persone** (il nome che compare sui deal, anche senza accesso); chi **entra** nel CRM è un'**utenza** (`utenza`), legata alla sua persona e con il suo profilo. Tutto ciò che firma (`creato_da`, `autore`, registro) resta sulla persona.
 
 ## 2. Mappa delle tabelle
@@ -400,7 +400,7 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 
 `crm_tocca`, `crm_registra`, `crm_registro_immutabile`, `crm_controlla_deal`, `crm_controlla_team_deal`, `crm_dopo_responsabile`, `crm_controlla_collaboratore`, `crm_dopo_collaboratore`, `crm_ruolo_dato` (chiamata da queste due), `crm_controlla_azione`, `crm_controlla_collegamento`, `crm_controlla_pipeline`, `crm_pipeline_nuova`, `crm_controlla_pipeline_accesso`, `crm_controlla_elimina_anag`, `crm_vedi_come_sola_lettura`. Cosa fanno: §6.
 
-In tutto 66 funzioni.
+In tutto 81 funzioni (contate su `public` il 10/12/2026).
 
 ## 5. Regole riga per riga
 
@@ -469,7 +469,7 @@ L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola
 
 ## 6. Trigger
 
-87 trigger in tutto.
+91 trigger in tutto (contati su `public` il 10/12/2026, esclusi quelli interni di Postgres).
 
 ### 6.1 Versione
 

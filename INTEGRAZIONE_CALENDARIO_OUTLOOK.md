@@ -61,7 +61,7 @@ Da definire con Paolo.
 
 1. Il calendario «CRM Citiculture» toglie anche gli eventi aggiunti a mano? (proposta di Claude: solo quelli scritti dal CRM; voce 72).
 2. Le scelte prese da Claude il 7/12, da confermare (`INTEGRAZIONE_OUTLOOK.md` §7): deal proposto solo se unico; evento nuovo «occupato»; finestre delle task (90 giorni indietro, 400 avanti).
-3. Se serve anche un calendario condiviso di Citiculture (altri permessi, `Calendars.Read.Shared`, e un nuovo consenso).
+3. ~~Se serve anche un calendario condiviso di Citiculture (altri permessi, `Calendars.Read.Shared`, e un nuovo consenso).~~ **Deciso da Paolo il 10/12: no**, i calendari condivisi restano nascosti (`CONDIVISI = false`): gli bastano le riunioni a cui è invitato, che stanno nel calendario principale.
 4. ~~Se le azioni create da un evento devono seguire l'evento quando cambia in Outlook (oggi no: l'azione resta com'è).~~ **Deciso da Paolo il 10/12: sì**, l'azione nata da un evento segue l'evento quando cambia in Outlook. Da costruire (non ancora fatto).
 
 ## 5. Regole per le prove con il calendario vero

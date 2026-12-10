@@ -33,7 +33,7 @@ with sync_playwright() as p:
     # entrata da riprendere: crea azione in entrata su un deal con azioni passate
     did = pg.evaluate("(function(){var d=CRM_API.deals().filter(function(d){return !(function(e){return e&&(e.k==='fermo'||e.k==='scad')})(CRM_AZ.etichettaDeal(d.id))&&CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='aperto'})[0];return d.id})()")
     pg.click("#az2Nuovo"); pg.wait_for_timeout(300)
-    pg.select_option('#azPL [data-f="deal"]', did); pg.click('[data-dirsw="in"]'); pg.fill('#azPL [data-f="testo"]', 'ricevuta test'); pg.wait_for_timeout(100)
+    pg.evaluate('d=>CRM_AZ.scegliDeal(d)', did); pg.click('[data-dirsw="in"]'); pg.fill('#azPL [data-f="testo"]', 'ricevuta test'); pg.wait_for_timeout(100)
     R["switch_fatta_nascosto_in_entrata"] = not pg.is_visible('#azPL [data-fchk="esec"]')
     pg.click("#azSalva"); pg.wait_for_timeout(400)
     R["entrata"] = pg.evaluate("(function(id){var t=CRM_AZ.perDeal(id),a=t[t.length-1];return [a.dir,a.esec,'']})", did)

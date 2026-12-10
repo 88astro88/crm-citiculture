@@ -285,7 +285,7 @@ Trascinamenti, colonne e viste: `DOCUMENTO_GENERALE_CRM.md`.
 
 **Azioni e calendario Outlook** (solo online, con Outlook collegato; decisioni di Paolo del 7/12/2026):
 - Un **evento** Outlook non è un'azione e non lo diventa da solo (nemmeno un invito). Diventa azione solo con «Salva come azione»: futuro → DA FARE; passato → COMPLETATA alla data dell'evento, con l'avviso delle azioni completate nel passato (§7.3). Un evento diventato azione non compare più come evento.
-- «Nuovo evento» scrive un evento semplice nel calendario principale di chi lo crea, senza promemoria di partenza. Si può fare anche dall'Agenda task, ma con l'avviso che l'Agenda gestisce solo le task: l'evento si vedrà in Settimana e Mese.
+- «Nuovo evento» scrive un evento semplice nel calendario principale di chi lo crea, senza promemoria di partenza. Con «Collega a Deal» l'evento resta un evento (non diventa azione): il deal è scritto nel testo dell'evento in Outlook e viene proposto se poi lo si salva come azione. Si può fare anche dall'Agenda task, ma con l'avviso che l'Agenda gestisce solo le task: l'evento si vedrà in Settimana e Mese.
 - Il calendario «CRM Citiculture» in Outlook è una copia delle task: le proprie e quelle dei deal di cui si è responsabili assegnate ad altri; completate con «✓»; senza promemoria e «libero». **Comanda il CRM**: ciò che si cambia lì viene riscritto, ciò che si aggiunge lì viene tolto. Da Outlook al CRM non torna nulla.
 
 ### 7.8 Etichetta del deal

@@ -486,8 +486,47 @@ function apriPannello(dealId, o) {
   rendiL(); rendiR(); titolo();
   if (!pdlg.open) { pdlg.style.left = pdlg.style.top = ""; pdlg.classList.add("center"); openDialog(pdlg); }
   modAgg();
-  var f = PN.evt ? $('#olF [name="titolo"]') : !PN.aperto ? $("#azAdd") : o.rimanda ? $('#azPL [data-f="quando"]') : $('#azPL [data-f="' + (PN.deal ? "tipo" : "deal") + '"]'); if (f) f.focus();
+  var f = PN.evt ? $('#olF [name="titolo"]') : !PN.aperto ? $("#azAdd") : o.rimanda ? $('#azPL [data-f="quando"]') : PN.deal ? $('#azPL [data-f="tipo"]') : $("#azPL .dl-q"); if (f) f.focus();
 }
+/* 8/12 (Paolo): il deal si sceglie scrivendo in una barra di ricerca (non da un menu a tendina); ogni deal compare come «Titolo (Pipeline)».
+   La usano il modulo dell'azione e quello dell'evento Outlook («Collega a Deal»). Il valore sta in un campo nascosto (attr), che manda «change». */
+function etDeal(d) { return d.titolo + " (" + ((d.pl || []).join(", ") || "—") + ")"; }
+function normS(s) { return String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, ""); }
+function cercaDeal(attr, val) {
+  var d = val ? deal(val) : null;
+  return '<div class="dl-s"><input type="hidden" ' + attr + ' value="' + esc(val || "") + '">' + icon("search", "ic sm") +
+    '<input type="search" class="dl-q" autocomplete="off" spellcheck="false" placeholder="Cerca il deal…" aria-label="Cerca il deal" role="combobox" aria-expanded="false" value="' + esc(d ? etDeal(d) : "") + '">' +
+    '<div class="dl-l" role="listbox" hidden></div></div>';
+}
+function dlMostra(q) {
+  var box = q.closest(".dl-s"), L = box.querySelector(".dl-l"), w = normS(q.value).split(/\s+/).filter(Boolean), h = box.querySelector("input[type=hidden]");
+  if (h.value && deal(h.value) && q.value === etDeal(deal(h.value))) w = [];   // appena entrati nel campo: tutti
+  var l = API.deals().filter(function (d) { var s = normS(etDeal(d)); return w.every(function (x) { return s.indexOf(x) >= 0; }); })
+    .sort(function (x, y) { return x.titolo.toLowerCase() < y.titolo.toLowerCase() ? -1 : 1; }), n = l.length;
+  L.innerHTML = n ? l.slice(0, 60).map(function (d, i) { return '<div class="dl-o' + (i ? "" : " on") + '" role="option" data-dlid="' + esc(d.id) + '">' + esc(d.titolo) + ' <span>(' + esc((d.pl || []).join(", ") || "—") + ")</span></div>"; }).join("") + (n > 60 ? '<div class="dl-n">altri ' + (n - 60) + ": scrivi di più</div>" : "") : '<div class="dl-n">Nessun deal trovato</div>';
+  L.hidden = false; q.setAttribute("aria-expanded", "true");
+}
+function dlChiudi(box) { var L = box.querySelector(".dl-l"), q = box.querySelector(".dl-q"); if (L) L.hidden = true; if (q) q.setAttribute("aria-expanded", "false"); }
+function dlScegli(box, id) {
+  var h = box.querySelector("input[type=hidden]"), q = box.querySelector(".dl-q"), d = id ? deal(id) : null; if (id && !d) return;
+  q.value = d ? etDeal(d) : ""; dlChiudi(box);
+  if (h.value !== (id || "")) { h.value = id || ""; h.dispatchEvent(new Event("change", { bubbles: true })); }
+}
+document.addEventListener("click", function (e) { if (e.target.classList && e.target.classList.contains("dl-q") && e.target.closest(".dl-s").querySelector(".dl-l").hidden) { dlMostra(e.target); try { e.target.select(); } catch (x) {} } });   // l'elenco si apre con un clic, scrivendo o con la freccia giù (non quando il campo riceve il fuoco da solo)
+document.addEventListener("input", function (e) { if (e.target.classList && e.target.classList.contains("dl-q")) dlMostra(e.target); });
+document.addEventListener("mousedown", function (e) { var o = e.target.closest && e.target.closest(".dl-o"); if (!o) return; e.preventDefault(); dlScegli(o.closest(".dl-s"), o.dataset.dlid); });
+document.addEventListener("focusout", function (e) {   // uscendo dal campo: resta il deal scelto (o nessuno, se il campo è stato svuotato)
+  var q = e.target; if (!q.classList || !q.classList.contains("dl-q")) return; var box = q.closest(".dl-s"), h = box.querySelector("input[type=hidden]");
+  if (!q.value.trim()) dlScegli(box, ""); else { var d = h.value ? deal(h.value) : null; q.value = d ? etDeal(d) : ""; dlChiudi(box); }
+});
+document.addEventListener("keydown", function (e) {
+  var q = e.target; if (!q.classList || !q.classList.contains("dl-q")) return; var box = q.closest(".dl-s"), L = box.querySelector(".dl-l");
+  if ((e.key === "ArrowDown" || e.key === "ArrowUp") && L.hidden) { e.preventDefault(); dlMostra(q); return; }
+  if (L.hidden) return; var os = [].slice.call(L.querySelectorAll(".dl-o")), i = os.indexOf(L.querySelector(".dl-o.on"));
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (!os.length) return; if (i >= 0) os[i].classList.remove("on"); i = e.key === "ArrowDown" ? Math.min(os.length - 1, i + 1) : Math.max(0, i - 1); os[i].classList.add("on"); os[i].scrollIntoView({ block: "nearest" }); }
+  else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); if (i >= 0) dlScegli(box, os[i].dataset.dlid); }
+  else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); var h = box.querySelector("input[type=hidden]"), d = h.value ? deal(h.value) : null; q.value = d ? etDeal(d) : ""; dlChiudi(box); }
+}, true);
 function fineEvento() { if (PN.soloEvt) { pdlg.close(); return; } PN.evt = false; rendiL(); var b = $("#azEvt"); if (b) b.focus(); }   // 7/12: evento creato o annullato
 function apriForm(o) { o = o || {}; apriPannello(o.deal || "", o); }
 function titolo() {
@@ -508,7 +547,7 @@ function rendiL() {
   if (!PN.aperto && !a) { $("#azPL").innerHTML = btn; return; }
   var sw = '<div class="az-sw" role="group" aria-label="Direzione"><button type="button" data-dirsw="out" class="' + (PN.dir !== "in" ? "on" : "") + '">In uscita</button><button type="button" data-dirsw="in" class="' + (PN.dir === "in" ? "on" : "") + '">In entrata</button></div>';
   $("#azPL").innerHTML = btn + sw +
-    '<div class="az-f">' + (PN.fisso ? "" : '<label>Deal<select data-f="deal">' + opts(API.deals().slice().sort(function (x, y) { return x.titolo.toLowerCase() < y.titolo.toLowerCase() ? -1 : 1; }).map(function (x) { return [x.id, x.titolo]; }), PN.deal, "— scegli il deal —") + "</select></label>") +
+    '<div class="az-f">' + (PN.fisso ? "" : '<div class="dl-w"><span>Deal</span>' + cercaDeal('data-f="deal"', PN.deal) + "</div>") +   // 8/12 (Paolo): barra di ricerca, non menu a tendina
     tipoCtl(r.tipo, PN.dir) +
     (function () { var es = r.esec === "non_fatta" ? "pianificata" : (r.esec || (a ? autoEs(r.quando) : "pianificata")); return '<div class="az-swr" data-w="esec"><span>Stato</span><div class="az-seg" role="group" aria-label="Stato"><button type="button" data-esb="pianificata" class="' + (es === "fatta" ? "" : "on") + '">DA FARE</button><button type="button" data-esb="fatta" class="' + (es === "fatta" ? "on" : "") + '">COMPLETATA</button></div><input type="checkbox" class="az-sr" tabindex="-1" aria-hidden="true" data-fchk="esec"' + (es === "fatta" ? " checked" : "") + '><input type="hidden" data-f="esec" value="' + es + '"></div>'; })() +
     '<label>Data e ora (obbligatoria)<input type="datetime-local" required data-f="quando" value="' + esc(toLoc(r.quando)) + '">' + (r.datAuto ? '<span class="dt-avv">\u26A0 Nessuna data era indicata: \u00e8 stata usata la data di creazione del deal. Controllala e salva per confermarla.</span>' : "") + "</label>" +
@@ -1091,9 +1130,10 @@ function daEvento(e) {
   if (!e) return; var q = e.tutto ? e.inizio.slice(0, 10) + " 00:00" : e.inizio, fut = q > adesso();
   var cts = []; (e.part || []).forEach(function (m) { var k = window.CRM_ANAG && CRM_ANAG.perEmail ? CRM_ANAG.perEmail(m) : ""; if (k && cts.indexOf(k) < 0) cts.push(k); });
   var ds = cts.length ? API.deals().filter(function (d) { return dealAttivo(d.id) && !roA(d.id) && (d.ct || []).some(function (c) { return cts.indexOf(c) >= 0; }); }) : [];
-  apriPannello(ds.length === 1 ? ds[0].id : "", { tipo: "meeting", quando: q, testo: (e.titolo || "") + (e.luogo ? " — " + e.luogo : ""), olEv: e.id, esec: fut ? "pianificata" : "fatta", cts: cts, suff: "da Outlook" });
+  apriPannello(e.deal && deal(e.deal) && !roA(e.deal) ? e.deal : ds.length === 1 ? ds[0].id : "", { tipo: "meeting", quando: q, testo: (e.titolo || "") + (e.luogo ? " — " + e.luogo : ""), olEv: e.id, esec: fut ? "pianificata" : "fatta", cts: cts, suff: "da Outlook" });   // 8/12: evento creato con «Collega a Deal» → quel deal
 }
-window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); }, daEvento: daEvento, fineEvento: fineEvento, daEventi: function () { var m = {}; tutte().forEach(function (x) { if (x.olEv && !x.ann) m[x.olEv] = x.id; }); return m; },   /* 7/12: eventi Outlook già diventati azioni */   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
+window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); }, daEvento: daEvento, fineEvento: fineEvento, cercaDeal: cercaDeal, etDeal: function (id) { var d = deal(id); return d ? etDeal(d) : ""; },   /* 8/12: barra di ricerca dei deal (anche per outlook.js) */
+  scegliDeal: function (id, sel) { var b = document.querySelector((sel || "#azPL") + " .dl-s"); if (b) dlScegli(b, id); }, daEventi: function () { var m = {}; tutte().forEach(function (x) { if (x.olEv && !x.ann) m[x.olEv] = x.id; }); return m; },   /* 7/12: eventi Outlook già diventati azioni */   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
   dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   forzatura: creaForz, standbyScheda: standbyScheda,
   contattati: function (id) { return perDeal(id).filter(function (a) { var t = T[a.tipo]; return !a.ann && t && comm(t) && (a.dir === "out" || a.dir === "in") && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },

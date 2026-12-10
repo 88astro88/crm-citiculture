@@ -14,7 +14,7 @@ with sync_playwright() as p:
     chk("1 senza deal: disposizione orizzontale", pg.evaluate("document.querySelector('#azP').classList.contains('azp-b')"))
     chk("2 senza deal: «Fatta» spento di default", pg.evaluate("document.querySelector('#azPL [data-f=esec]').value") == "pianificata" and not pg.evaluate("document.querySelector('#azPL [data-fchk=esec]').checked"))
     d = pg.evaluate("CRM_API.deals().filter(function(d){return d.pl[0]!=='Non assegnati' && CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='aperto'})[0].id")
-    pg.select_option("#azPL [data-f=deal]", d); pg.wait_for_timeout(300)
+    pg.evaluate('d=>CRM_AZ.scegliDeal(d)', d); pg.wait_for_timeout(300)
     chk("3 scelto il deal: resta orizzontale e «da fare»", pg.evaluate("document.querySelector('#azP').classList.contains('azp-b')") and pg.evaluate("document.querySelector('#azPL [data-f=esec]').value") == "pianificata")
     n0 = len(pg.evaluate("CRM_AZ.perDeal(%s)" % json.dumps(d)))
     pg.fill("#azPL [data-f=testo]", "T1 da fare"); pg.click("#azSalva"); pg.wait_for_timeout(400)

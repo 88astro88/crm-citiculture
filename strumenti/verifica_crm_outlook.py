@@ -20,7 +20,7 @@ FINTO = """(function(){
     {id:'e6',titolo:'OL passato',inizio:d(-2)+' 15:00',fine:d(-2)+' 16:00',tutto:false,luogo:'Torino',part:['nessuno@esempio.it']}];
   window.CRM_DB={schema:'prova',solaLettura:false,
     rpc:function(n,a){window.__chiamate.push(n);return Promise.resolve(n==='crm_outlook_stato'?window.__stato:n==='crm_outlook_eventi'?window.__ev:null)},
-    funzione:function(n,c){window.__chiamate.push(n+':'+c.azione+(c.forza?':forza':''));(window.__corpi=window.__corpi||[]).push(c);return Promise.resolve(c.azione==='sincronizza'?{ok:true,collegato:true,saltato:!c.forza,eventi:5}:{ok:true})}};
+    funzione:function(n,c){window.__chiamate.push(n+':'+c.azione+(c.forza?':forza':''));(window.__corpi=window.__corpi||[]).push(c);return Promise.resolve(c.azione==='sincronizza'?{ok:true,collegato:true,saltato:!c.forza,eventi:5}:c.azione==='evento'?{ok:true,id:'nuovo1',web:''}:{ok:true})}};
   window.__oggi=oggi;
 })()"""
 with sync_playwright() as p:
@@ -48,6 +48,8 @@ with sync_playwright() as p:
     chk("7 clic (7/12): menu «Salva come azione» / «Apri in Outlook», non il pannello", voci() == ["Salva come azione", "Apri in Outlook"] and not pg.evaluate("!!document.querySelector('#azP[open]')"))
     pg.evaluate("[].filter.call(document.querySelectorAll('.ctx button'),function(b){return /Apri in Outlook/.test(b.textContent)})[0].click()"); pg.wait_for_timeout(200)
     chk("7b «Apri in Outlook» apre l'evento", pg.evaluate("window.__aperti[0]") == "https://outlook.office.com/e1")
+    pg.click('#vAz2 .ol-ev[data-olid="e1"]', button="right"); pg.wait_for_timeout(300)   # 8/12 (Paolo): le stesse voci anche col tasto destro
+    chk("7c tasto destro sull'evento: lo stesso menu", voci() == ["Salva come azione", "Apri in Outlook"]); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
     pg.click('#vAz2 .ol-ev[data-olid="e3"]'); pg.wait_for_timeout(200)
     chk("8 evento senza indirizzo: solo «Salva come azione»", voci() == ["Salva come azione"]); pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
     # 7/12: «Salva come azione» su un evento futuro → task (DA FARE), Meeting, titolo nella descrizione
@@ -55,7 +57,7 @@ with sync_playwright() as p:
     d3 = pg.evaluate("window.__ev.filter(function(e){return e.id==='e7'})[0].inizio.slice(0,10)")
     chk("8a «Salva come azione» apre il pannello già compilato (Meeting, data, titolo, DA FARE)", pg.evaluate("!!document.querySelector('#azP[open]')") and pg.evaluate("document.querySelector('#azPL [data-f=tipo]').value") == "meeting" and pg.evaluate("document.querySelector('#azPL [data-f=quando]').value") == d3 + "T10:00" and pg.evaluate("document.querySelector('#azPL [data-f=testo]').value") == "OL futuro" and pg.evaluate("document.querySelector('#azPL [data-f=esec]').value") == "pianificata")
     d1 = pg.evaluate("CRM_API.deals().filter(function(d){return d.pl[0]!=='Non assegnati' && CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='aperto'})[0].id")
-    pg.select_option('#azPL [data-f=deal]', d1); pg.wait_for_timeout(200)
+    pg.evaluate('d=>CRM_AZ.scegliDeal(d)', d1); pg.wait_for_timeout(200)
     pg.click("#azSalva"); pg.wait_for_timeout(400)
     a1 = pg.evaluate("CRM_AZ.tutte().filter(function(a){return a.olEv==='e7'})[0]||null")
     chk("8b salvata come task sul deal scelto, con il legame all'evento", a1 is not None and a1["esec"] == "pianificata" and a1["deal"] == d1 and a1["quando"] == d3 + " 10:00")
@@ -64,7 +66,7 @@ with sync_playwright() as p:
     # evento passato → COMPLETATA, con l'avviso «completata nel passato»
     pg.evaluate("CRM_AZ.daEvento(window.__ev.filter(function(e){return e.id==='e6'})[0])"); pg.wait_for_timeout(400)
     chk("8d evento passato: COMPLETATA, luogo nella descrizione", pg.evaluate("document.querySelector('#azPL [data-f=esec]').value") == "fatta" and "Torino" in pg.evaluate("document.querySelector('#azPL [data-f=testo]').value"))
-    pg.select_option('#azPL [data-f=deal]', d1); pg.wait_for_timeout(200); pg.click("#azSalva"); pg.wait_for_timeout(300)
+    pg.evaluate('d=>CRM_AZ.scegliDeal(d)', d1); pg.wait_for_timeout(200); pg.click("#azSalva"); pg.wait_for_timeout(300)
     chk("8e chiede «completata nel passato»", "COMPLETATA nel passato" in pg.evaluate("(document.querySelector('#azRetro')||{}).innerText||''"))
     pg.click("#azCpSi"); pg.wait_for_timeout(400)
     a6 = pg.evaluate("CRM_AZ.tutte().filter(function(a){return a.olEv==='e6'})[0]||null")
@@ -80,9 +82,32 @@ with sync_playwright() as p:
     H = "[document.querySelector('#azAdd'),document.querySelector('#azEvt')].map(function(e){var b=e.getBoundingClientRect();return [Math.round(b.left),Math.round(b.top),Math.round(b.width),Math.round(b.height)].join('x')})"   # 8/12: anche posizione e larghezza
     hs = [pg.evaluate(H)]; pg.click("#azEvt"); pg.wait_for_timeout(200); hs.append(pg.evaluate(H)); pg.click("#azAdd"); pg.wait_for_timeout(300); hs.append(pg.evaluate(H)); pg.click("#azAdd"); pg.wait_for_timeout(200); pg.click("#azEvt"); pg.wait_for_timeout(200)
     chk("8i3 i due pulsanti non si muovono né cambiano misura con evento aperto, tutto chiuso, azione aperta (%s)" % hs, hs[0] == hs[1] == hs[2] and len(set(x.split("x", 2)[2] for x in hs[0])) == 1)   # 7/12 e 8/12 (Paolo): stessa altezza, stessa larghezza, fermi
+    CS = "(function(s){var e=document.querySelector(s),c=getComputedStyle(e);return [c.backgroundColor,c.opacity]})"
+    ev_, az_ = pg.evaluate(CS + "('#azEvt')"), pg.evaluate(CS + "('#azAdd')")
+    chk("8i4 si vede quale è aperto: evento pieno di blu, «Aggiungi azione» spento (%s %s)" % (ev_, az_), ev_[0] not in ("rgba(0, 0, 0, 0)", "transparent") and ev_[1] == "1" and az_[0] in ("rgba(0, 0, 0, 0)", "transparent") and float(az_[1]) < 1)
+    chk("8i5 niente frase di spiegazione; in cima la spunta «Collega a Deal» col fulmine, ricerca nascosta", not pg.evaluate("!!document.querySelector('#olF p.hint')") and pg.evaluate("(function(){var l=document.querySelector('#olF [name=collega]').closest('label');return /Collega a Deal/.test(l.textContent)&&!!l.querySelector('svg')&&document.querySelector('#olF .ol-dl').hidden})()"))
+    pg.click("#olF [name=collega] + i"); pg.wait_for_timeout(200)
+    t1 = pg.evaluate("CRM_API.deals().filter(function(d){return d.id===%s})[0]" % J(d1))
+    pg.fill("#olF .dl-q", t1["titolo"][:6]); pg.wait_for_timeout(200)
+    ops = pg.evaluate("[].map.call(document.querySelectorAll('#olF .dl-o'),function(o){return [o.dataset.dlid,o.textContent]})")
+    chk("8i6 spuntata: barra di ricerca; risultati «Titolo (Pipeline)»", pg.evaluate("!document.querySelector('#olF .ol-dl').hidden && document.querySelector('#olF .dl-q').type==='search' && !document.querySelector('#olF select[name=deal]')") and any(o[0] == d1 and o[1] == "%s (%s)" % (t1["titolo"], ", ".join(t1["pl"])) for o in ops))
+    pg.click('#olF .dl-o[data-dlid="%s"]' % d1); pg.wait_for_timeout(200)
+    chk("8i7 scelto il deal: nel campo «Titolo (Pipeline)»", pg.evaluate("document.querySelector('#olF [name=deal]').value") == d1 and pg.evaluate("document.querySelector('#olF .dl-q').value") == "%s (%s)" % (t1["titolo"], ", ".join(t1["pl"])) and pg.evaluate("document.querySelector('#olF .dl-l').hidden"))
     pg.fill("#olF [name=titolo]", "Prova evento"); pg.fill("#olF [name=luogo]", "Sede"); pg.click("#olOk"); pg.wait_for_timeout(400)
     ce = pg.evaluate("(window.__corpi||[]).filter(function(c){return c.azione==='evento'})[0]||null")
     chk("8j mandato a Outlook come evento semplice, senza promemoria", ce is not None and ce["titolo"] == "Prova evento" and ce["luogo"] == "Sede" and ce["promemoria"] is False and not pg.evaluate("!!document.querySelector('#olF')") and pg.evaluate("document.querySelector('#azP').open"))
+    chk("8j2 col deal: «Deal: Titolo (Pipeline)» nel testo dell'evento, e il deal ricordato per «Salva come azione»", ce is not None and ce.get("nota", "").startswith("Deal: %s (" % t1["titolo"]) and pg.evaluate("JSON.parse(localStorage.getItem('crm_outlook_deal')||'{}').nuovo1") == d1)
+    # 8/12 (Paolo): nel modulo dell'azione il deal si cerca scrivendo
+    pg.evaluate("CRM_AZ.nuova('')"); pg.wait_for_timeout(300)
+    if not pg.evaluate("!!document.querySelector('#azPL .dl-q')"): pg.click("#azAdd"); pg.wait_for_timeout(300)
+    chk("8n modulo azione: barra di ricerca del deal, niente menu a tendina", pg.evaluate("!!document.querySelector('#azPL .dl-q') && !document.querySelector('#azPL select[data-f=deal]')"))
+    pg.click("#azPL .dl-q"); pg.keyboard.type(t1["titolo"][:6]); pg.wait_for_timeout(200)
+    pg.click('#azPL .dl-o[data-dlid="%s"]' % d1); pg.wait_for_timeout(300)
+    chk("8n2 scelto dall'elenco: deal del modulo e storico a destra", pg.evaluate("document.querySelector('#azPL [data-f=deal]').value") == d1 and pg.evaluate("/Titolo|azioni/.test(document.querySelector('#azPR').textContent)") and not pg.evaluate("/Scegli il deal per vedere/.test(document.querySelector('#azPR').textContent)"))
+    pg.fill("#azPL .dl-q", "zzzqqq-nessuno"); pg.wait_for_timeout(150)
+    chk("8n3 nessun risultato: «Nessun deal trovato»; Esc rimette il deal scelto e il pannello resta aperto", "Nessun deal trovato" in pg.evaluate("document.querySelector('#azPL .dl-l').textContent"))
+    pg.keyboard.press("Escape"); pg.wait_for_timeout(150)
+    chk("8n4 dopo Esc", pg.evaluate("document.querySelector('#azP').open") and pg.evaluate("document.querySelector('#azPL [data-f=deal]').value") == d1 and pg.evaluate("document.querySelector('#azPL .dl-l').hidden"))
     pg.evaluate("document.querySelector('#azP').open && document.querySelector('#azP').close()")
     pg.evaluate("window.dispatchEvent(new CustomEvent('crm-azioni-salvate'))"); pg.wait_for_timeout(8600)   # offline db.js non c'è: il segnale lo manda la prova (online lo manda db.js)
     chk("8k dopo i salvataggi di azioni si aggiornano i calendari CRM («task»)", "ms-collega:task" in pg.evaluate("window.__chiamate"))

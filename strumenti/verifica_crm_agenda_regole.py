@@ -36,7 +36,7 @@ with sync_playwright() as p:
     pg.click("#vAz2 [data-ag=fut]"); pg.wait_for_timeout(150)
     # regole sul form
     pg.click("#az2Nuovo"); pg.wait_for_timeout(300)
-    pg.select_option('#azPL [data-f="deal"]', index=1); pg.wait_for_timeout(100)
+    pg.evaluate('()=>CRM_AZ.scegliDeal(CRM_API.deals().slice().sort((x,y)=>x.titolo.toLowerCase()<y.titolo.toLowerCase()?-1:1)[0].id)'); pg.wait_for_timeout(100)
     pg.click('[data-dirsw="in"]'); pg.wait_for_timeout(100)
     fut = pg.evaluate("(function(){var d=new Date();d.setDate(d.getDate()+3);var p=function(x){return ('0'+x).slice(-2)};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T10:00'})()")
     pg.fill('#azPL [data-f="quando"]', fut); pg.fill('#azPL [data-f="testo"]', 'prova'); pg.wait_for_timeout(100)
@@ -49,7 +49,7 @@ with sync_playwright() as p:
     R["in_salvata_fatta"] = pg.evaluate("(function(){var t=CRM_AZ.tutte(),a=t[t.length-1];return [t.length, a.dir, a.esec]})()")
     # out futura marcata fatta a mano
     pg.click("#az2Nuovo"); pg.wait_for_timeout(300)
-    pg.select_option('#azPL [data-f="deal"]', index=1); pg.wait_for_timeout(100)
+    pg.evaluate('()=>CRM_AZ.scegliDeal(CRM_API.deals().slice().sort((x,y)=>x.titolo.toLowerCase()<y.titolo.toLowerCase()?-1:1)[0].id)'); pg.wait_for_timeout(100)
     pg.click('[data-dirsw="out"]'); pg.wait_for_timeout(100)
     pg.fill('#azPL [data-f="quando"]', fut); pg.click('[data-w=esec] [data-esb=fatta]'); pg.fill('#azPL [data-f="testo"]', 'prova2')
     n1 = pg.evaluate("CRM_AZ.tutte().length"); pg.click("#azSalva"); pg.wait_for_timeout(200)

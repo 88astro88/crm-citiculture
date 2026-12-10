@@ -129,6 +129,7 @@ async function nuovoEvento(db: any, auth: string, at: string, c: any): Promise<{
     isReminderOn: !!c.promemoria, showAs: "busy" };
   if (c.promemoria) corpo.reminderMinutesBeforeStart = 15;
   if (c.luogo) corpo.location = { displayName: String(c.luogo).slice(0, 250) };
+  if (c.nota) corpo.body = { contentType: "text", content: String(c.nota).slice(0, 2000) };   // 8/12: «Collega a Deal» → «Deal: Titolo (Pipeline)» nel testo dell'evento
   const r = await graph(at, "POST", "/me/events", corpo);
   if (!r.ok) throw new Error("Outlook non ha creato l'evento: " + (r.j?.error?.message || r.status));
   const x = r.j;

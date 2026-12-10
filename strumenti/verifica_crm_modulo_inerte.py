@@ -19,7 +19,7 @@ with sync_playwright() as p:
         pg.evaluate("CRM_AZ.apriForm({deal:%s})" % json.dumps(d)) if pg.evaluate("typeof CRM_AZ.apriForm==='function'") else pg.evaluate("(function(){var b=[].find.call(document.querySelectorAll('button'),function(x){return /^\\s*\\+?\\s*Azione\\s*$/.test(x.innerText)});b.click()})()")
         pg.wait_for_selector("#azP[open]"); pg.wait_for_timeout(250)
         if not pg.evaluate("!!document.querySelector('#azPL [data-f=testo]')"): pg.click("#azAdd"); pg.wait_for_timeout(200)
-        if sel and pg.evaluate("!!document.querySelector('#azPL [data-f=deal]')"): pg.select_option("#azPL [data-f=deal]", d); pg.wait_for_timeout(200)
+        if sel and pg.evaluate("!!document.querySelector('#azPL [data-f=deal]')"): pg.evaluate('d=>CRM_AZ.scegliDeal(d)', d); pg.wait_for_timeout(200)
     # 1 modulo pulito: sfondo inerte; clic fuori = chiude senza domande
     nuova(False); chk("1 modulo aperto: sfondo inerte", inerte())
     fuori(); chk("2 pulito + clic fuori: il pannello si chiude, nessun avviso", "azP" not in aperti() and not avviso())

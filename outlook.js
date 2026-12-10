@@ -45,7 +45,7 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   ".az-add.ol-nuovo[aria-expanded=true],.az-add.ol-nuovo[aria-expanded=true]:hover{background:var(--c-bg);color:var(--c-ol,#0f6cbd);border:1.5px solid var(--c-ol,#0f6cbd)}" +
   ".az-add.ol-nuovo[aria-expanded=true] .ic{color:var(--c-ol,#0f6cbd);stroke:currentColor}.az-add.ol-nuovo[aria-expanded=true] .ic:first-child{border-color:var(--c-ol,#0f6cbd)}" +
   /* modulo dell'evento nel pannello azione */
-  "#azP .ol-mod{margin-top:var(--s-3,12px);grid-template-columns:minmax(0,1fr)!important}#azP .ol-mod .ol-ck{display:inline-flex;flex-direction:row;align-items:center;gap:8px;justify-self:start}.ol-mod .ol-r{display:flex;gap:var(--s-3,12px)}.ol-mod .ol-r label{flex:1}.ol-mod .hint{font-size:12.5px;opacity:.75;margin:0}.ol-mod .sosp-err{color:var(--c-danger,#c62828);margin:0}";
+  "#azP .ol-mod{margin-top:var(--s-3,12px);grid-template-columns:minmax(0,1fr)!important}#azP .ol-mod .ol-ck{display:inline-flex;flex-direction:row;align-items:center;gap:8px;justify-self:start}#azP .ol-mod .ol-ck span{display:inline-flex;align-items:center;gap:6px}.ol-mod .ol-r{display:flex;gap:var(--s-3,12px)}.ol-mod .ol-r label{flex:1}.ol-mod .hint{font-size:12.5px;opacity:.75;margin:0}.ol-mod .sosp-err{color:var(--c-danger,#c62828);margin:0}";
 document.head.appendChild(css);
 
 /* elementi per le viste: uno per giorno per gli eventi di tutto il giorno su più giorni; gli altri al loro inizio */
@@ -69,15 +69,22 @@ function chip(x) {
   var tip = "Outlook · " + tit + (e.tutto ? " · tutto il giorno" : " · " + e.inizio.slice(11, 16) + "–" + e.fine.slice(11, 16)) + (e.luogo ? " · " + e.luogo : "") + (e.web ? " · clic per aprire in Outlook" : "");
   return '<button type="button" class="ev ol-ev" data-olid="' + esc(e.id) + '" title="' + esc(tip) + '">' + (typeof icon === "function" ? icon("calendar", "ic sm") : "") + "<span>" + esc(ora) + esc(tit) + "</span></button>";
 }
-document.addEventListener("click", function (ev) {   // 7/12 (Paolo): un clic apre il menu «Salva come azione» / «Apri in Outlook»
+function menuEvento(ev) {   // 7/12 (Paolo): un clic apre il menu «Salva come azione» / «Apri in Outlook»; 8/12: anche il tasto destro
   var b = ev.target.closest && ev.target.closest("[data-olid]"); if (!b) return;
+  if (ev.type === "contextmenu") ev.preventDefault();
   var e = EV.filter(function (x) { return x.id === b.dataset.olid; })[0]; if (!e) return;
   var fut = (e.tutto ? e.inizio.slice(0, 10) + " 00:00" : e.inizio) > adessoS(), v = [];
-  if (!DB.solaLettura && window.CRM_AZ && CRM_AZ.daEvento) v.push({ icon: "bolt", label: "Salva come azione", hint: fut ? "diventa una task (DA FARE)" : "diventa un'azione COMPLETATA", run: function () { CRM_AZ.daEvento(e); } });
+  if (!DB.solaLettura && window.CRM_AZ && CRM_AZ.daEvento) v.push({ icon: "bolt", label: "Salva come azione", hint: fut ? "diventa una task (DA FARE)" : "diventa un'azione COMPLETATA", run: function () { CRM_AZ.daEvento(Object.assign({}, e, { deal: dealDi(e.id) })); } });
   if (e.web) v.push({ icon: "calendar", label: "Apri in Outlook", run: function () { window.open(e.web, "_blank", "noopener"); } });
   if (!v.length) return;
   if (typeof openMenu === "function") openMenu(ev, { text: e.titolo || "Evento Outlook", tag: "Outlook" }, v); else v[v.length - 1].run();
-});
+}
+document.addEventListener("click", menuEvento);
+document.addEventListener("contextmenu", menuEvento);
+/* 8/12: eventi creati qui con «Collega a Deal»: il deal si ricorda in questo browser, e «Salva come azione» lo propone */
+var KD = "crm_outlook_deal";
+function dealDi(id) { try { return (JSON.parse(localStorage.getItem(KD) || "{}") || {})[id] || ""; } catch (e) { return ""; } }
+function ricordaDeal(id, d) { try { var m = JSON.parse(localStorage.getItem(KD) || "{}") || {}; m[id] = d; localStorage.setItem(KD, JSON.stringify(m)); } catch (e) {} }
 function adessoS() { var d = new Date(); return isoD(d) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
 
 /* 7/12 (Paolo): «Aggiungi evento semplice» = evento nel calendario Outlook principale (non è un'azione del CRM); di partenza senza promemoria.
@@ -89,7 +96,9 @@ function modulo(quando) {
   if (!q) { var x = new Date(); x.setMinutes(0, 0, 0); x.setHours(x.getHours() + 1); q = dtl(x); }
   var f = new Date(q); f.setHours(f.getHours() + 1);
   return '<form id="olF" class="az-f ol-mod" novalidate>' +
-    '<p class="hint">Va nel tuo calendario Outlook. <b>Non è un\u2019azione del CRM</b>: se poi serve, dal calendario del CRM «Salva come azione».</p>' +
+    /* 8/12 (Paolo): niente frase di spiegazione; in cima la spunta «Collega a Deal», che apre la barra di ricerca dei deal */
+    (window.CRM_AZ && CRM_AZ.cercaDeal ? '<label class="az-swl ol-ck"><input type="checkbox" name="collega"><i></i><span>' + (typeof icon === "function" ? icon("bolt", "ic sm") : "") + 'Collega a Deal</span></label>' +
+      '<div class="ol-dl" hidden>' + CRM_AZ.cercaDeal('name="deal"', "") + "</div>" : "") +
     (inAgenda() ? '<p class="sosp-err" id="olAg">L\u2019Agenda task mostra solo le task. Questo evento lo vedrai in Settimana e Mese.</p>' : "") +   // 7/12 (Paolo): dall'Agenda si può, ma con l'avviso
     '<label>Titolo<input type="text" name="titolo" maxlength="250" required></label>' +
     '<label class="az-swl ol-ck"><input type="checkbox" name="tutto"><i></i><span>Tutto il giorno</span></label>' +
@@ -102,16 +111,17 @@ function modulo(quando) {
 function monta(root) {
   var F = root.querySelector("#olF"); if (!F) return;
   F.elements.tutto.addEventListener("change", function () { ["inizio", "fine"].forEach(function (n) { var x = F.elements[n], v = x.value; x.type = F.elements.tutto.checked ? "date" : "datetime-local"; x.value = F.elements.tutto.checked ? v.slice(0, 10) : (v.length === 10 ? v + (n === "inizio" ? "T09:00" : "T10:00") : v); }); });
+  if (F.elements.collega) F.elements.collega.addEventListener("change", function () { var w = F.querySelector(".ol-dl"); w.hidden = !F.elements.collega.checked; if (!w.hidden) w.querySelector(".dl-q").focus(); });
   F.elements.inizio.addEventListener("change", function () { var i = F.elements.inizio.value, f = F.elements.fine; if (!i || F.elements.tutto.checked) return; if (!f.value || f.value <= i) { var d = new Date(i); d.setHours(d.getHours() + 1); f.value = dtl(d); } });
   F.addEventListener("submit", function (ev) {
     ev.preventDefault(); var E = F.elements, err = F.querySelector("#olErr"); err.hidden = true;
-    var tutto = E.tutto.checked, ini = E.inizio.value, fin = E.fine.value;
-    var m = !E.titolo.value.trim() ? "Scrivi il titolo." : !ini ? "Indica " + (tutto ? "il giorno." : "giorno e ora d'inizio.") : fin && fin < ini ? "La fine è prima dell'inizio." : "";
+    var tutto = E.tutto.checked, ini = E.inizio.value, fin = E.fine.value, dl = E.collega && E.collega.checked ? E.deal.value : "";
+    var m = E.collega && E.collega.checked && !dl ? "Scegli il deal (o togli la spunta «Collega a Deal»)." : !E.titolo.value.trim() ? "Scrivi il titolo." : !ini ? "Indica " + (tutto ? "il giorno." : "giorno e ora d'inizio.") : fin && fin < ini ? "La fine è prima dell'inizio." : "";
     if (m) { err.textContent = m; err.hidden = false; return; }
     var ok = F.querySelector("#olOk"); ok.disabled = true;
     DB.funzione("ms-collega", { azione: "evento", schema: DB.schema, titolo: E.titolo.value.trim(), tutto: tutto, inizio: tutto ? ini.slice(0, 10) + "T00:00" : ini, fine: fin ? (tutto ? fin.slice(0, 10) + "T00:00" : fin) : "",
-      luogo: E.luogo.value.trim(), promemoria: E.promemoria.checked })
-      .then(function () { if (MODO === "task") { MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} } avviso("Evento creato nel tuo calendario Outlook"); if (window.CRM_AZ && CRM_AZ.fineEvento) CRM_AZ.fineEvento(); return leggiEventi(); })
+      luogo: E.luogo.value.trim(), promemoria: E.promemoria.checked, nota: dl ? "Deal: " + CRM_AZ.etDeal(dl) + " \u2014 dal CRM Citiculture" : "" })
+      .then(function (r) { if (dl && r && r.id) ricordaDeal(r.id, dl); if (MODO === "task") { MODO = "tutti"; try { localStorage.setItem(KM, MODO); } catch (e) {} } avviso("Evento creato nel tuo calendario Outlook"); if (window.CRM_AZ && CRM_AZ.fineEvento) CRM_AZ.fineEvento(); return leggiEventi(); })
       .catch(function (e) { err.textContent = "Outlook: " + e.message; err.hidden = false; ok.disabled = false; });
   });
 }

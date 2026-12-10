@@ -9,7 +9,7 @@ Questo file dice cosa leggere per ogni lavoro. Leggilo tutto, poi apri **solo** 
 - **Il programma vive in git**: repository privato `github.com/88astro88/crm-citiculture`, ramo `main`. Tutte le modifiche si fanno con commit. La copia di lavoro è la cartella del CRM (§6); `C:\dev\crm` è superata (4/12).
 - **Il CRM si usa dal web**: `https://crm-citiculture.citiculture.workers.dev` (Cloudflare Workers, sotto il cancello Cloudflare Access; poi l'accesso del CRM con Supabase). Come è fatto e come si pubblica: `VERSIONE_ONLINE.md`.
 - **Pubblicare = mandare su GitHub**: ogni `git push` su `main` fa ripubblicare il sito da Cloudflare (`strumenti/prepara_sito.py` mette online solo pagina, `.js` e `.css`: i documenti non vanno mai sul sito). Prima di mandare: le prove della parte toccata, offline e online (`GUIDA_PROVE.md` §5 e §6). Commit e pubblicazione solo con l'ok di Paolo.
-- **Copie di sicurezza**: con git le copie `strumenti/<file>_vNN.bak` non servono più; §4.3 le chiede ancora: quale regola vale lo decide Paolo (aperto il 4/12). Database: migrazioni numerate in `strumenti/supabase/migrazioni/`, prima su `prova`, poi su `public`.
+- **Copie di sicurezza**: le conserva git (ogni commit è una versione); le copie `strumenti/<file>_vNN.bak` non si fanno più (decisione di Paolo, 10/12/2026). Quelle vecchie restano dove sono, fuori da git. Database: migrazioni numerate in `strumenti/supabase/migrazioni/`, prima su `prova`, poi su `public`.
 
 ## 1. Tre famiglie di documenti (decisione di Paolo, 4/12/2026)
 
@@ -68,7 +68,7 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
 
 1. **Non modificare `crm_dati.js` a mano** né i dati importati: si rigenerano con `strumenti/genera_crm.py`.
 2. **Non cambiare una regola di prodotto** decisa da Paolo senza chiederglielo (`MODELLO_E_REGOLE.md`).
-3. **Non toccare il codice senza copia di sicurezza** (`strumenti/<file>_vNN.bak`, numero progressivo; vedi §0 sulla regola da decidere) e senza `node --check` e prove dopo. `node` non è installato sul PC «omen»: si usa il `node.exe` dentro Playwright (`GUIDA_PROVE.md` §2).
+3. **Non toccare il codice senza `node --check` e prove dopo**; la copia di sicurezza è il commit (§0), niente più `.bak`. `node` non è installato sul PC «omen»: si usa il `node.exe` dentro Playwright (`GUIDA_PROVE.md` §2).
 4. **Non modificare le sistemazioni dei dati già esistenti** (`crm_azdata_v1…v7` e le altre): se ne aggiunge una nuova in coda (`ARCHITETTURA.md` §8). **Non rinominare le chiavi salvate nel browser.**
 5. **Non cancellare file**: quelli da eliminare si spostano in `_to_delete/` e lo si dice a Paolo.
 6. **Non lanciare le prove in background, né più di 4 esecutori insieme, né usare `pkill -f esegui_prove`** (`GUIDA_PROVE.md`).
@@ -86,6 +86,6 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
 
 ## 6. Dove sta la cartella
 
-**Dal 4/12/2026 la cartella del CRM è la copia di lavoro git** del repository GitHub `88astro88/crm-citiculture` (ramo `main`): si lavora lì, si fa commit e push da lì (il push ripubblica il sito). Il materiale fuori da git (copie `.bak`, copie del database in `strumenti/supabase/import/`, `strumenti/archivio/`) sta comunque lì dentro.
+**Dal 4/12/2026 la cartella del CRM è la copia di lavoro git** del repository GitHub `88astro88/crm-citiculture` (ramo `main`): si lavora lì, si fa commit e push da lì (il push ripubblica il sito). Il materiale fuori da git (vecchie copie `.bak`, copie del database in `strumenti/supabase/import/`, `strumenti/archivio/`) sta comunque lì dentro.
 
 Percorso: `Citiculture ROOT - CITICULTURE\99. SVILUPPO\99 APPLICATIVI\CRM` (sul PC «omen»: sotto `C:\Users\paolo\Citiculture\`). Da `device_bash`: `$HOME/mnt/CRM` se è collegata la sola cartella CRM, `$HOME/mnt/Citiculture ROOT - CITICULTURE/99. SVILUPPO/99 APPLICATIVI/CRM` se è collegata la radice. Lo stile di origine sta in `Desktop\calendario-unificato\stile`; i report Mokapen in `07. COMMERCIALE\02 - COMMERCIALE\CHECK CRM - PAOLO`.

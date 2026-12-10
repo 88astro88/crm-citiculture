@@ -656,7 +656,7 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 
 ## 12. Regole per chi modifica il codice
 
-1. Dopo ogni modifica: `node --check` sul file e le prove della parte toccata (`GUIDA_PROVE.md`). Le copie di sicurezza dei file le tratta `CLAUDE.md`.
+1. Dopo ogni modifica: `node --check` sul file e le prove della parte toccata (`GUIDA_PROVE.md`). Le versioni dei file le conserva git (`CLAUDE.md` §0).
 2. Dentro una IIFE una funzione nuova con un nome già usato sostituisce la vecchia senza errori: prima di scegliere un nome, cercarlo nel file. Oggi nessun file ha due funzioni con lo stesso nome al primo livello.
 3. **Una chiave di dati nuova** va aggiunta: in `utenti.js`, `DATI`, se deve finire nel registro offline; in `db.js`, `DATI`, altrimenti online finisce nel browser vero invece che in memoria; in `db.js`, `costruisci` e `righe`, se deve leggere e scrivere il database.
 4. **Una tabella nuova** letta dalla pagina va in `db.js`: `TABELLE` (lettura), `TAB_ORD` (ordine di scrittura), `CHIAVI` o `CON_ID`/`CON_VER` (come si riconosce la riga). Per il database vedi `SCHEMA.md`.

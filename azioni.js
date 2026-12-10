@@ -883,7 +883,7 @@ function lato2() {   // 29/11: stessi filtri, nello stesso ordine, in Agenda, Se
   var stati = AZ2.pip ? API.stati(AZ2.pip) : []; if (AZ2.stato && stati.indexOf(AZ2.stato) < 0) AZ2.stato = "";
   var tipi = TIPI.filter(function (t) { return !AZ2.gruppo || t.g === AZ2.gruppo; }); if (AZ2.tipo && !tipi.some(function (t) { return t.k === AZ2.tipo; })) AZ2.tipo = "";
   var sel = function (id, l, v, o, first) { return "<label>" + l + '<select data-fz2="' + id + '">' + opts(o, v, first) + "</select></label>"; };
-  $("#azSide2").innerHTML = "" +
+  $("#azSide2").innerHTML = (window.CRM_OUTLOOK && CRM_OUTLOOK.pannello ? CRM_OUTLOOK.pannello(AZ2.vista) : "") +   // 10/12 (voce 72): pannello «Calendari» di Outlook (outlook.js), in Settimana e Mese
     '<h2>Filtri</h2><div class="stack">' + sel("ass", "Assegnata a", AZ2.ass, [["__n", "— nessuno —"]].concat(ut), "Tutti") + sel("cat", "Categoria", AZ2.cat, cats, "Tutte") + sel("pip", "Pipeline", AZ2.pip, pipC, "Tutte") + (stati.length ? sel("stato", "Status del deal", AZ2.stato, stati, "Tutti") : "") +
     sel("gruppo", "Canale", AZ2.gruppo, gruppi, "Tutti") + sel("tipo", "Tipo", AZ2.tipo, tipi.map(function (t) { return [t.k, (AZ2.gruppo ? "" : t.g + " · ") + t.n]; }), "Tutti") + sel("dir", "Direzione", AZ2.dir, [["out", "In uscita"], ["in", "In entrata"]], "Tutte") +
     '<button id="az2Azz" class="ghost">Azzera filtri</button></div>';

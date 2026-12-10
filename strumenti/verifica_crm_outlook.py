@@ -137,7 +137,7 @@ with sync_playwright() as p:
     chk("10 Agenda: nessun evento Outlook (è la lista di lavoro)", pg.evaluate("document.querySelectorAll('#vAz2 .ol-ev').length") == 0)
     chk("10b Agenda task: niente selettore", sel() == [])
     chk("10c il pulsante si chiama «Agenda task» e ha il fulmine", pg.evaluate("document.querySelector('#bAz2A').textContent.trim()") == "Agenda task" and pg.evaluate("document.querySelector('#bAz2A svg').innerHTML.indexOf('M13 2L4 14')>=0"))
-    chk("11 all'avvio: stato, eventi, sincronizzazione (senza forzare)", pg.evaluate("window.__chiamate.slice(0,3).join(',')") == "crm_outlook_stato,crm_outlook_eventi,ms-collega:sincronizza")
+    chk("11 all'avvio: stato, calendari (10/12), eventi, sincronizzazione (senza forzare)", pg.evaluate("window.__chiamate.slice(0,4).join(',')") == "crm_outlook_stato,crm_outlook_calendari,crm_outlook_eventi,ms-collega:sincronizza")
     # menu della sigla
     pg.click("#rIo"); pg.wait_for_timeout(300)
     chk("12 menu della sigla: voce «Outlook» con l'account", pg.evaluate("[].some.call(document.querySelectorAll('.ctx button'),function(b){return /Outlook/.test(b.textContent)&&/paolo@citiculture/.test(b.textContent)})"))

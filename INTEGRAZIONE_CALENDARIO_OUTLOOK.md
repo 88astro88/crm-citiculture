@@ -23,7 +23,7 @@
 ## 3. I passi ancora da fare
 
 ### Passo 1 — Distinguere azioni ed eventi (in parte fatto)
-Oggi: eventi trasparenti col bordo tratteggiato grigio; pulsanti e moduli di Outlook col bordo tratteggiato blu. Il colore del livello non deve confondersi con i colori di stato delle azioni (`crm-colori.css`). Con più fornitori: un colore per calendario, testo scuro su colori chiari, livelli accendibili.
+Oggi: eventi trasparenti col bordo tratteggiato grigio; pulsanti e moduli di Outlook col bordo tratteggiato blu. **10/12, sul ramo `outlook-calendario`**: pannello «Calendari» con un colore per calendario (sfondo tenue, barra piena, bordo tratteggiato) e livelli accendibili (`LISTA_LAVORI_CRM.md` voce 72). Il colore del livello non deve confondersi con i colori di stato delle azioni (`crm-colori.css`). Con più fornitori: un colore per calendario, testo scuro su colori chiari, livelli accendibili.
 
 ### Passo 4 — Call
 - Il link c'è già: `evento_outlook.link_call` (da `onlineMeeting.joinUrl`); nelle viste ancora non si usa.

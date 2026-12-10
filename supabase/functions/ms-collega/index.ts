@@ -4,6 +4,8 @@
 //   «collega» {ritorno}  prepara l'accesso a Microsoft (state + PKCE) e restituisce l'indirizzo della pagina di accesso Microsoft;
 //                        da lì Microsoft torna alla funzione «ms-ritorno», che salva il collegamento e rimanda a «ritorno».
 //   «sincronizza» {forza} legge il calendario (calendarView, da 3 mesi fa a 12 mesi avanti) e rinnova la copia in evento_outlook;
+//                        10/12 (migrazione 020): prima l'elenco dei calendari (GET /me/calendars), poi gli eventi dei soli calendari accesi
+//                        nel pannello «Calendari», uno dopo l'altro; la stessa riunione in più calendari si tiene una volta sola;
 //                        poi aggiorna il calendario «CRM Citiculture» della persona, controllando anche gli eventi cambiati in Outlook
 //                        (il CRM comanda: si rimettono com'erano). Senza «forza» non rilegge se l'ultimo giro ha meno di 5 minuti.
 //   «evento» {titolo, inizio, fine, tutto, luogo, promemoria}  7/12: crea un evento semplice nel calendario Outlook principale
@@ -84,31 +86,73 @@ async function graph(at: string, metodo: string, url: string, corpo?: unknown): 
 
 function ora(s: string | undefined): string { return String(s || "").slice(0, 19); }   // «2026-12-04T09:00:00.0000000» → secondi
 
+/* 10/12 (migrazione 020): i calendari della persona. Restituisce quelli da leggere (accesi, principale per primo), oppure null
+   se il database non ha ancora la 020: allora si legge solo il principale, come prima. */
+async function calendari(db: any, auth: string, at: string, email: string): Promise<{ id: string; nome: string }[] | null> {
+  const l: any[] = [];
+  let url: string | null = "/me/calendars?$select=id,name,hexColor,canEdit,isDefaultCalendar,owner&$top=100";
+  for (let g = 0; url && g < 10; g++) { const r = await graph(at, "GET", url); if (!r.ok) return null; l.push(...(r.j.value || [])); url = r.j["@odata.nextLink"] || null; }
+  const me = String(email || "").toLowerCase();
+  const lista = l.map((c: any) => ({ id: c.id, nome: c.name || "", colore: c.hexColor || "", principale: !!c.isDefaultCalendar, sola_lettura: c.canEdit === false,
+    proprietario: c.owner?.address || null, mio: !c.owner?.address || !me || String(c.owner.address).toLowerCase() === me || !!c.isDefaultCalendar }));
+  const { data, error } = await db.rpc("crm_ms_calendari", { p_auth: auth, p_lista: lista });
+  if (error) return null;   // database senza la migrazione 020
+  return (data || []) as { id: string; nome: string }[];
+}
+function romaLocale(x: string): string { return new Date(x).toLocaleString("sv-SE", { timeZone: "Europe/Rome" }).replace(" ", "T").slice(0, 19); }
+
 async function sincronizza(db: any, auth: string, at: string): Promise<number> {
   const oggi = new Date(), da = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() - MESI_PRIMA, 1)), a = new Date(Date.UTC(oggi.getUTCFullYear(), oggi.getUTCMonth() + MESI_DOPO + 1, 1));
   const campi = "id,iCalUId,subject,start,end,isAllDay,location,sensitivity,showAs,isOrganizer,webLink,onlineMeeting,seriesMasterId,isCancelled,attendees,organizer";
-  // solo il calendario principale (/me/calendarView): il calendario «CRM Citiculture» non si rilegge, altrimenti le task comparirebbero due volte
-  let url: string | null = G + "/me/calendarView?startDateTime=" + da.toISOString() + "&endDateTime=" + a.toISOString() + "&$select=" + campi + "&$top=500";
-  const ev: unknown[] = [];
-  for (let giri = 0; url && giri < 40; giri++) {
-    const r: Response = await fetch(url, { headers: { Authorization: "Bearer " + at, Prefer: 'outlook.timezone="Europe/Rome"' } });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      if (r.status === 401 || r.status === 403) throw new Avviso("Microsoft non dà il permesso di leggere il calendario (manca il consenso per Calendars.Read)");
-      throw new Error("Microsoft Graph: " + (j?.error?.message || r.status));
+  const { data: cm } = await db.from("collegamento_microsoft").select("email_microsoft").eq("auth_id", auth).maybeSingle();
+  // il calendario «CRM Citiculture» non si rilegge mai (crm_ms_calendari lo tiene spento), altrimenti le task comparirebbero due volte
+  const cals = await calendari(db, auth, at, cm?.email_microsoft || "");
+  const giri: { id: string | null; nome: string; url: string }[] = cals === null
+    ? [{ id: null, nome: "", url: "/me/calendarView" }]
+    : cals.filter((c) => c.nome !== CAL_NOME).map((c) => ({ id: c.id, nome: c.nome, url: "/me/calendars/" + encodeURIComponent(c.id) + "/calendarView" }));   // per sicurezza anche per nome
+  const ev: any[] = [], visti: Record<string, any> = {};
+  let letti = 0, primoErrore: unknown = null;
+  for (const c of giri) {   // uno dopo l'altro: Microsoft regge poche chiamate insieme per casella
+    try {
+      const mie: any[] = [];
+      let url: string | null = c.url + "?startDateTime=" + da.toISOString() + "&endDateTime=" + a.toISOString() + "&$select=" + campi + "&$top=500";
+      for (let n = 0; url && n < 40; n++) {
+        const r = await graph(at, "GET", url);
+        if (!r.ok) {
+          if (r.status === 401 || r.status === 403) throw new Avviso("Microsoft non dà il permesso di leggere il calendario" + (c.nome ? " «" + c.nome + "»" : ""));
+          throw new Error("Microsoft Graph: " + (r.j?.error?.message || r.status));
+        }
+        mie.push(...(r.j.value || [])); url = r.j["@odata.nextLink"] || null;
+      }
+      for (const e of mie) {
+        if (e.isCancelled) continue;
+        // la stessa riunione in più calendari: si tiene la prima (principale, poi gli altri propri, poi i condivisi) con «anche: …»
+        const k = e.iCalUId ? e.iCalUId + "|" + ora(e.start?.dateTime) : "";
+        if (k && visti[k]) { if (c.nome && visti[k].anche.indexOf(c.nome) < 0) visti[k].anche.push(c.nome); continue; }
+        const part = [e.organizer?.emailAddress?.address, ...((e.attendees || []).map((x: any) => x?.emailAddress?.address))].filter((x) => !!x).map((x: string) => x.toLowerCase());
+        const x = {
+          id: e.id, ical_uid: e.iCalUId, titolo: e.subject || "", inizio: ora(e.start?.dateTime), fine: ora(e.end?.dateTime),
+          tutto_il_giorno: !!e.isAllDay, luogo: e.location?.displayName || null, privato: e.sensitivity === "private" || e.sensitivity === "confidential",
+          mostra_come: e.showAs || null, organizzatore: e.isOrganizer ?? null, link_web: e.webLink || null,
+          link_call: e.onlineMeeting?.joinUrl || null, serie: e.seriesMasterId || null, partecipanti: [...new Set(part)], calendario: c.id, anche: [] as string[],
+        };
+        if (k) visti[k] = x;
+        ev.push(x);
+      }
+      letti++;
+      if (c.id) await db.rpc("crm_ms_calendario_esito", { p_auth: auth, p_id: c.id, p_errore: "" });
+    } catch (e) {
+      if (!c.id) throw e;   // solo il principale, come prima della 020
+      if (!primoErrore) primoErrore = e;
+      await db.rpc("crm_ms_calendario_esito", { p_auth: auth, p_id: c.id, p_errore: String((e as Error)?.message || e).slice(0, 300) });
+      // calendario non letto: i suoi eventi già copiati restano (non spariscono per un errore)
+      const { data: vecchi } = await db.from("evento_outlook").select("*").eq("auth_id", auth).eq("calendario", c.id).lt("inizio", a.toISOString()).gt("fine", da.toISOString());
+      for (const v of vecchi || []) ev.push({ id: v.id, ical_uid: v.ical_uid, titolo: v.titolo, inizio: romaLocale(v.inizio), fine: romaLocale(v.fine), tutto_il_giorno: v.tutto_il_giorno,
+        luogo: v.luogo, privato: v.privato, mostra_come: v.mostra_come, organizzatore: v.organizzatore, link_web: v.link_web, link_call: v.link_call, serie: v.serie,
+        partecipanti: v.partecipanti || [], calendario: v.calendario, anche: v.anche || [] });
     }
-    for (const e of j.value || []) {
-      if (e.isCancelled) continue;
-      const part = [e.organizer?.emailAddress?.address, ...((e.attendees || []).map((x: any) => x?.emailAddress?.address))].filter((x) => !!x).map((x: string) => x.toLowerCase());
-      ev.push({
-        id: e.id, ical_uid: e.iCalUId, titolo: e.subject || "", inizio: ora(e.start?.dateTime), fine: ora(e.end?.dateTime),
-        tutto_il_giorno: !!e.isAllDay, luogo: e.location?.displayName || null, privato: e.sensitivity === "private" || e.sensitivity === "confidential",
-        mostra_come: e.showAs || null, organizzatore: e.isOrganizer ?? null, link_web: e.webLink || null,
-        link_call: e.onlineMeeting?.joinUrl || null, serie: e.seriesMasterId || null, partecipanti: [...new Set(part)],
-      });
-    }
-    url = j["@odata.nextLink"] || null;
   }
+  if (giri.length && !letti && primoErrore) throw primoErrore;   // nessun calendario letto: è un errore del collegamento
   const { data: n, error } = await db.rpc("crm_ms_salva_eventi", { p_auth: auth, p_da: da.toISOString(), p_a: a.toISOString(), p_eventi: ev });
   if (error) throw error;
   return Number(n) || 0;
@@ -158,6 +202,11 @@ async function calendarioCrm(db: any, auth: string, at: string): Promise<string>
   if (error) throw error;
   return id;
 }
+/* 10/12 (Paolo, decisione 6): nel calendario «CRM Citiculture» si tolgono solo gli eventi scritti dal CRM (doppioni), non quelli aggiunti
+   a mano. Gli eventi scritti dal CRM portano questo segno (proprietà nascosta di Outlook); non entra nella firma, così le task già scritte
+   non si riscrivono tutte: lo prendono alla prima modifica. */
+const SEGNO = "String {6b2f6d1e-3c1a-4b7e-9a51-2f0c8e1d7a42} Name crm_citiculture";
+function conSegno(corpo: any, t: any): any { return { ...corpo, singleValueExtendedProperties: [{ id: SEGNO, value: "azione:" + t.id }] }; }
 function corpoTask(t: any): any {
   const tit = (t.fatta ? "✓ " : "") + (t.mia ? "" : "[" + (t.assegnata || "—") + "] ") + t.tipo + (t.oggetto ? ": " + t.oggetto : "") + " · " + t.deal;
   const testo = (t.testo ? t.testo + "\n\n" : "") + "Deal: " + t.deal + " (" + t.deal_codice + ")\nAzione " + t.codice + (t.fatta ? " · COMPLETATA" : " · DA FARE") +
@@ -188,16 +237,17 @@ async function scriviTask(db: any, auth: string, at: string, controlla: boolean,
   // il CRM comanda: eventi cambiati o cancellati in Outlook dopo l'ultima scrittura si riscrivono
   const forza: Record<string, string> = {};   // «manca»: cancellato in Outlook; «cambiato»: modificato in Outlook
   const inO: Record<string, string> = {};   // eventi che ci sono davvero nel calendario CRM: id → ultima modifica
+  const delCrm: Record<string, boolean> = {};   // eventi che portano il segno del CRM
   if (controlla) {
-    let url: string | null = "/me/calendars/" + encodeURIComponent(cal) + "/events?$select=id,lastModifiedDateTime&$top=500";
-    for (let g = 0; url && g < 20; g++) { const r = await graph(at, "GET", url); if (!r.ok) break; for (const x of r.j.value || []) inO[x.id] = x.lastModifiedDateTime; url = r.j["@odata.nextLink"] || null; }
+    let url: string | null = "/me/calendars/" + encodeURIComponent(cal) + "/events?$select=id,lastModifiedDateTime&$top=500&$expand=" + encodeURIComponent("singleValueExtendedProperties($filter=id eq '" + SEGNO + "')");
+    for (let g = 0; url && g < 20; g++) { const r = await graph(at, "GET", url); if (!r.ok) break; for (const x of r.j.value || []) { inO[x.id] = x.lastModifiedDateTime; if ((x.singleValueExtendedProperties || []).length) delCrm[x.id] = true; } url = r.j["@odata.nextLink"] || null; }
     if (url) controlla = false;   // elenco non letto tutto: niente riscritture né cancellazioni a caso
   }
   if (controlla) {
     for (const s of scritti || []) { const m = inO[s.evento]; if (!m) forza[String(s.azione)] = "manca"; else if (Date.parse(m) > Date.parse(s.il) + 120e3) forza[String(s.azione)] = "cambiato"; }
-    // il calendario è del CRM: un evento che il CRM non conosce (doppione, o aggiunto a mano in Outlook) si toglie
+    // un evento col segno del CRM che il CRM non conosce è un doppione e si toglie; quelli aggiunti a mano restano (Paolo, 10/12)
     const noti: Record<string, boolean> = {}; for (const s of scritti || []) noti[s.evento] = true;
-    await aPezzi(Object.keys(inO).filter((id) => !noti[id]), 3, async (id: string) => {
+    await aPezzi(Object.keys(inO).filter((id) => !noti[id] && delCrm[id]), 3, async (id: string) => {
       const r = await graph(at, "DELETE", "/me/events/" + encodeURIComponent(id)); if (r.ok || r.status === 404) doppi++;
     }, fine);
   }
@@ -206,8 +256,8 @@ async function scriviTask(db: any, auth: string, at: string, controlla: boolean,
     const corpo = corpoTask(t), f = await firmaDi(corpo), s = S[k];
     if (s && s.firma === f && !forza[k]) return;
     let id = s && forza[k] !== "manca" ? s.evento : "";
-    if (id) { const r = await graph(at, "PATCH", "/me/events/" + encodeURIComponent(id), corpo); if (!r.ok) id = ""; }
-    if (!id) { const r = await graph(at, "POST", "/me/calendars/" + encodeURIComponent(cal) + "/events", corpo); if (!r.ok) throw new Error("Outlook non ha scritto la task " + t.codice + ": " + (r.j?.error?.message || r.status)); id = r.j.id; }
+    if (id) { const r = await graph(at, "PATCH", "/me/events/" + encodeURIComponent(id), conSegno(corpo, t)); if (!r.ok) id = ""; }
+    if (!id) { const r = await graph(at, "POST", "/me/calendars/" + encodeURIComponent(cal) + "/events", conSegno(corpo, t)); if (!r.ok) throw new Error("Outlook non ha scritto la task " + t.codice + ": " + (r.j?.error?.message || r.status)); id = r.j.id; }
     const { error } = await db.rpc("crm_ms_task_segna", { p_auth: auth, p_azione: t.id, p_evento: id, p_firma: f }); if (error) throw error;
     if (forza[k]) rimesse++; else scritte++;
   }, fine);

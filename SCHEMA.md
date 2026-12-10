@@ -339,7 +339,9 @@ Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge 
 | `evento_outlook` | `auth_id` + `id` (chiave), `ical_uid`, `titolo`, `inizio`, `fine`, `tutto_il_giorno`, `luogo`, `privato`, `mostra_come`, `organizzatore`, `link_web`, `link_call`, `serie`, `partecipanti` (email degli invitati, JSON), `aggiornato_il` | Copia degli eventi da 3 mesi prima a 12 mesi dopo (occorrenze delle serie comprese, annullati esclusi); a ogni giro si sostituiscono tutti quelli della finestra; solo il calendario principale |
 | `outlook_task` | `auth_id` + `azione_id` (chiave), `evento_id`, `firma` (riassunto di ciò che si è scritto), `scritto_il` | Quale evento del calendario «CRM Citiculture» corrisponde a quale azione; senza riferimento all'azione (se sparisce, il giro successivo toglie l'evento). Nessuna regola per la pagina: la usano solo le funzioni dei server |
 
-Le quattro tabelle sono legate all'account (`auth_id`), non alla persona: ognuno collega e vede solo il proprio calendario. Non hanno `crm_registra` (il registro non le segue).
+| `calendario_outlook` (migrazione 020) | `auth_id` + `id` (chiave: id Graph del calendario), `nome`, `colore_ms` (hexColor di Outlook), `colore` (colore nel CRM, salvato la prima volta), `proprietario`, `mio`, `sola_lettura`, `principale`, `crm` (è il «CRM Citiculture»), `acceso` (la spunta del pannello), `ordine`, `errore`, `visto_il`, `non_trovato_il` | I calendari Outlook di ciascuno. Di partenza accesi i propri, spenti i condivisi, sempre spento il «CRM Citiculture»; un calendario sparito resta con `non_trovato_il`. La 020 aggiunge a `evento_outlook` `calendario` (id del calendario; vuoto per gli eventi letti prima) e `anche` (nomi degli altri calendari con la stessa riunione) |
+
+Le tabelle sono legate all'account (`auth_id`), non alla persona: ognuno collega e vede solo il proprio calendario. Non hanno `crm_registra` (il registro non le segue).
 
 ## 4. Funzioni del database
 
@@ -360,7 +362,10 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 | `crm_accesso_impostato(email, auth, da, creato)` | Collega l'account creato o aggiornato all'utenza con quell'email e lo scrive nel registro | Solo funzione dei server `crm-accessi` (chiave di servizio) |
 | `crm_applica_preset(utenza, preset)` | Scrive gli interruttori di un preset | Migrazione 014, script delle prove (`db.py`); non chiamabile dalla pagina |
 | `crm_outlook_stato()` | Stato del proprio collegamento a Outlook (collegato, email, nome, ultimo aggiornamento, errore); mai il token | Pagina (`outlook.js`) |
-| `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON | Pagina (`outlook.js`) |
+| `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON (dalla 020 con `cal` e `anche`) | Pagina (`outlook.js`) |
+| `crm_outlook_calendari()` | I propri calendari Outlook (020) | Pagina (`outlook.js`) |
+| `crm_outlook_calendario_imposta(id, acceso, colore)` | Spunta e colore di un proprio calendario; il «CRM Citiculture» resta spento (020) | Pagina (`outlook.js`) |
+| `crm_ms_calendari(auth, lista)`, `crm_ms_calendario_esito(auth, id, errore)` | Aggiornano l'elenco dei calendari dalla lista di Microsoft (nuovi con colore e spunta di partenza, spariti segnati) e restituiscono quelli da leggere; registrano l'esito della lettura di un calendario (020) | Solo funzione dei server `ms-collega` |
 | `crm_ms_salva_collegamento`, `crm_ms_token`, `crm_ms_esito`, `crm_ms_salva_eventi`, `crm_ms_scollega`, `crm_ms_aggiungi_evento`, `crm_ms_collegati`, `crm_ms_task`, `crm_ms_task_scritti`, `crm_ms_task_segna`, `crm_ms_calendario`, `crm_ms_task_blocca` | Salvano e leggono il token nella cassaforte, registrano l'esito di un giro, sostituiscono gli eventi di una finestra (orari di Roma convertiti, con gli invitati), aggiungono l'evento appena creato dal CRM, scollegano (togliendo anche le task scritte); elencano gli account collegati; `crm_ms_task(auth)` dà le task del calendario «CRM Citiculture» di quell'account (azioni assegnate alla sua persona o sui deal di cui è responsabile; niente Revisioni, ricevute, eliminate, né le azioni nate da un suo evento Outlook; DA FARE da 90 giorni prima, COMPLETATE degli ultimi 30 giorni, fino a 400 giorni dopo), `crm_ms_task_scritti` e `crm_ms_task_segna` leggono e scrivono `outlook_task`, `crm_ms_calendario` ricorda il calendario creato, `crm_ms_task_blocca(auth, prendi)` prende o lascia il lucchetto del giro di scrittura (falso se un altro giro è in corso) | Solo funzioni dei server `ms-collega` e `ms-ritorno`: rifiutano chiunque non abbia il ruolo di servizio (`crm_ms_solo_servizio`) |
 
 ### 4.2 Chi sta usando il CRM
@@ -524,6 +529,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 016 | `016_principale_a_fine_salvataggio.sql` | 4/12 | «Un solo principale» (recapiti, azienda del contatto) controllato alla fine del salvataggio |
 | 017 | `017_outlook_calendario.sql` | 6/12 (su `prova` e `collaudo` il 4/12) | Calendario Outlook: `collegamento_microsoft`, `accesso_microsoft_in_corso`, `evento_outlook`, funzioni `crm_ms_*` e `crm_outlook_*` |
 | 019 | `019_outlook_un_giro_alla_volta.sql` | 7/12 | `collegamento_microsoft.task_in_corso` e `crm_ms_task_blocca`: un solo giro di scrittura delle task alla volta per persona |
+| 020 | `020_outlook_calendari.sql` | su `prova` e `collaudo` il 10/12 | Più calendari Outlook: tabella `calendario_outlook`, `evento_outlook.calendario` e `anche`, `crm_ms_calendari`, `crm_ms_calendario_esito`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`; `crm_ms_salva_eventi`, `crm_outlook_eventi`, `crm_ms_scollega` riscritte |
 | 018 | `018_outlook_scrittura.sql` | 7/12 | Outlook in scrittura: `azione.outlook_evento`, `evento_outlook.partecipanti`, `collegamento_microsoft.calendario_crm`, tabella `outlook_task`, funzioni delle task e dell'evento nuovo |
 
 Le funzioni riscritte più volte valgono nell'ultima versione: per le regole di oggi conta la 015.

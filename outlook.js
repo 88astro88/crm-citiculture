@@ -16,6 +16,14 @@
 "use strict";
 var DB = window.CRM_DB; if (!DB || !DB.rpc || !DB.funzione) return;
 var ST = { collegato: false, pronto: false }, EV = [], PERDAY = null, TIMER = 0, OCCUPATO = false;
+/* 10/12 (Paolo, voce 72): pannello «Calendari» nel menu laterale dell'area Azioni (Settimana e Mese), come nel Calendario unificato.
+   CALS = i miei calendari Outlook (crm_outlook_calendari, migrazione 020): spunta e colore stanno nel database, per persona.
+   CALOK = il database ha la 020 (senza, niente pannello e si vede solo il calendario principale, come prima). */
+var CALS = [], CALOK = false;
+/* decisione di Paolo del 10/12: i calendari condivisi dai colleghi vengono dopo; il database li conosce già (spenti), il pannello non li mostra */
+var CONDIVISI = false;
+var TAV = ["#3B6FE0", "#D9603B", "#2E9461", "#9B59D0", "#D4A21E", "#1E9AB0", "#D0487F", "#6A7FDB", "#7FA63A", "#C27C3A", "#5E6B7D", "#1FA39A"];   // tavolozza del Calendario unificato
+if (typeof ICONS !== "undefined" && !ICONS.lock) ICONS.lock = '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/>';
 /* 6/12 (Paolo): selettore «Solo task / Tutti gli impegni» nella barra dell'area Azioni; di partenza «Solo task»; la scelta resta in questo browser.
    L'Agenda task contiene solo task: lì il selettore non c'è (Paolo, 6/12: «leva lo switch da agenda»). */
 var KM = "crm_outlook_modo", MODI = ["task", "tutti", "mio"], MODO = (function () { try { var v = localStorage.getItem(KM); return MODI.indexOf(v) >= 0 ? v : "task"; } catch (e) { return "task"; } })();   // 7/12 (Paolo): terza scelta «Solo il mio calendario» (mio)
@@ -35,6 +43,19 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   "@container (max-width: 1420px){#vAz2 .ol-sel .lg,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .lg{display:none}#vAz2 .ol-sel .sh,#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:inline}}" +
   "@container (max-width: 1045px){#vAz2 .cal-bar:has(.ol-sel) .az2-fut .sh{display:none}#vAz2 .cal-bar:has(.ol-sel) .az2-fbtn{min-width:0}}" +
   ".ev.ol-ev{background:transparent;border:1px dashed var(--line-strong,var(--line,#9aa0a6));color:inherit;opacity:.9}" +
+  /* 10/12: il colore del calendario. Mai testo sul colore pieno: sfondo tenue (15%, nel tema scuro 30%) e barra piena a sinistra */
+  ".ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 15%,var(--c-bg));border-left:3px solid var(--olc);opacity:1}[data-theme=dark] .ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 30%,var(--c-bg));border-left-color:color-mix(in srgb,var(--olc) 75%,#fff)}" +
+  /* pannello «Calendari» */
+  "#olCal{margin-bottom:var(--s-4,16px)}#olCal:empty{display:none}#olCal h2{display:flex;align-items:center}#olCal .ol-ah{display:flex;align-items:center;gap:6px;padding:4px 0;font-weight:600}" +
+  "#olCal .ol-chev{border:0;background:transparent;padding:0;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}#olCal .ol-acct.chiuso .ol-chev{transform:rotate(-90deg)}#olCal .ol-acct.chiuso .ol-ab{display:none}" +
+  "#olCal .ol-an{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#olCal .ol-prov{font-size:11px;font-weight:600;padding:1px 6px;border:1px solid var(--line,#ccc);border-radius:6px;opacity:.8}" +
+  "#olCal .ol-cr{display:flex;align-items:center;gap:8px;padding:3px 0 3px 24px;cursor:pointer;font-weight:400}#olCal .ol-cr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
+  "#olCal .ol-cr.spento .nm,#olCal .ol-cr.nt .nm{opacity:.55}#olCal .ol-cr.crm{cursor:default}#olCal .ol-cr .ic{opacity:.6}" +
+  "#olCal .ol-dot{width:14px;height:14px;min-width:0;min-height:0;max-height:14px;align-self:center;box-sizing:border-box;border-radius:4px;border:0;padding:0;flex:none;cursor:pointer}#olCal .ol-cr.crm .ol-dot{cursor:default}" +
+  "#olCal .ol-st{width:8px;height:8px;border-radius:50%;flex:none}#olCal .ol-st[data-st=ok]{background:var(--c-ok)}#olCal .ol-st[data-st=err]{background:var(--c-danger);box-shadow:0 0 0 3px color-mix(in srgb,var(--c-danger) 25%,transparent)}" +
+  "#olCal .ol-nasc{display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px;cursor:pointer}#olCal .ol-nasc span{flex:1}#olCal .ol-nasc .toggle{flex:none;margin-right:6px}#olCal .hint{font-size:12px;opacity:.75;margin:6px 0 0}" +
+  ".ol-pal{position:fixed;z-index:60;display:grid;grid-template-columns:repeat(6,22px);gap:6px;padding:10px;background:var(--c-bg);border:1px solid var(--line,#ccc);border-radius:10px;box-shadow:0 6px 24px rgba(0,0,0,.18)}" +
+  ".ol-pal button{width:22px;height:22px;border-radius:5px;border:0;padding:0;cursor:pointer}.ol-pal button[aria-pressed=true]{outline:2px solid var(--c-text,#000);outline-offset:2px}.ol-pal .ol-palms{grid-column:1/-1;width:auto;height:auto;padding:4px 6px;background:transparent;border:1px solid var(--line,#ccc);font-size:12px;color:inherit}" +
   ".ev.ol-ev:hover{opacity:1;border-style:solid}.ev.ol-ev .ic{opacity:.7}" +
   /* 7/12 (Paolo): «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; quello Outlook ha il bordo tratteggiato blu degli eventi Outlook */
   ".az-add2{display:flex;gap:var(--s-2,8px);align-items:stretch}.az-add2>.az-add{flex:1 1 0;min-width:0;width:auto}.az-add2 .az-add span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
@@ -62,12 +83,16 @@ function eventi(da, a) {   // elementi Outlook tra due giorni (compresi), nella 
   if (!PERDAY) indicizza();
   var l = []; for (var g = da, n = 0; g <= a && n < 62; g = plus(g, 1), n++) if (PERDAY[g]) l = l.concat(PERDAY[g]);
   var fatti = window.CRM_AZ && CRM_AZ.daEventi ? CRM_AZ.daEventi() : {};   // 7/12: un evento già salvato come azione non compare due volte
-  return l.filter(function (x) { return !fatti[x.ev.id]; });
+  return l.filter(function (x) { return !fatti[x.ev.id] && visibile(x.ev); });
 }
+function calDi(e) { if (!e.cal) return null; for (var i = 0; i < CALS.length; i++) if (CALS[i].id === e.cal) return CALS[i]; return null; }
+function visibile(e) { var c = calDi(e); return !CALOK || !c || !!c.acceso; }   // un evento di un calendario sconosciuto (letto prima della 020) si vede
 function chip(x) {
-  var e = x.ev, ora = e.tutto ? "" : e.inizio.slice(11, 16) + " ", tit = e.titolo || (e.privato ? "Privato" : "(senza titolo)");
-  var tip = "Outlook · " + tit + (e.tutto ? " · tutto il giorno" : " · " + e.inizio.slice(11, 16) + "–" + e.fine.slice(11, 16)) + (e.luogo ? " · " + e.luogo : "") + (e.web ? " · clic per aprire in Outlook" : "");
-  return '<button type="button" class="ev ol-ev" data-olid="' + esc(e.id) + '" title="' + esc(tip) + '">' + (typeof icon === "function" ? icon("calendar", "ic sm") : "") + "<span>" + esc(ora) + esc(tit) + "</span></button>";
+  var e = x.ev, ora = e.tutto ? "" : e.inizio.slice(11, 16) + " ", tit = e.titolo || (e.privato ? "Privato" : "(senza titolo)"), c = calDi(e);
+  var tip = "Outlook" + (c ? " · " + c.nome : "") + " · " + tit + (e.tutto ? " · tutto il giorno" : " · " + e.inizio.slice(11, 16) + "–" + e.fine.slice(11, 16)) + (e.luogo ? " · " + e.luogo : "") +
+    (e.anche && e.anche.length ? " · anche in: " + e.anche.join(", ") : "") + (e.web ? " · clic per aprire in Outlook" : "");
+  var col = c && /^#[0-9A-Fa-f]{6}$/.test(c.colore) ? c.colore : "";
+  return '<button type="button" class="ev ol-ev' + (col ? " ol-c" : "") + '" data-olid="' + esc(e.id) + '" title="' + esc(tip) + '"' + (col ? ' style="--olc:' + col + '"' : "") + ">" + (typeof icon === "function" ? icon("calendar", "ic sm") : "") + "<span>" + esc(ora) + esc(tit) + "</span></button>";
 }
 function menuEvento(ev) {   // 7/12 (Paolo): un clic apre il menu «Salva come azione» / «Apri in Outlook»; 8/12: anche il tasto destro
   var b = ev.target.closest && ev.target.closest("[data-olid]"); if (!b) return;
@@ -162,7 +187,7 @@ function selettore(vista) {   // HTML del selettore per la barra dell'area Azion
 document.addEventListener("click", function (ev) {
   var b = ev.target.closest && ev.target.closest("[data-olmodo]"); if (!b) return;
   MODO = MODI.indexOf(b.dataset.olmodo) >= 0 ? b.dataset.olmodo : "task"; try { localStorage.setItem(KM, MODO); } catch (e) {}
-  ridisegna();
+  ridisegna(); aggiornaPannello();
 });
 
 /* dati */
@@ -176,7 +201,7 @@ function sincronizza(forza) {
   if (!ST.collegato || OCCUPATO) return Promise.resolve();
   OCCUPATO = true;
   return DB.funzione("ms-collega", { azione: "sincronizza", schema: DB.schema, forza: !!forza })
-    .then(function (r) { if (r && r.collegato === false) { ST.collegato = false; EV = []; PERDAY = null; ridisegna(); return; } if (r && !r.saltato) return leggiEventi().then(leggiStato).then(function () { if (forza) avviso("Calendario Outlook aggiornato: " + (r.eventi || 0) + " eventi" + (r.avvisoTask ? " · calendario CRM: " + r.avvisoTask : r.task ? " · calendario CRM aggiornato" : "")); }); if (forza) avviso("Calendario Outlook già aggiornato"); })
+    .then(function (r) { if (r && r.collegato === false) { ST.collegato = false; EV = []; PERDAY = null; ridisegna(); return; } if (r && !r.saltato) return leggiCalendari().then(leggiEventi).then(leggiStato).then(function () { aggiornaPannello(); if (forza) avviso("Calendario Outlook aggiornato: " + (r.eventi || 0) + " eventi" + (r.avvisoTask ? " · calendario CRM: " + r.avvisoTask : r.task ? " · calendario CRM aggiornato" : "")); }); if (forza) avviso("Calendario Outlook già aggiornato"); })
     .catch(function (e) { ST.errore = e.message; if (forza || e.stato === 409) avviso("Outlook: " + e.message); })
     .then(function () { OCCUPATO = false; });
 }
@@ -188,7 +213,7 @@ function collega() {
 }
 function scollega() {
   DB.funzione("ms-collega", { azione: "scollega", schema: DB.schema })
-    .then(function () { ST = { collegato: false, pronto: true }; EV = []; PERDAY = null; ridisegna(); pulsanteBarra(); avviso("Outlook scollegato: i suoi eventi non compaiono più nel CRM"); })
+    .then(function () { ST = { collegato: false, pronto: true }; EV = []; CALS = []; PERDAY = null; ridisegna(); aggiornaPannello(); pulsanteBarra(); avviso("Outlook scollegato: i suoi eventi non compaiono più nel CRM"); })
     .catch(function (e) { avviso("Non riesco a scollegare Outlook: " + e.message); });
 }
 function hh(t) { if (!t) return "mai"; var d = new Date(t); return isoD(d) === isoD(new Date()) ? "oggi alle " + pad(d.getHours()) + ":" + pad(d.getMinutes()) : d.toLocaleDateString("it-IT") + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
@@ -201,7 +226,94 @@ function voce() {   // voce del menu della sigla (utenti.js)
     "-", { label: "Scollega", danger: true, run: scollega }] };
 }
 
-window.CRM_OUTLOOK = { eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+/* ---- 10/12 (Paolo, voce 72): pannello «Calendari» (account → calendari, spunta, colore, pallino verde o rosso, «Mostra nascosti»).
+   Sta in cima al menu laterale dell'area Azioni, in Settimana e Mese: azioni.js (lato2) mette quello che dà pannello(); qui lo si ridisegna da soli.
+   Regole dal Calendario unificato (RISPOSTA_PANNELLO_CALENDARI.md): la spunta dell'account è solo una scorciatoia (tre stati);
+   il pallino dice solo «va» (verde) o «non va» (rosso), il resto nel suggerimento; il clic sul quadratino del colore non tocca la spunta;
+   il calendario «CRM Citiculture» c'è ma resta spento e bloccato (le task sono già nel CRM). */
+var KN = "crm_outlook_nascosti", KC = "crm_outlook_chiuso";
+function ls(k) { try { return localStorage.getItem(k) === "1"; } catch (e) { return false; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v ? "1" : "0"); } catch (e) {} }
+function righe() { return CALS.filter(function (c) { return c.mio || c.principale || c.crm || CONDIVISI; }); }
+function spuntabili() { return righe().filter(function (c) { return !c.crm && !c.non_trovato; }); }
+function vistaAttuale() { return inAgenda() ? "ag" : "cal"; }
+function pannello(vista) {   // HTML del pannello (contenitore vuoto se non c'è niente da mostrare: lo si riempie quando arrivano i calendari)
+  setTimeout(aggiornaPannello, 0);   // la spunta a tre stati dell'account si dà solo da script
+  return '<div id="olCal">' + dentro(vista) + "</div>";
+}
+function dentro(vista) {
+  if (!ST.collegato || DB.solaLettura || vista === "ag" || !CALOK || !CALS.length) return "";
+  var R = righe(), nasc = ls(KN), chiuso = ls(KC), nN = R.filter(function (c) { return !c.acceso && !c.crm; }).length;
+  var S = spuntabili(), nOn = S.filter(function (c) { return c.acceso; }).length, errA = !!ST.errore || R.some(function (c) { return !c.crm && (c.errore || c.non_trovato) && c.acceso; });
+  var ic = function (n, c) { return typeof icon === "function" ? icon(n, c || "ic sm") : ""; };
+  var h = '<h2>Calendari</h2><div class="ol-acct' + (chiuso ? " chiuso" : "") + '"><div class="ol-ah">' +
+    '<button type="button" class="ol-chev" data-olacc="apri" aria-label="Apri o chiudi" aria-expanded="' + !chiuso + '">' + ic("down") + "</button>" +
+    '<input type="checkbox" data-olacc="tutti" title="Mostra o nascondi tutti i calendari"' + (nOn && nOn === S.length ? " checked" : "") + (nOn && nOn < S.length ? ' data-indet="1"' : "") + ">" +
+    '<span class="ol-an" data-olacc="apri" title="' + esc(ST.email || "Outlook") + '">' + esc(ST.email || "Outlook") + '</span><span class="ol-prov">Outlook</span>' +
+    '<span class="ol-st" data-st="' + (errA ? "err" : nOn ? "ok" : "") + '" title="' + esc(errA ? "Qualcosa non va: " + (ST.errore || "un calendario non si legge") + " (menu della sigla › Outlook › Aggiorna ora o Ricollega)" : nOn ? "Collegato e aggiornato" : "Nessun calendario acceso") + '"></span></div><div class="ol-ab">';
+  R.forEach(function (c) {
+    var spento = !c.acceso && !c.crm;
+    if (spento && !nasc) return;   // «Mostra nascosti» spento: le righe spente non si vedono
+    var err = c.acceso && (c.errore || c.non_trovato), st = c.crm || !c.acceso ? "" : err ? "err" : "ok";
+    var tip = c.crm ? "Qui Outlook mostra le task del CRM: nel CRM sono già le azioni, per questo resta spento" :
+      c.non_trovato ? "Non trovato in Outlook (cancellato o non più condiviso): le scelte restano, nel caso torni" :
+      c.errore ? "Non si legge: " + c.errore : (c.principale ? "Calendario principale" : c.mio ? "Calendario tuo" : "Condiviso da " + (c.proprietario || "un collega")) + (c.sola ? " · sola lettura" : "");
+    h += '<label class="ol-cr' + (spento ? " spento" : "") + (c.crm ? " crm" : "") + (c.non_trovato ? " nt" : "") + '" data-olcal="' + esc(c.id) + '" title="' + esc(tip) + '">' +
+      '<input type="checkbox" data-olspunta="' + esc(c.id) + '"' + (c.acceso && !c.crm ? " checked" : "") + (c.crm ? " disabled" : "") + ">" +
+      '<button type="button" class="ol-dot" data-olcol="' + esc(c.id) + '" style="background:' + esc(c.colore) + '" title="' + (c.crm ? "" : "Cambia colore") + '"' + (c.crm ? " disabled" : "") + "></button>" +
+      '<span class="nm">' + esc(c.nome || "(senza nome)") + "</span>" + (c.sola || c.crm ? ic("lock") : "") + '<span class="ol-st" data-st="' + st + '"></span></label>';
+  });
+  h += "</div></div>";
+  if (nN) h += '<label class="ol-nasc"><span>Mostra nascosti (' + nN + ')</span><input type="checkbox" class="toggle" data-olacc="nascosti"' + (nasc ? " checked" : "") + "></label>";
+  h += '<p class="hint">La spunta nasconde gli appuntamenti solo nel CRM: in Outlook non cambia niente.' + (MODO === "task" ? " Si vedono con «Tutti gli impegni» o «Solo il mio calendario»." : "") + "</p>";
+  return h;
+}
+function aggiornaPannello() {
+  var el = document.getElementById("olCal"); if (!el) return;
+  el.innerHTML = dentro(vistaAttuale());
+  var t = el.querySelector('[data-olacc="tutti"]'); if (t) t.indeterminate = !!t.dataset.indet;   // il terzo stato si dà solo da script
+}
+function imposta(c, acceso, colore) {   // nel database (per persona); intanto si vede subito
+  var prima = { acceso: c.acceso, colore: c.colore };
+  if (acceso !== null) c.acceso = acceso; if (colore) c.colore = colore;
+  PERDAY = null; aggiornaPannello(); ridisegna();
+  return DB.rpc("crm_outlook_calendario_imposta", { p_id: c.id, p_acceso: acceso, p_colore: colore || null })
+    .catch(function (e) { c.acceso = prima.acceso; c.colore = prima.colore; aggiornaPannello(); ridisegna(); avviso("Non riesco a salvare la scelta del calendario: " + e.message); throw e; });
+}
+function calPerId(id) { for (var i = 0; i < CALS.length; i++) if (CALS[i].id === id) return CALS[i]; return null; }
+document.addEventListener("change", function (ev) {
+  var x = ev.target; if (!x.closest || !x.closest("#olCal")) return;
+  if (x.dataset.olacc === "nascosti") { lsSet(KN, x.checked); aggiornaPannello(); return; }
+  var accendo = x.checked, l = x.dataset.olacc === "tutti" ? spuntabili() : [calPerId(x.dataset.olspunta)].filter(function (c) { return c && !c.crm; });
+  var nuovi = l.filter(function (c) { return accendo && !c.acceso; });
+  Promise.all(l.map(function (c) { return imposta(c, accendo, null); })).then(function () {
+    if (nuovi.length) { avviso("Carico gli appuntamenti di " + (nuovi.length === 1 ? "«" + nuovi[0].nome + "»" : nuovi.length + " calendari") + "…"); sincronizza(true); }   // un calendario appena acceso non ha ancora eventi copiati
+  }).catch(function () {});
+});
+document.addEventListener("click", function (ev) {
+  var x = ev.target.closest && ev.target.closest("#olCal [data-olacc=apri], #olCal [data-olcol]"); if (!x) return;
+  ev.preventDefault(); ev.stopPropagation();   // il quadratino del colore sta nella riga: non deve spuntare la casella
+  if (x.dataset.olacc === "apri") { lsSet(KC, !ls(KC)); aggiornaPannello(); return; }
+  var c = calPerId(x.dataset.olcol); if (c && !c.crm) tavolozza(c, x);
+}, true);
+function chiudiTav() { var p = document.querySelector(".ol-pal"); if (p) p.remove(); }
+function tavolozza(c, dove) {
+  var p = document.querySelector(".ol-pal"); if (p && p.dataset.cal === c.id) { chiudiTav(); return; } chiudiTav();
+  p = document.createElement("div"); p.className = "ol-pal"; p.dataset.cal = c.id; p.setAttribute("role", "dialog"); p.setAttribute("aria-label", "Colore di " + c.nome);
+  p.innerHTML = TAV.map(function (k) { return '<button type="button" data-olk="' + k + '" style="background:' + k + '" aria-label="' + k + '" aria-pressed="' + (k.toLowerCase() === String(c.colore).toLowerCase()) + '"></button>'; }).join("") +
+    (c.colore_ms && /^#?[0-9A-Fa-f]{6}$/.test(c.colore_ms) ? '<button type="button" class="ol-palms" data-olk="#' + esc(c.colore_ms.replace("#", "")) + '">Colore di Outlook</button>' : "");
+  document.body.appendChild(p);
+  var r = dove.getBoundingClientRect(); p.style.left = Math.min(r.left, innerWidth - p.offsetWidth - 8) + "px"; p.style.top = (r.bottom + 6) + "px";
+  p.addEventListener("click", function (ev) { var b = ev.target.closest("[data-olk]"); if (!b) return; chiudiTav(); imposta(c, null, b.dataset.olk).catch(function () {}); });
+}
+document.addEventListener("mousedown", function (ev) { if (!ev.target.closest || !ev.target.closest(".ol-pal, [data-olcol]")) chiudiTav(); });
+document.addEventListener("keydown", function (ev) { if (ev.key === "Escape") chiudiTav(); });
+function leggiCalendari() {
+  return DB.rpc("crm_outlook_calendari").then(function (l) { CALS = Array.isArray(l) ? l : []; CALOK = true; PERDAY = null; aggiornaPannello(); ridisegna(); })
+    .catch(function () { CALS = []; CALOK = false; aggiornaPannello(); });   // database senza la 020: niente pannello
+}
+
+window.CRM_OUTLOOK = { pannello: pannello, calendari: function () { return CALS.slice(); }, eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 if (DB.solaLettura) return;
@@ -214,7 +326,7 @@ if (DB.solaLettura) return;
 leggiStato().then(function (s) {
   if (!s.collegato) return;
   ridisegna(); pulsanteBarra();   // il selettore e «+ Evento» compaiono appena si sa che Outlook è collegato
-  return leggiEventi().then(function () { return sincronizza(false); });
+  return leggiCalendari().then(leggiEventi).then(function () { return sincronizza(false); });
 }).catch(function () { ST = { collegato: false, pronto: false }; });   // database senza la migrazione 017: Outlook semplicemente non c'è
 TIMER = setInterval(function () { sincronizza(false); }, 15 * 60e3);
 })();

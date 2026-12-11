@@ -49,7 +49,7 @@ table.tab { width: 100%; border-collapse: separate; border-spacing: 0; }
 .card .card-s, .card .card-r { color: color-mix(in srgb, var(--c-text-2) 60%, var(--c-text)); }   /* resta leggibile anche sopra la tinta */
 
 /* scheda deal */
-.dl { display: grid; grid-template-columns: var(--dt-w) 1fr; gap: var(--s-2) var(--s-3); margin: 0; }
+.dl { display: grid; grid-template-columns: var(--dt-w) minmax(0, 1fr); gap: var(--s-2) var(--s-3); margin: 0; }
 .dl dt { color: var(--c-text-2); }
 .dl dd { margin: 0; overflow-wrap: anywhere; }
 .pl-tab { display: grid; grid-template-columns: max-content 1fr; gap: var(--s-1) var(--s-2); align-items: center; margin-bottom: var(--s-2); }
@@ -1079,7 +1079,7 @@ body.login-on::after { content: "CRM Citiculture"; position: fixed; top: 18vh; l
 body.anag #nuovaPip, body.azi2 #nuovaPip { display: none; }
 
 /* 1/12: matita accanto ai nomi di aziende e contatti (anag.js, nomeEd) */
-.an-ed { white-space: nowrap; }
+.an-ed { white-space: nowrap; } .dl dd .an-ed { white-space: normal; } .an-ed-c { white-space: nowrap; }   /* 11/12: nella scheda del deal un nome lungo va a capo invece di allargare la scheda */
 button.icon.an-ed-b { width: 20px; height: 20px; margin-left: var(--s-1); vertical-align: middle; color: var(--c-text-3); }
 button.icon.an-ed-b:hover { color: var(--c-accent); }
 button.icon.an-ed-b .ic { width: 14px; height: 14px; }

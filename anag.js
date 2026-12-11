@@ -255,7 +255,8 @@ dlg.addEventListener("close", function () { if (dlg.open) return; dlg.dataset.ti
    schede di aziende e contatti), per aprirne la scheda e modificarlo. La scheda si apre davanti alla finestra da cui si parte (anche il pannello azione). */
 function nomeEd(t, k) {
   if (!k) return ""; var lab = t === "az" ? "Modifica l'azienda" : "Modifica il contatto";
-  return '<span class="an-ed">' + esc(k) + '<button type="button" class="icon an-ed-b" data-anag-ed="' + t + '" data-anag-k="' + esc(k) + '" title="' + lab + '" aria-label="' + lab + " " + esc(k) + '">' + icon("edit", "ic sm") + "</button></span>";
+  var n = esc(k), i = n.lastIndexOf(" ");   // 11/12: l'ultima parola resta attaccata alla matita quando il nome va a capo
+  return '<span class="an-ed">' + n.slice(0, i + 1) + '<span class="an-ed-c">' + n.slice(i + 1) + '<button type="button" class="icon an-ed-b" data-anag-ed="' + t + '" data-anag-k="' + esc(k) + '" title="' + lab + '" aria-label="' + lab + " " + esc(k) + '">' + icon("edit", "ic sm") + "</button></span></span>";
 }
 function nomiEd(t, ks) { return (ks || []).filter(Boolean).map(function (k) { return nomeEd(t, k); }).join(", "); }
 function modifica(t, k) {

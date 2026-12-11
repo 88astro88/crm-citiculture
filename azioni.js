@@ -582,7 +582,7 @@ pdlg.addEventListener("close", modAgg);
    La colonna si apre da sola quando nel modulo (nuova azione o modifica) il tipo è Email in uscita; la X la chiude, «Scrivi la mail» la riapre.
    Oggetto e Testo della colonna sono quelli dell'azione (i campi del modulo si nascondono e restano aggiornati: il salvataggio non cambia).
    A e Cc partono dalle email dei contatti scelti; non si salvano ancora. Per ora funzionano solo i campi e la scelta degli allegati:
-   Invia, Programma invio, Salva bozza e Gestisci firme non fanno ancora nulla (invio con Outlook da costruire: LISTA_LAVORI_CRM.md voce 75). */
+   Invia, Programma invio, Salva bozza e Gestisci firme non fanno ancora nulla (invio con Outlook da costruire: LISTA_LAVORI_CRM.md voce 76). */
 Object.assign(ICONS, {
   send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
   clip: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/>',

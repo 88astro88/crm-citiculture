@@ -1189,3 +1189,4 @@ html, body, * { overscroll-behavior-x: none; }
 .azm-f button[data-mna] { opacity: .85; }
 .az-mapri { display: inline-flex; align-items: center; gap: 6px; justify-self: start; width: fit-content; }
 #azTB.vuoto .az-sn { color: var(--c-text-2); font-style: italic; }
+.azm-err { margin: 0; padding: var(--s-2) var(--s-4); color: var(--c-danger); font-size: var(--fs-s); border-top: 1px solid var(--c-line); }   /* 11/12: la mail non è partita (perché) */

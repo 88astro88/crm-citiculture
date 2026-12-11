@@ -143,3 +143,18 @@ Richiesta di Paolo: «fai tutto, fallo per tutti gli utenti… gli eventi, le ta
 **Permessi**: le funzioni chiedono `Calendars.ReadWrite` (prima `Calendars.Read`). Sull'app «CRM Citiculture» di Entra il permesso `Calendars.ReadWrite` delegato, con il consenso dell'amministratore, c'era già dal 5/12 (§2). Chi era già collegato deve fare **«Ricollega»** dal menu della sigla: Microsoft rilascia un accesso con il permesso nuovo. Finché non lo fa, «Nuovo evento» e il calendario «CRM Citiculture» rispondono con un errore di permesso; la lettura continua.
 
 **Scelte prese da Claude, da confermare**: deal proposto solo se unico; evento nuovo «occupato» nel calendario principale; finestre delle task: 90 giorni indietro per le DA FARE, 400 avanti; l'aggiornamento dopo un salvataggio parte dalla pagina di chi salva e scrive i calendari di tutti gli interessati (al massimo circa 110 secondi per giro; il resto al giro successivo).
+
+## 8. Mandare la posta dal CRM (11/12/2026, voce 76)
+
+Richiesta di Paolo: «ogni volta che viene fatta un'azione di mail sia possibile all'utente scriverla direttamente dal CRM col suo indirizzo Outlook»; poi «rendiamola intanto capace di inviare». Cosa fa la pagina: `DOCUMENTO_GENERALE_CRM.md` (pannello azione, «La mail»); cosa resta da fare: `LISTA_LAVORI_CRM.md` voce 76.
+
+**Permessi da aggiungere su Entra** (lo fa un amministratore Microsoft 365, circa 2 minuti):
+1. https://entra.microsoft.com → **Identità → Applicazioni → Registrazioni app → CRM Citiculture**.
+2. **Autorizzazioni API → Aggiungi un'autorizzazione → Microsoft Graph → Autorizzazioni delegate**: cercare e spuntare **`Mail.Send`** e **`Mail.ReadWrite`** → «Aggiungi autorizzazioni».
+3. Sempre in Autorizzazioni API: **«Concedi consenso amministratore per Citiculture»** → Sì. Nella colonna «Stato» tutte le righe devono diventare verdi («Concesso per Citiculture»).
+
+**Ordine**: prima i permessi su Entra, poi la pubblicazione di `ms-collega` e `ms-ritorno` (all'accesso chiedono anche la posta: senza il consenso, «Collega» e «Ricollega» si fermerebbero sulla richiesta di approvazione dell'amministratore), poi la pagina. Chi è già collegato fa **«Ricollega»**; finché non lo fa il calendario va come prima e «Invia» risponde «Manca il permesso di mandare la posta: ricollega Outlook».
+
+**Come funziona**: `ms-collega`, azione `mail`, rinnova l'accesso con i soli permessi della posta e chiama `POST /me/sendMail` (copia nella Posta inviata). Microsoft risponde 202 senza il codice del messaggio: per riconoscere poi le risposte servirà la strada bozza → invio (`Mail.ReadWrite`). Un solo tentativo, mai ripetuto da solo. Testo semplice: la firma di Outlook non si aggiunge. In `prova` e `collaudo` la mail va solo al proprio indirizzo.
+
+**Prove con la posta vera**: solo mail a se stessi, con oggetto riconoscibile («Prova CRM – da cancellare»); mai a clienti o colleghi.

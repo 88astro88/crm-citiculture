@@ -163,6 +163,8 @@ function nuovoEvento(o) {   // da «+ Evento» e dal menu del giorno: si apre il
   if (!puoScrivere()) { avviso("Per creare eventi collega Outlook dal menu della sigla"); return; }
   o = o || {}; if (window.CRM_AZ && CRM_AZ.nuova) CRM_AZ.nuova("", { quando: o.quando || "", evento: true });
 }
+/* 11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (ms-collega, azione «mail»). o = {a, cc, oggetto, testo, allegati} */
+function mandaMail(o) { return DB.funzione("ms-collega", Object.assign({ azione: "mail", schema: DB.schema }, o)); }
 function puoScrivere() { return !!ST.collegato && !DB.solaLettura; }
 
 /* 7/12: pulsante «+ Evento» accanto a «+ Azione» nella barra dell'area Azioni */
@@ -380,7 +382,7 @@ function leggiCalendari() {
     .catch(function () { CALS = []; CALOK = false; aggiornaPannello(); });   // database senza la 020: niente pannello
 }
 
-window.CRM_OUTLOOK = { pannello: pannello, calendari: function () { return CALS.slice(); }, eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+window.CRM_OUTLOOK = { pannello: pannello, calendari: function () { return CALS.slice(); }, eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, mandaMail: mandaMail, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 if (DB.solaLettura) return;

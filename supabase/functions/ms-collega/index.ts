@@ -12,6 +12,10 @@
 //                        (non è un'azione del CRM); senza promemoria se non chiesto.
 //   «task»               7/12: dopo un salvataggio di azioni, aggiorna il calendario «CRM Citiculture» di tutte le persone collegate
 //                        (solo le differenze). Le task vanno senza promemoria e come «libero».
+//   «mail» {a, cc, oggetto, testo, allegati}  11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (POST /me/sendMail,
+//                        copia nella Posta inviata). a e cc = [{nome, email}], allegati = [{nome, tipo, dati (base64)}], al massimo 3 MB in tutto.
+//                        Un solo tentativo, mai ripetuto da solo (una mail ripetuta parte due volte). Nelle prove (prova, collaudo) solo al
+//                        proprio indirizzo. Chiede Mail.Send a parte: chi non l'ha ancora concesso riceve l'avviso di fare «Ricollega».
 //   «scollega»           toglie token, collegamento ed eventi (e prova a togliere il calendario «CRM Citiculture» da Outlook).
 // Segreti (Supabase → Edge Functions → Secrets): MS_CLIENT_ID, MS_TENANT_ID, MS_CLIENT_SECRET. Il refresh token sta nella cassaforte
 // del database (Vault), letto con crm_ms_token: non passa mai dalla pagina, né da git, né dai documenti.
@@ -24,7 +28,10 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const SCHEMI = ["public", "prova", "collaudo"];
-const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";
+const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";   // per il calendario (rinnovo dell'accesso)
+const PERMESSI_POSTA = "offline_access Mail.Send Mail.ReadWrite";   // 11/12: per la posta, chiesti a parte (così il calendario va anche a chi non ha ancora fatto «Ricollega»)
+const PERMESSI_ACCESSO = PERMESSI + " Mail.Send Mail.ReadWrite";   // all'accesso con Microsoft si chiede tutto
+const MAIL_MAX = 3 * 1024 * 1024, MAIL_DEST_MAX = 100;
 const RITORNI = [/^https:\/\/crm-citiculture\.citiculture\.workers\.dev(\/|$)/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/];
 const MESI_PRIMA = 3, MESI_DOPO = 12, PAUSA_MIN = 5;
 const CAL_NOME = "CRM Citiculture", SITO = "https://crm-citiculture.citiculture.workers.dev", G = "https://graph.microsoft.com/v1.0";
@@ -44,9 +51,10 @@ async function sfida(v: string): Promise<string> { return b64url(new Uint8Array(
 function ritornoBuono(r: string): boolean { return typeof r === "string" && r.length < 2000 && RITORNI.some((x) => x.test(r)); }
 
 class Avviso extends Error {}   // errore da mostrare così com'è
+class AvvisoModulo extends Avviso {}   // 11/12: un modulo compilato male (non è un errore del collegamento: il pallino resta verde)
 
 // access token nuovo dal refresh token (Microsoft ne dà anche uno di refresh nuovo: si salva al posto del vecchio)
-async function accessToken(db: any, auth: string): Promise<string> {
+async function accessToken(db: any, auth: string, permessi = PERMESSI): Promise<string> {
   const { data: rt, error } = await db.rpc("crm_ms_token", { p_auth: auth });
   if (error) throw error;
   if (!rt) throw new Avviso("Outlook non è collegato");
@@ -54,10 +62,11 @@ async function accessToken(db: any, auth: string): Promise<string> {
   if (!tenant || !cid || !seg) throw new Error("configurazione Microsoft incompleta (MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET)");
   const r = await fetch("https://login.microsoftonline.com/" + tenant + "/oauth2/v2.0/token", {
     method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ client_id: cid, client_secret: seg, grant_type: "refresh_token", refresh_token: rt, scope: PERMESSI }),
+    body: new URLSearchParams({ client_id: cid, client_secret: seg, grant_type: "refresh_token", refresh_token: rt, scope: permessi }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.access_token) {
+    if (permessi === PERMESSI_POSTA && (j.error === "invalid_grant" || j.error === "invalid_scope" || /AADSTS65001|consent/i.test(j.error_description || ""))) throw new Avviso("Manca il permesso di mandare la posta da Outlook: ricollega Outlook dal menu della sigla (Outlook › Ricollega). Se Microsoft chiede l'approvazione dell'amministratore, va dato prima il consenso su Entra");
     if (j.error === "invalid_grant") throw new Avviso("Il collegamento a Outlook è scaduto o è stato revocato, oppure mancano i permessi nuovi: ricollegalo dal menu della sigla (Outlook › Ricollega)");
     throw new Error("Microsoft non rinnova l'accesso: " + (j.error_description || j.error || r.status));
   }
@@ -298,7 +307,7 @@ Deno.serve(async (req: Request) => {
       const { error } = await db.from("accesso_microsoft_in_corso").insert({ stato, auth_id: auth, verifica, ritorno });
       if (error) throw error;
       const q = new URLSearchParams({
-        client_id: cid, response_type: "code", response_mode: "query", scope: PERMESSI, state: stato, prompt: "select_account",
+        client_id: cid, response_type: "code", response_mode: "query", scope: PERMESSI_ACCESSO, state: stato, prompt: "select_account",
         redirect_uri: url.replace(/\/$/, "") + "/functions/v1/ms-ritorno", code_challenge: await sfida(verifica), code_challenge_method: "S256",
       });
       return risposta(200, { ok: true, url: "https://login.microsoftonline.com/" + tenant + "/oauth2/v2.0/authorize?" + q.toString() });
@@ -334,6 +343,10 @@ Deno.serve(async (req: Request) => {
       }
       return risposta(200, { ok: true, io, altri, rimandati });
     }
+    if (corpo.azione === "mail") {
+      const r = await mandaMail(db, auth, schema, corpo);
+      return risposta(200, { ok: true, ...r });
+    }
     if (corpo.azione === "scollega") {
       try {   // il calendario «CRM Citiculture» se ne va con il collegamento (se Microsoft lo permette ancora)
         const { data: c } = await db.from("collegamento_microsoft").select("calendario_crm").eq("auth_id", auth).maybeSingle();
@@ -350,4 +363,50 @@ Deno.serve(async (req: Request) => {
     return risposta(e instanceof Avviso ? 409 : 400, { errore: msg });
   }
 });
-function corpo_non_evento(e: unknown): boolean { return !(e instanceof Avviso && /titolo|inizio/.test(String((e as Error).message))); }   // un modulo compilato male non è un errore del collegamento
+function corpo_non_evento(e: unknown): boolean { return !(e instanceof AvvisoModulo) && !(e instanceof Avviso && /titolo|inizio|posta/.test(String((e as Error).message))); }   // un modulo compilato male, o il permesso della posta non ancora dato, non sono errori del collegamento (il calendario va)
+
+// 11/12 (voce 76): manda una mail dalla casella di chi è entrato. Controlla tutto prima, poi un solo tentativo verso Microsoft.
+const MAIL_RE = /^[^\s@<>(),;:"\[\]]+@[^\s@<>(),;:"\[\]]+\.[^\s@<>(),;:"\[\]]+$/;
+function destinatari(x: unknown, campo: string): { emailAddress: { address: string; name?: string } }[] {
+  if (x === undefined || x === null) return [];
+  if (!Array.isArray(x)) throw new AvvisoModulo("Destinatari non validi (" + campo + ")");
+  return x.map((d: any) => {
+    const m = String(d?.email || "").trim(), n = String(d?.nome || "").trim().slice(0, 200);
+    if (!MAIL_RE.test(m) || m.length > 254) throw new AvvisoModulo("Indirizzo non valido in " + campo + ": " + (m || "(vuoto)"));
+    return { emailAddress: n ? { address: m, name: n } : { address: m } };
+  });
+}
+async function mandaMail(db: any, auth: string, schema: string, c: any): Promise<{ inviata: string; destinatari: number }> {
+  const a = destinatari(c.a, "A"), cc = destinatari(c.cc, "Cc");
+  if (!a.length) throw new AvvisoModulo("Scrivi almeno un destinatario in A");
+  if (a.length + cc.length > MAIL_DEST_MAX) throw new AvvisoModulo("Troppi destinatari (al massimo " + MAIL_DEST_MAX + ")");
+  const oggetto = String(c.oggetto || "").trim().slice(0, 255), testo = String(c.testo || "");
+  if (testo.length > 200000) throw new AvvisoModulo("Il testo è troppo lungo");
+  const al = Array.isArray(c.allegati) ? c.allegati : [];
+  let peso = 0;
+  const allegati = al.map((x: any) => {
+    const nome = String(x?.nome || "allegato").slice(0, 200), dati = String(x?.dati || "");
+    if (!/^[A-Za-z0-9+/]*={0,2}$/.test(dati)) throw new AvvisoModulo("Allegato non leggibile: " + nome);
+    peso += Math.floor(dati.length * 3 / 4);
+    return { "@odata.type": "#microsoft.graph.fileAttachment", name: nome, contentType: String(x?.tipo || "application/octet-stream").slice(0, 120), contentBytes: dati };
+  });
+  if (peso > MAIL_MAX) throw new AvvisoModulo("Allegati troppo pesanti: al massimo 3 MB in tutto");
+  const { data: col } = await db.from("collegamento_microsoft").select("email_microsoft").eq("auth_id", auth).maybeSingle();
+  if (!col) throw new Avviso("Outlook non è collegato: collegalo dal menu della sigla");
+  if (schema !== "public") {   // nelle prove la mail va solo a chi prova: mai a clienti veri da dati di prova
+    const mio = String(col.email_microsoft || "").toLowerCase();
+    const altri = a.concat(cc).filter((d) => d.emailAddress.address.toLowerCase() !== mio);
+    if (!mio || altri.length) throw new AvvisoModulo("Nelle prove (" + schema + ") la mail può andare solo al tuo indirizzo Outlook");
+  }
+  const at = await accessToken(db, auth, PERMESSI_POSTA);
+  const msg: Record<string, unknown> = { subject: oggetto, body: { contentType: "Text", content: testo }, toRecipients: a };
+  if (cc.length) msg.ccRecipients = cc;
+  if (allegati.length) msg.attachments = allegati;
+  const r = await fetch(G + "/me/sendMail", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, saveToSentItems: true }) });
+  if (r.status === 202) { await r.body?.cancel(); return { inviata: new Date().toISOString(), destinatari: a.length + cc.length }; }
+  const j = await r.json().catch(() => ({}));
+  const m = j?.error?.message || j?.error?.code || ("errore " + r.status);
+  if (r.status === 401 || r.status === 403) throw new Avviso("Outlook non permette di mandare la posta (" + m + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega)");
+  if (r.status === 429) throw new AvvisoModulo("Outlook è occupato: la mail non è partita, riprova fra qualche secondo");
+  throw new AvvisoModulo("La mail non è partita: " + m);
+}

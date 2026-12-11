@@ -11,7 +11,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SCHEMI = ["public", "prova", "collaudo"];
-const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";   // 7/12: anche scrittura (Nuovo evento, calendario «CRM Citiculture»)
+const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite Mail.Send Mail.ReadWrite";   // 7/12: anche scrittura (Nuovo evento, calendario «CRM Citiculture»); 11/12 (voce 76): posta (mandare e, più avanti, bozze)
 
 function chiaveServizio(): string {
   const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
@@ -45,7 +45,7 @@ Deno.serve(async (req: Request) => {
 
   if (q.get("error")) {
     const d = q.get("error_description") || q.get("error") || "";
-    const m = /AADSTS65001|AADSTS90094|admin/i.test(d) ? "Serve il consenso dell'amministratore Microsoft 365 per i permessi del calendario."
+    const m = /AADSTS65001|AADSTS90094|admin/i.test(d) ? "Serve il consenso dell'amministratore Microsoft 365 per i permessi chiesti (calendario e posta)."
       : q.get("error") === "access_denied" ? "Accesso a Microsoft annullato." : "Microsoft ha risposto: " + d.split("\n")[0];
     return torna(b.ritorno, "errore", m);
   }

@@ -582,7 +582,9 @@ pdlg.addEventListener("close", modAgg);
    La colonna si apre da sola quando nel modulo (nuova azione o modifica) il tipo è Email in uscita; la X la chiude, «Scrivi la mail» la riapre.
    Oggetto e Testo della colonna sono quelli dell'azione (i campi del modulo si nascondono e restano aggiornati: il salvataggio non cambia).
    A e Cc partono dalle email dei contatti scelti; non si salvano ancora. Per ora funzionano solo i campi e la scelta degli allegati:
-   Invia, Programma invio, Salva bozza e Gestisci firme non fanno ancora nulla (invio con Outlook da costruire: LISTA_LAVORI_CRM.md voce 76). */
+   Programma invio, Salva bozza e Gestisci firme non fanno ancora nulla (LISTA_LAVORI_CRM.md voce 76).
+   11/12 (Paolo: «rendiamola intanto capace di inviare»): Invia manda la mail dalla casella Outlook di chi è entrato (CRM_OUTLOOK.mandaMail,
+   funzione ms-collega, solo online) con A, Cc, oggetto, testo e allegati (al massimo 3 MB); partita la mail, l'azione si salva COMPLETATA, adesso. */
 Object.assign(ICONS, {
   send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
   clip: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/>',
@@ -597,13 +599,13 @@ mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b
   '<label class="azm-r"><span>Cc</span><input type="text" id="azMCc" autocomplete="off" spellcheck="false"></label>' +
   '<label class="azm-r"><span>Oggetto</span><input type="text" id="azMO" autocomplete="off"></label>' +
   '<textarea id="azMT" aria-label="Testo della mail" placeholder="Scrivi la mail…"></textarea>' +
-  '<div class="azm-firma" id="azMFi">Nessuna firma. La aggiungerai con «Gestisci firme».</div><div class="azm-all" id="azMAll" hidden></div></div>' +
+  '<div class="azm-firma" id="azMFi">Nessuna firma. La aggiungerai con «Gestisci firme».</div><div class="azm-all" id="azMAll" hidden></div></div><p class="azm-err" id="azMErr" role="alert" hidden></p>' +
   '<div class="azm-f"><input type="file" id="azMFile" multiple hidden><div class="azm-fr">' +
   '<button type="button" id="azMClip" title="Allega file">' + icon("clip", "ic") + "<span>Allegati</span></button>" +
   '<button type="button" id="azMFirme"' + NON_ATT + ">" + icon("firma", "ic") + "<span>Gestisci firme</span></button></div>" +
   '<div class="azm-fr"><button type="button" id="azMBozza"' + NON_ATT + ">" + icon("save", "ic") + "<span>Salva bozza</span></button>" +
   '<button type="button" id="azMProg"' + NON_ATT + ">" + icon("clock", "ic") + "<span>Programma invio</span></button>" +
-  '<button type="button" class="primary" id="azMInvia"' + NON_ATT + ">" + icon("send", "ic") + "<span>Invia</span></button></div></div>";
+  '<button type="button" class="primary" id="azMInvia" title="Manda la mail dalla tua casella Outlook">' + icon("send", "ic") + "<span>Invia</span></button></div></div>";
 function emailDi(k) { return window.CRM_ANAG && CRM_ANAG.email ? CRM_ANAG.email(k) : ""; }
 function nomeCt(k) { return window.CRM_ANAG && CRM_ANAG.nome ? CRM_ANAG.nome("ct", k) : k; }
 function mailVuole() { if (!inModulo() || PN.evt) return false; var t = $('#azPL [data-f="tipo"]'), d = $('#azPL [data-f="dir"]'); return !!t && t.value === "email" && (!d || d.value !== "in"); }
@@ -643,8 +645,42 @@ mcol.addEventListener("click", function (e) {
   if (e.target.closest("#azMX")) { PM.chiusa = true; posta(); var b = $("#azMApri"); if (b) b.focus(); return; }
   if (e.target.closest("#azMClip")) { $("#azMFile").click(); return; }   // Esplora risorse
   var tg = e.target.closest("[data-mtoglie]"); if (tg) { PM.all.splice(+tg.dataset.mtoglie, 1); mostraAll(); return; }
-  if (e.target.closest("[data-mna]")) return;   // Invia, Programma invio, Salva bozza, Gestisci firme: non ancora attivi
+  if (e.target.closest("#azMInvia")) { invia(); return; }
+  if (e.target.closest("[data-mna]")) return;   // Programma invio, Salva bozza, Gestisci firme: non ancora attivi
 });
+/* «Nome <indirizzo>; altro@x.it, …» → [{nome, email}]; gli indirizzi scritti male in «errati» */
+function leggiDest(s) {
+  var l = [], err = [];
+  String(s || "").split(/[;,](?![^<]*>)/).forEach(function (x) { x = x.trim(); if (!x) return; var m = /^(.*)<\s*([^<>\s]+)\s*>$/.exec(x), nome = m ? m[1].trim().replace(/^"|"$/g, "") : "", em = m ? m[2] : x;
+    if (/^[^\s@<>(),;:"\[\]]+@[^\s@<>(),;:"\[\]]+\.[^\s@<>(),;:"\[\]]+$/.test(em)) l.push({ nome: nome, email: em }); else err.push(x); });
+  return { l: l, err: err };
+}
+function erroreMail(t) { var m = $("#azMErr"); m.textContent = t; m.hidden = !t; if (t) nudge(pdlg); }
+function leggiFile(f) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { var s = String(r.result || ""); ok({ nome: f.name, tipo: f.type || "application/octet-stream", dati: s.slice(s.indexOf(",") + 1) }); }; r.onerror = function () { ko(new Error("non riesco a leggere " + f.name)); }; r.readAsDataURL(f); }); }
+function invia() {
+  if (PM.inviando) return; erroreMail("");
+  var st = window.CRM_OUTLOOK && CRM_OUTLOOK.stato ? CRM_OUTLOOK.stato() : null;
+  if (!window.CRM_OUTLOOK || !CRM_OUTLOOK.mandaMail) { erroreMail("La mail si manda solo dalla versione online del CRM, con Outlook collegato."); return; }
+  if (!st || !st.collegato) { erroreMail("Outlook non è collegato: collegalo dal menu della sigla."); return; }
+  if (roA(PN.a ? PN.a.deal : PN.deal)) { toast(MSG_ROA); return; }
+  var v = valori(); if (!(PN.a ? PN.a.deal : v.deal || PN.deal)) { erroreMail("Scegli il deal: la mail resta registrata come azione del deal."); return; }
+  var A = leggiDest($("#azMA").value), C = leggiDest($("#azMCc").value);
+  if (A.err.length || C.err.length) { erroreMail("Indirizzo non valido: " + A.err.concat(C.err).join(", ")); return; }
+  if (!A.l.length) { erroreMail("Scrivi almeno un destinatario in A."); return; }
+  if (!$("#azMO").value.trim()) { erroreMail("Scrivi l'oggetto."); return; }
+  var peso = PM.all.reduce(function (s, f) { return s + f.size; }, 0); if (peso > 3 * 1048576) { erroreMail("Allegati troppo pesanti: al massimo 3 MB in tutto."); return; }
+  var bt = $("#azMInvia"), sp = bt.querySelector("span"); PM.inviando = true; bt.disabled = true; sp.textContent = "Invio\u2026";
+  var fine = function () { PM.inviando = false; bt.disabled = false; sp.textContent = "Invia"; };
+  Promise.all(PM.all.map(leggiFile)).then(function (al) {
+    return CRM_OUTLOOK.mandaMail({ a: A.l, cc: C.l, oggetto: $("#azMO").value.trim(), testo: $("#azMT").value, allegati: al });
+  }).then(function () {
+    fine(); PM.all = []; mostraAll();
+    var q = $('#azPL [data-f="quando"]'), es = $('#azPL [data-f="esec"]'), ck = $('#azPL [data-fchk="esec"]');   // partita: l'azione è COMPLETATA, adesso
+    if (q) q.value = toLoc(adesso()); if (es) es.value = "fatta"; if (ck) ck.checked = true; PN.esT = true;
+    var ok; CFOK = FATTAOK = true; try { ok = salvaForm(true); } finally { CFOK = FATTAOK = false; }
+    toast(ok === false || !$("#azErr").hidden ? "Mail inviata da Outlook, ma l\u2019azione non \u00e8 salvata: controlla il modulo e salva" : "Mail inviata da Outlook e registrata nel deal");
+  }).catch(function (e) { fine(); erroreMail("La mail non \u00e8 partita. " + (e && e.message ? e.message : e)); });
+}
 $("#azPL").addEventListener("click", function (e) { if (e.target.closest("#azMApri")) { PM.chiusa = false; posta(); } });
 pdlg.addEventListener("close", function () { posta(); });
 document.addEventListener("click", function (e) {   // clic fuori dal modulo aperto: scarta o avvisa (solo clic veri, non quelli di prova)

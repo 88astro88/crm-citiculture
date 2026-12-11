@@ -41,9 +41,11 @@ with sync_playwright() as p:
         pg.fill("#azMO", "Oggetto di prova"); pg.fill("#azMT", "Testo della mail di prova")
         chk("12 Oggetto e Testo finiscono nell'azione" + T, pg.input_value("#azPL [data-f=oggetto]") == "Oggetto di prova" and pg.input_value("#azPL [data-f=testo]") == "Testo della mail di prova")
         n0 = len(pg.evaluate("CRM_AZ.perDeal(%s)" % J(d)))
-        for k in ("#azMInvia", "#azMProg", "#azMBozza", "#azMFirme"): pg.click(k)
+        for k in ("#azMProg", "#azMBozza", "#azMFirme"): pg.click(k)
         pg.wait_for_timeout(200)
-        chk("13 Invia, Programma invio, Salva bozza, Gestisci firme non fanno ancora nulla" + T, len(pg.evaluate("CRM_AZ.perDeal(%s)" % J(d))) == n0 and pg.is_visible("#azM") and not pg.is_visible("#azRetro"))
+        chk("13 Programma invio, Salva bozza, Gestisci firme non fanno ancora nulla" + T, len(pg.evaluate("CRM_AZ.perDeal(%s)" % J(d))) == n0 and pg.is_visible("#azM") and not pg.is_visible("#azRetro") and not pg.is_visible("#azMErr"))
+        pg.click("#azMInvia"); pg.wait_for_timeout(200)
+        chk("13b offline Invia non manda nulla e lo dice" + T, len(pg.evaluate("CRM_AZ.perDeal(%s)" % J(d))) == n0 and pg.is_visible("#azMErr") and "versione online" in pg.inner_text("#azMErr"))
         f1 = os.path.join(root, "verifica", "posta_allegato.txt"); open(f1, "w", encoding="utf-8").write("prova")
         pg.set_input_files("#azMFile", [f1]); pg.wait_for_timeout(100)
         chk("14 Allegati: il file scelto compare" + T, "posta_allegato.txt" in pg.inner_text("#azMAll"))
@@ -57,10 +59,20 @@ with sync_playwright() as p:
         pg.click("#azPL [data-dirsw=in]"); pg.wait_for_timeout(500)
         chk("18 Email in entrata: niente colonna" + T, not pg.is_visible("#azM"))
         pg.click("#azPL [data-dirsw=out]"); pg.wait_for_timeout(500)
-        pg.evaluate("(function(){var c=document.querySelector('#azPL [data-fchk=esec]'); if(c && c.checked){c.checked=false; c.dispatchEvent(new Event('change',{bubbles:true}));}})()")
-        pg.click("#azSalva"); pg.wait_for_timeout(500)
+        # invio con un Outlook finto (la pagina offline non ha outlook.js): prima un errore di Outlook, poi l'invio riuscito
+        pg.evaluate("""window.CRM_OUTLOOK={stato:function(){return {collegato:true,email:'io@prova.it'}},mandaMail:function(o){window._mail=o;window._nm=(window._nm||0)+1;
+          return window._ko?Promise.reject(new Error('Outlook dice no')):Promise.resolve({ok:true,inviata:new Date().toISOString()})}}; window._ko=true""")
+        pg.fill("#azMA", "Mario <mario@esempio.it>; sbagliato@"); pg.click("#azMInvia"); pg.wait_for_timeout(200)
+        chk("22 indirizzo scritto male: non parte e lo dice" + T, pg.evaluate("!window._nm") and "sbagliato@" in pg.inner_text("#azMErr"))
+        pg.fill("#azMA", "Mario Bianchi <mario@esempio.it>; anna@esempio.it"); pg.fill("#azMCc", "capo@esempio.it")
+        pg.set_input_files("#azMFile", [f1]); pg.click("#azMInvia"); pg.wait_for_timeout(400)
+        chk("23 Outlook rifiuta: «La mail non è partita», azione non salvata, modulo aperto" + T, "non è partita" in pg.inner_text("#azMErr") and "Outlook dice no" in pg.inner_text("#azMErr") and len(pg.evaluate("CRM_AZ.perDeal(%s)" % J(d))) == n0 and pg.is_visible("#azM"))
+        pg.evaluate("window._ko=false"); pg.click("#azMInvia"); pg.wait_for_timeout(600)
+        M = pg.evaluate("window._mail")
+        chk("24 a Outlook vanno A, Cc, oggetto, testo e allegati" + T, [x["email"] for x in M["a"]] == ["mario@esempio.it", "anna@esempio.it"] and M["a"][0]["nome"] == "Mario Bianchi" and [x["email"] for x in M["cc"]] == ["capo@esempio.it"] and M["oggetto"] == "Oggetto di prova" and M["testo"] == "Testo della mail di prova" and len(M["allegati"]) == 1 and M["allegati"][0]["nome"] == "posta_allegato.txt" and M["allegati"][0]["dati"] == "cHJvdmE=")
         N = [a for a in pg.evaluate("CRM_AZ.perDeal(%s)" % J(d)) if a.get("testo") == "Testo della mail di prova"]
-        chk("19 salvata: Email in uscita con oggetto e testo della colonna" + T, len(N) == 1 and N[0].get("tipo") == "email" and N[0].get("oggetto") == "Oggetto di prova")
+        chk("19 inviata: Email in uscita COMPLETATA, adesso, con oggetto e testo della colonna" + T, len(N) == 1 and N[0].get("tipo") == "email" and N[0].get("oggetto") == "Oggetto di prova" and N[0].get("esec") == "fatta" and N[0].get("quando", "")[:10] == pg.evaluate("new Date().toISOString().slice(0,10)"))
+        chk("19b una sola mail partita" + T, pg.evaluate("window._nm") == 2)
         chk("20 salvata, la colonna si chiude" + T, not pg.is_visible("#azM"))
         if N:
             pg.evaluate("document.querySelectorAll('dialog[open]').forEach(function(x){x.close()})"); pg.evaluate("CRM_AZ.apri(%s)" % J(N[0]["id"])) if pg.evaluate("typeof CRM_AZ.apri==='function'") else None

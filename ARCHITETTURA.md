@@ -453,6 +453,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `nuovoEvento(o)` | Apre il pannello azione sul modulo dell'evento (`o.quando` per la data di partenza). |
 | `modulo(quando)`, `monta(radice)` | HTML del modulo dell'evento e aggancio dei suoi controlli (per `azioni.js`). |
 | `puoScrivere()` | Vero se Outlook è collegato e non si è in «Vedi come». |
+| `mandaMail(o)` | Manda una mail dalla casella Outlook di chi è entrato (`ms-collega`, azione `mail`; `o` = `{a, cc, oggetto, testo, allegati}`). La usa «Invia» della colonna della mail (`azioni.js`, `invia()`). |
 
 ## 6. Eventi
 

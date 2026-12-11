@@ -5,6 +5,7 @@ root = sys.argv[1]; ERR = []; OK = []
 def chk(n, v): OK.append((n, bool(v)))
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1700, "height": 900})
+    sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import _prove_email; _prove_email.aggancia(pg)   # 11/12: nuova azione senza tipo (Email scelta dalla prova)
     pg.on("pageerror", lambda e: ERR.append(str(e)))
     pg.goto("file://" + root + "/CRM.html?utente=PA"); pg.wait_for_timeout(800)
     pg.click("#rAzioni"); pg.click("#bAz2A"); pg.wait_for_timeout(300)
@@ -42,7 +43,7 @@ with sync_playwright() as p:
     nuova(False); pg.keyboard.press("Escape"); pg.wait_for_timeout(200)
     chk("10 pulito + Esc: chiude subito", "azP" not in aperti())
     # 4 riportare il valore di prima = pulito
-    nuova(False); pg.fill("#azPL [data-f=testo]", "abc"); pg.fill("#azPL [data-f=testo]", ""); fuori()
+    nuova(False); pg.locator("#azPL [data-f=testo]").fill("abc"); pg.locator("#azPL [data-f=testo]").fill(""); fuori()   # 11/12: senza l'aggancio di _prove_email (scegliere Email è già una modifica)
     chk("11 modificato e rimesso com'era: pulito, chiude senza avviso", "azP" not in aperti())
     # 4b relazioni: spuntare/togliere un contatto conta come modifica
     nuova(False); c0 = pg.evaluate("(function(){var c=document.querySelector('#azPL [data-ctc]');return c?[c.value,c.checked]:null})()")

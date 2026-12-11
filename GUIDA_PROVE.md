@@ -6,7 +6,7 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 58 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 59 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
 | **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 17 |
 
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 58 prove offline
+## 4. Le 59 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -186,6 +186,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `26nov` | A | Righe dell'Agenda senza pulsanti; interruttore «solo da gestire» spento; ricevuta già completata. Legge anche i deal con etichetta DEAL FERMO / DEAL SCADUTO. |
 | `outlook` | F | Calendario Outlook (`outlook.js`, caricato a mano con un `CRM_DB` finto, senza rete): selettore «Solo task / Tutti gli impegni / Solo il mio calendario» (di partenza «Solo task», senza eventi; la scelta resta; «Solo il mio calendario» in Mese e Settimana: appuntamenti sì, azioni no; barra su una riga da 1100 a 1920 px, scritte lunghe a 1920), eventi in Settimana nella fascia giusta, tutto il giorno in «Senza orario», 23:00 non in «Senza orario», privato senza titolo, conteggio invariato, niente pannello al clic (si apre Outlook sul web), Mese sì, Agenda no (niente selettore; pulsante «Agenda task» con il fulmine), chiamate all'avvio, voce del menu della sigla, «Aggiorna ora», scollega (niente selettore). Dal 7/12: clic su un evento → menu «Salva come azione» / «Apri in Outlook»; «Salva come azione» da un evento futuro (DA FARE) e passato (COMPLETATA alla data dell'evento), evento non più doppio; «+ Evento»; nel pannello «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; modulo dell'evento nel pannello (nessuna finestra sopra, stessa larghezza), senza promemoria, chiamata `evento`; «+ Evento» apre il pannello «Nuovo evento» sul modulo, «Annulla» lo chiude; avviso solo dall'Agenda task; chiamata `task` dopo i salvataggi di azioni. Dal 8/12: tasto destro sull'evento (stesso menu); pulsante aperto pieno e l'altro spento; nel modulo dell'evento niente frase, spunta «Collega a Deal», ricerca con risultati «Titolo (Pipeline)», `nota` «Deal: …» e chiave `crm_outlook_deal`; nel modulo dell'azione ricerca del deal scrivendo, «Nessun deal trovato», Esc chiude solo l'elenco. Le prove che sceglievano il deal dalla tendina usano `CRM_AZ.scegliDeal`. |
 | `outlook_calendari` | F | Pannello «Calendari» (`outlook.js` con un `CRM_DB` finto, migrazione 020): in cima al menu laterale in Settimana; righe (principale, propri accesi, «CRM Citiculture» spento e bloccato col lucchetto, sparito; non gli spenti né i condivisi); spunta dell'account a tre stati; eventi solo dei calendari accesi; colore sull'evento (barra di 3 px); «anche in»; pallini verde e rosso; «Mostra nascosti»; accendere (salva, mostra, rilegge Outlook) e spegnere; tavolozza senza toccare la spunta; colore salvato e usato; gruppo chiuso; «Calendari» e «Filtri» a fisarmonica (di partenza «Filtri»), in una cornice grigio chiaro (anche i Filtri dell'Agenda task), con l'apertura che scorre; account rinominato con doppio clic o matita (vuoto = indirizzo); avviso con «Solo task»; niente pannello in Agenda task. |
+| `posta` | F | Nuova azione senza tipo («Scegli il tipo.» al salvataggio); con Email in uscita il pannello si allarga con l'animazione (anche con «riduci movimento») e a destra compare la colonna della mail; Oggetto e Descrizione del modulo nascosti; pulsanti in basso a destra (Allegati, Gestisci firme, Salva bozza, Programma invio, Invia); A con le email dei contatti; Oggetto e Testo salvati nell'azione; Invia & co. senza effetto; allegato scelto e tolto; X e «Scrivi la mail»; in entrata e in visualizzazione niente colonna. Immagini `strumenti/shot/posta_<tema>.png`. (2 temi) |
 
 ### 4.7 Contatti e aziende (1)
 
@@ -207,6 +208,8 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `temi` | A | Tema di partenza uguale a quello del sistema; quattro temi (Chiaro, Sabbia, Salvia, Scuro) applicati; scelta ricordata; pulsanti dentro la colonna. |
 | `livelli` | F | Livelli e primo piano delle finestre: davanti il livello più alto, a parità l'ultima aperta; bordo ed Esc seguono la stessa regola; nessun residuo a finestre chiuse. |
 
+**Nuova azione senza tipo (11/12).** Le prove che aprono una nuova azione e davano per scontato «Email» chiamano `strumenti/_prove_email.py` (`aggancia(pg)`): dopo «Aggiungi azione», prima di scrivere nel modulo e di salvare sceglie Email dal menu dei tipi, se nessun tipo è scelto, e chiude la colonna della mail.
+
 ## 5. Quali prove lanciare dopo una modifica
 
 | Parte toccata | Prove offline | Prove online |
@@ -225,7 +228,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 58 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 59 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 

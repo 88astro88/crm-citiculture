@@ -30,7 +30,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `utenti.js` | Chi usa il CRM: persone, permessi, visibilità e modificabilità dei deal, registro, cestino, accesso offline con password, menu della sigla e delle Impostazioni, finestre Accesso, Persone e accessi, Registro, Cestino. Espone `CRM_UT`. |
 | `crm.js` | Area Deal: pipeline e stati, filtri, viste Elenco, Pipeline e Bacheca, scheda del deal, chiusure, avvisi, Sposta/Duplica, gestione di pipeline e categorie. Espone `CRM_API`. |
 | `anag.js` | Aree Contatti e Aziende: schede ricavate dai nomi scritti nei deal più le modifiche, legami azienda–contatto. Espone `CRM_ANAG`. |
-| `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
+| `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, colonna della mail del pannello azione (`posta()`, elemento `#azM`), sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni. Espone `CRM_DS`. |
 | `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
@@ -348,7 +348,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `tipi` | Il catalogo dei tipi. |
 | `stato()` | I dati salvati (`ST`). |
 
-### 5.3 `CRM_ANAG` (`anag.js`, 22 voci)
+### 5.3 `CRM_ANAG` (`anag.js`, 23 voci)
 
 | Voce | Cosa fa |
 |---|---|
@@ -366,6 +366,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `lega(a, c, sì)` | Scrive un legame a mano (sì) o lo toglie (no). |
 | `creaAzienda({…})`, `creaContatto({…})` | Creazione al volo con i soli campi essenziali. |
 | `perEmail(m)` | Il contatto (chiave) che ha quell'email tra i recapiti, o vuoto. |
+| `email(k)` | L'indirizzo a cui scrivere al contatto `k`: prima un'«email» (la principale se c'è), poi l'«email generica»; vuoto se non ne ha. Lo usa la colonna della mail del pannello azione. |
 
 ### 5.4 `CRM_UT` (`utenti.js`, 35 voci)
 
@@ -682,17 +683,17 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | File | Righe |
 |---|---|
 | `crm.js` | 1811 |
-| `azioni.js` | 1190 |
+| `azioni.js` | 1262 |
 | `db.js` | 776 |
 | `utenti.js` | 515 |
-| `anag.js` | 414 |
+| `anag.js` | 416 |
 | `accessi.js` | 361 |
 | `dasistemare.js` | 109 |
 | `outlook.js` | 332 |
 | `stile/stile-paolo.js` | 293 |
 | `config.js` | 13 |
 | `crm_dati.js` | 1 |
-| `crm.css` | 1140 |
+| `crm.css` | 1191 |
 | `stile/stile-paolo.css` | 433 |
 | `crm-colori.css` | 39 |
 | `CRM.html` | 225 |

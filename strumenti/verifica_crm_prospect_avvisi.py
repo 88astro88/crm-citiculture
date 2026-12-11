@@ -4,6 +4,7 @@ from playwright.sync_api import sync_playwright
 root = sys.argv[1]; R = {}; ERR = []
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1500, "height": 900})
+    sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import _prove_email; _prove_email.aggancia(pg)   # 11/12: nuova azione senza tipo (Email scelta dalla prova)
     _c0 = pg.click   # il default di una nuova azione è «da fare»: salvando dal modulo si segna «Fatta» e si conferma l'avviso
     def _cf(sel, **k):
         if sel == "#azSalva":

@@ -6,6 +6,7 @@ def chk(n, v): OK.append((n, bool(v)))
 J = json.dumps
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1500, "height": 900})
+    sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import _prove_email; _prove_email.aggancia(pg)   # 11/12: nuova azione senza tipo (Email scelta dalla prova)
     pg.on("pageerror", lambda e: ERR.append(str(e))); pg.on("console", lambda m: ERR.append(m.text) if m.type == "error" else None)
     pg.goto("file://" + root + "/CRM.html?utente=PA"); pg.wait_for_timeout(900)
     # 1 schema
@@ -48,7 +49,7 @@ with sync_playwright() as p:
     apri_nuova("evento"); chk("14 evento: Attivati", sel() == "Attivati")
     # 4 salvataggio programmato (data futura) + annullamento
     apri_nuova("email", "out"); pg.fill('#azPL [data-f=testo]', "Prima mail programmata")
-    pg.evaluate("(function(){var q=document.querySelector('#azPL [data-f=quando]'); q.value='2026-12-10T10:00'; q.dispatchEvent(new Event('input',{bubbles:true}))})()"); pg.wait_for_timeout(200)
+    pg.evaluate("(function(){var q=document.querySelector('#azPL [data-f=quando]'); q.value=new Date(Date.now()+30*864e5).toISOString().slice(0,10)+'T10:00';   /* 11/12: data futura calcolata (prima fissa al 10/12/2026, ormai passata) */ q.dispatchEvent(new Event('input',{bubbles:true}))})()"); pg.wait_for_timeout(200)
     pg.click("#azSalva"); pg.wait_for_timeout(600)
     stt = lambda: pg.evaluate("CRM_API.stato(CRM_API.deals().filter(function(d){return d.id===%s})[0], %s)" % (J(did), J(dpl)))
     chk("15 salvata un'email programmata: il deal passa in Attivati", stt() == "Attivati")

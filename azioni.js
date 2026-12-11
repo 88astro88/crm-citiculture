@@ -536,7 +536,7 @@ function titolo() {
 }
 function autoEs(q) { return q && q > adesso() ? "pianificata" : "fatta"; }
 function rendiL() {
-  var a = PN.a, r = a ? Object.assign({}, a) : Object.assign(vuota(), { tipo: PN.tipo || "email", dir: PN.dir || "out", deal: PN.deal, quando: PN.qpre || adesso(), esec: PN.espre || "", testo: PN.tpre || "" });
+  var a = PN.a, r = a ? Object.assign({}, a) : Object.assign(vuota(), { tipo: PN.tipo || "", dir: PN.dir || "out", deal: PN.deal, quando: PN.qpre || adesso(), esec: PN.espre || "", testo: PN.tpre || "" });   // 11/12 (Paolo): una nuova azione parte senza tipo (prima: Email)
   if (!a && PN.tipo && !comm(T[PN.tipo])) r.dir = "";
   if (a && PN.rimanda) { r.esec = "pianificata"; r.quando = r.quando ? plus(r.quando.slice(0, 10), 1) + " " + (r.quando.slice(11, 16) && r.quando.slice(11, 16) !== "00:00" ? r.quando.slice(11, 16) : "09:00") : plus(oggi(), 1) + " 09:00"; }
   var d = deal(PN.deal), u = API.utenti().map(function (x) { return x.nome; }), cur = ""; if (!PN.ctm) ctInit(r);
@@ -577,6 +577,76 @@ function chiudiPannello() {   // X, Esc, clic fuori: se nel modulo c'è qualcosa
 }
 pdlg.tryClose = chiudiPannello;
 pdlg.addEventListener("close", modAgg);
+/* ---- 11/12 (Paolo): SCRIVERE LA MAIL DAL CRM. «Se uno decide di scrivere un'email, con un'animazione il pannello si allarga e compare la colonna
+   a destra con tutti gli elementi per l'invio; in basso a destra invio, programma invio, salva bozza, allegati (apre Esplora risorse), gestisci firme».
+   La colonna si apre da sola quando nel modulo (nuova azione o modifica) il tipo è Email in uscita; la X la chiude, «Scrivi la mail» la riapre.
+   Oggetto e Testo della colonna sono quelli dell'azione (i campi del modulo si nascondono e restano aggiornati: il salvataggio non cambia).
+   A e Cc partono dalle email dei contatti scelti; non si salvano ancora. Per ora funzionano solo i campi e la scelta degli allegati:
+   Invia, Programma invio, Salva bozza e Gestisci firme non fanno ancora nulla (invio con Outlook da costruire: LISTA_LAVORI_CRM.md voce 75). */
+Object.assign(ICONS, {
+  send: '<path d="M22 2L11 13"/><path d="M22 2l-7 20-4-9-9-4 20-7z"/>',
+  clip: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l7.9-7.9"/>',
+  firma: '<path d="M3 17c2.5 0 3.5-7 6-7s1 7 3.5 7 2.5-4 4-4 1.5 2.5 3 2.5h1.5"/><path d="M3 21h18"/>'
+});
+var PM = { pn: null, chiusa: false, aMan: false, all: [] }, mcol = document.createElement("aside");
+mcol.id = "azM"; mcol.setAttribute("aria-label", "Scrivi la mail"); pdlg.appendChild(mcol);
+var NON_ATT = ' title="Non ancora attivo" data-mna';
+mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b><span class="spacer"></span><button type="button" class="icon" id="azMX" title="Chiudi la mail (l’azione resta)" aria-label="Chiudi la mail">' + icon("x") + "</button></div>" +
+  '<div class="azm-b"><div class="azm-r"><span>Da</span><b id="azMDa"></b></div>' +
+  '<label class="azm-r"><span>A</span><input type="text" id="azMA" autocomplete="off" spellcheck="false"></label><p class="azm-av" id="azMAv" hidden></p>' +
+  '<label class="azm-r"><span>Cc</span><input type="text" id="azMCc" autocomplete="off" spellcheck="false"></label>' +
+  '<label class="azm-r"><span>Oggetto</span><input type="text" id="azMO" autocomplete="off"></label>' +
+  '<textarea id="azMT" aria-label="Testo della mail" placeholder="Scrivi la mail…"></textarea>' +
+  '<div class="azm-firma" id="azMFi">Nessuna firma. La aggiungerai con «Gestisci firme».</div><div class="azm-all" id="azMAll" hidden></div></div>' +
+  '<div class="azm-f"><input type="file" id="azMFile" multiple hidden><div class="azm-fr">' +
+  '<button type="button" id="azMClip" title="Allega file">' + icon("clip", "ic") + "<span>Allegati</span></button>" +
+  '<button type="button" id="azMFirme"' + NON_ATT + ">" + icon("firma", "ic") + "<span>Gestisci firme</span></button></div>" +
+  '<div class="azm-fr"><button type="button" id="azMBozza"' + NON_ATT + ">" + icon("save", "ic") + "<span>Salva bozza</span></button>" +
+  '<button type="button" id="azMProg"' + NON_ATT + ">" + icon("clock", "ic") + "<span>Programma invio</span></button>" +
+  '<button type="button" class="primary" id="azMInvia"' + NON_ATT + ">" + icon("send", "ic") + "<span>Invia</span></button></div></div>";
+function emailDi(k) { return window.CRM_ANAG && CRM_ANAG.email ? CRM_ANAG.email(k) : ""; }
+function nomeCt(k) { return window.CRM_ANAG && CRM_ANAG.nome ? CRM_ANAG.nome("ct", k) : k; }
+function mailVuole() { if (!inModulo() || PN.evt) return false; var t = $('#azPL [data-f="tipo"]'), d = $('#azPL [data-f="dir"]'); return !!t && t.value === "email" && (!d || d.value !== "in"); }
+function posta() {
+  if (!PM || !mcol) return;
+  if (PM.pn !== PN) { PM.pn = PN; PM.chiusa = false; PM.aMan = false; PM.all = []; $("#azMA").value = $("#azMCc").value = ""; mostraAll(); }
+  var vuole = mailVuole(), on = vuole && !PM.chiusa, era = pdlg.classList.contains("azp-mail");
+  var ap = $("#azMApri"), tp = $("#azPL .az-tp");   // chiusa con la X: nel modulo resta il pulsante per riaprirla
+  if (vuole && PM.chiusa && tp) { if (!ap) { ap = document.createElement("button"); ap.type = "button"; ap.id = "azMApri"; ap.className = "az-mapri"; ap.innerHTML = icon("mail", "ic") + "<span>Scrivi la mail</span>"; } if (ap.previousElementSibling !== tp) tp.after(ap); }
+  else if (ap) ap.remove();
+  if (on !== era) {
+    pdlg.classList.add("azm-t"); clearTimeout(PM.tm); pdlg.classList.toggle("azp-mail", on);
+    PM.tm = setTimeout(function () { pdlg.classList.remove("azm-t"); if (!pdlg.classList.contains("center") && pdlg.open) { var rc = pdlg.getBoundingClientRect(); if (rc.right > innerWidth - 8) pdlg.style.left = Math.max(8, innerWidth - rc.width - 8) + "px"; } }, 420);   // trascinata verso destra: rientra nello schermo
+  }
+  if (!on) return;
+  var dentro = mcol.contains(document.activeElement), o = $('#azPL [data-f="oggetto"]'), t = $('#azPL [data-f="testo"]');
+  if (!dentro || !era) { if (o) $("#azMO").value = o.value; if (t) $("#azMT").value = t.value; }
+  var st = window.CRM_OUTLOOK && CRM_OUTLOOK.stato ? CRM_OUTLOOK.stato() : null;
+  $("#azMDa").textContent = st && st.collegato && st.email ? st.email : window.CRM_OUTLOOK ? "Outlook non collegato: collegalo dal menu della sigla" : "La tua casella Outlook (solo nella versione online)";
+  if (!PM.aMan) { var ks = (PN.ctm === "new" ? [] : PN.cts || []), con = [], senza = [];
+    ks.forEach(function (k) { var m = emailDi(k); if (m) con.push(nomeCt(k) + " <" + m + ">"); else senza.push(nomeCt(k)); });
+    $("#azMA").value = con.join("; "); var av = $("#azMAv"); av.hidden = !senza.length; av.textContent = senza.length ? "Senza email: " + senza.join(", ") : ""; }
+  if (!era && !dentro) setTimeout(function () { var f = $("#azMA").value ? $("#azMT") : $("#azMA"); if (pdlg.classList.contains("azp-mail") && !$("#azPL").contains(document.activeElement)) try { f.focus({ preventScroll: true }); } catch (e) {} }, 380);
+}
+function mostraAll() {
+  var el = $("#azMAll"); if (!el) return; el.hidden = !PM.all.length;
+  el.innerHTML = PM.all.map(function (f, i) { var kb = f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + " KB" : (f.size / 1048576).toFixed(1).replace(".", ",") + " MB";
+    return '<span class="azm-a">' + icon("clip", "ic sm") + "<span>" + esc(f.name) + "</span><small>" + kb + '</small><button type="button" class="icon" data-mtoglie="' + i + '" aria-label="Togli ' + esc(f.name) + '">' + icon("x", "ic sm") + "</button></span>"; }).join("");
+}
+mcol.addEventListener("input", function (e) {
+  var id = e.target.id, f = id === "azMO" ? $('#azPL [data-f="oggetto"]') : id === "azMT" ? $('#azPL [data-f="testo"]') : null;
+  if (f) { f.value = e.target.value; return; }   // il modulo resta il dato dell'azione: salvataggio e «modifiche non salvate» come prima
+  if (id === "azMA") { PM.aMan = true; $("#azMAv").hidden = true; }
+});
+mcol.addEventListener("change", function (e) { if (e.target.id !== "azMFile") return; [].forEach.call(e.target.files || [], function (f) { PM.all.push(f); }); e.target.value = ""; mostraAll(); });
+mcol.addEventListener("click", function (e) {
+  if (e.target.closest("#azMX")) { PM.chiusa = true; posta(); var b = $("#azMApri"); if (b) b.focus(); return; }
+  if (e.target.closest("#azMClip")) { $("#azMFile").click(); return; }   // Esplora risorse
+  var tg = e.target.closest("[data-mtoglie]"); if (tg) { PM.all.splice(+tg.dataset.mtoglie, 1); mostraAll(); return; }
+  if (e.target.closest("[data-mna]")) return;   // Invia, Programma invio, Salva bozza, Gestisci firme: non ancora attivi
+});
+$("#azPL").addEventListener("click", function (e) { if (e.target.closest("#azMApri")) { PM.chiusa = false; posta(); } });
+pdlg.addEventListener("close", function () { posta(); });
 document.addEventListener("click", function (e) {   // clic fuori dal modulo aperto: scarta o avvisa (solo clic veri, non quelli di prova)
   if (!e.isTrusted || !document.body.classList.contains("az-mod") || !inModulo() || e.target.closest("dialog, #toast, .toast")) return;
   if (window.dialogInCima && window.dialogInCima() !== pdlg) return;
@@ -586,7 +656,7 @@ function applicaVista() {   // azione esistente: si apre in sola visualizzazione
   var p = $("#azPL"), nuovo = PN.a && PN.a.tipo !== "forz", ro = !!(PN.a && PN.vista) && !nuovo; p.classList.toggle("az-ro", ro);
   [].forEach.call(p.querySelectorAll(".az-sw, .az-f, .buttons"), function (x) { x.inert = ro; });
   [].forEach.call(document.querySelectorAll("#azP [data-vm]"), function (b) { var on = (b.dataset.vm === "v") === !!PN.vista; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-  var slot = $("#azPE"); if (slot) slot.hidden = !!PN.vista; $("#azP").classList.toggle("azp-ed", !PN.vista); var sv2 = $("#azSalva2"); if (sv2) sv2.disabled = !!PN.vista; modAgg();
+  var slot = $("#azPE"); if (slot) slot.hidden = !!PN.vista; $("#azP").classList.toggle("azp-ed", !PN.vista); var sv2 = $("#azSalva2"); if (sv2) sv2.disabled = !!PN.vista; modAgg(); posta();
 }
 $("#azP").addEventListener("click", function (e) {
   var ri = e.target.closest("#azRit"); if (ri) { agisci("fatta", ri.dataset.azId); return; }
@@ -629,8 +699,9 @@ function icoT(k, dir) { var t = T[k] || T.nota; return icon(t.ic + (comm(t) ? (d
 function etTipo(t, dir) { var n = t.g === "Altri canali" || t.g === "Incontri" || t.g === "Note" ? t.n : t.g + " · " + t.n; return n; }
 function tipoCtl(k, dir) {
   var t = T[k] || T.nota; if (comm(t) && !dir) dir = "out"; if (!comm(t)) dir = "";
-  return '<div class="az-tp"><span>Tipo di azione</span><input type="hidden" data-f="tipo" value="' + esc(k) + '"><input type="hidden" data-f="dir" value="' + dir + '"><button type="button" class="az-sel" id="azTB" aria-haspopup="listbox" aria-expanded="false"><span class="az-ic" id="azTBi">' + icoT(k, dir) + '</span><span class="az-sn" id="azTBn">' + esc(etTipo(t, dir)) + "</span>" + icon("down", "ic sm") + '</button><div class="az-lst" id="azTL2" role="listbox" hidden></div></div>';
+  return '<div class="az-tp"><span>Tipo di azione</span><input type="hidden" data-f="tipo" value="' + esc(k) + '"><input type="hidden" data-f="dir" value="' + dir + '"><button type="button" class="az-sel' + (k ? "" : " vuoto") + '" id="azTB" aria-haspopup="listbox" aria-expanded="false"><span class="az-ic" id="azTBi">' + (k ? icoT(k, dir) : "") + '</span><span class="az-sn" id="azTBn">' + esc(k ? etTipo(t, dir) : TIPO0) + "</span>" + icon("down", "ic sm") + '</button><div class="az-lst" id="azTL2" role="listbox" hidden></div></div>';
 }
+var TIPO0 = "Scegli il tipo\u2026";   // 11/12: nessun tipo scelto
 function chiudiTipo() { var l = $("#azTL2"); if (l && !l.hidden) { l.hidden = true; $("#azTB").setAttribute("aria-expanded", "false"); } }
 function apriTipo() {
   var l = $("#azTL2"), cur = $('#azPL [data-f="tipo"]').value, g = [], h = "";
@@ -644,7 +715,7 @@ $("#azPL").addEventListener("click", function (e) {
   if (cb) {
     if (cb.dataset.ctm === "new") { if (!PN.deal) { var er = $("#azErr"); er.textContent = "Scegli prima il deal: il nuovo contatto viene collegato a lui."; er.hidden = false; return; }
       apriNuovoContatto({ dealId: PN.deal, consentiNuovaAz: true, ok: function (k) { PN.ctm = "deal"; if (PN.cts.indexOf(k) < 0) PN.cts.push(k); ctRender(); agg(); } }); return; }
-    PN.ctm = cb.dataset.ctm; ctRender(); return; }
+    PN.ctm = cb.dataset.ctm; ctRender(); posta(); return; }
   if (e.target.closest("#azEvt")) { PN.evt = !PN.evt; if (PN.evt) PN.aperto = false; rendiL(); var fe = PN.evt ? $('#olF [name="titolo"]') : $("#azEvt"); if (fe) fe.focus(); return; }   // 7/12: evento semplice in Outlook, nel pannello
   if (e.target.closest("#olAnn")) { fineEvento(); return; }
   if (e.target.closest("#azAdd") && roA(PN.deal)) { toast(MSG_ROA); return; }
@@ -687,18 +758,19 @@ function agg() {
       PN.suffAuto = PN.suff ? "" : nsel ? (recSel ? "Rispondi" : "Follow-up") : "";
       var hh2 = '<span class="az-pl">Gestisce le azioni precedenti</span>' + (multi ? '<div class="az-ps"><span class="az-sum">' + esc(sm) + '</span><button type="button" class="az-pv' + (open ? " on" : "") + '" data-fprecc aria-expanded="' + open + '">Cambia</button></div><div class="az-plist"' + (open ? "" : " hidden") + ">" + rows + "</div>" : rows);
       if (pb.dataset.h !== hh2) { pb.innerHTML = hh2; pb.dataset.h = hh2; } pb.hidden = false; } titolo(); }
-  riempiStato(); var bi = $("#azTBi"); if (bi) { bi.innerHTML = icoT(v.tipo, v.dir); $("#azTBn").textContent = etTipo(t, v.dir); }
-  $("#azTL").textContent = t.solo || t.desc ? "Descrizione (obbligatoria)" : "Descrizione";
+  riempiStato(); var bi = $("#azTBi"); if (bi) { bi.innerHTML = v.tipo ? icoT(v.tipo, v.dir) : ""; $("#azTBn").textContent = v.tipo ? etTipo(t, v.dir) : TIPO0; $("#azTB").classList.toggle("vuoto", !v.tipo); }
+  $("#azTL").textContent = v.tipo && (t.solo || t.desc) ? "Descrizione (obbligatoria)" : "Descrizione";
   $("#azSt").textContent = !q ? "" : futura && v.dir === "in" ? "Un'azione in entrata non può avere una data futura." : v.dir === "in" ? "Sarà registrata come ricevuta «in attesa di risposta»: si chiude con un Follow-up o un Fail." : futura ? "Con questa data sarà programmata: se scade senza essere fatta risulterà in ritardo." : v.esec === "fatta" ? (q.slice(0, 10) < oggi() ? "Data passata: sarà registrata come COMPLETATA e segnata come inserita retroattivamente." : "Sarà registrata come già COMPLETATA.") : (q.slice(0, 10) < oggi() ? "Data passata: sarà una cosa da fare già scaduta (in ritardo)." : "Sarà registrata come da fare.");
+  posta();   // 11/12: colonna della mail
 }
 $("#azPL").addEventListener("input", function (e) { if (e.target.closest("#olF")) return;   /* 7/12: il modulo dell'evento Outlook si gestisce da sé (outlook.js) */ if (e.target.dataset.fchk || e.target.dataset.fprec) return; if (e.target.dataset.f === "esec") PN.esT = true; if (e.target.dataset.f === "ctn") PN.ctn = e.target.value; if (PN.retro || !$("#azRetro").hidden) { PN.retro = false; $("#azRetro").hidden = true; } if (e.target.dataset.f !== "deal") agg(); });
 $("#azPL").addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-fprecc]"); if (!b) return; e.preventDefault(); PN.precOpen = !PN.precOpen; agg(); });
 $("#azPL").addEventListener("change", function (e) { if (e.target.closest("#olF")) return;
   if (e.target.dataset && e.target.dataset.fprec) { PN.precSel = PN.precSel || {}; PN.precSel[e.target.dataset.fprec] = e.target.checked; agg(); return; }
   var ck = e.target.closest && e.target.closest("[data-fchk]"); if (ck) { if (ck.dataset.fchk === "esec") { var hh = $('#azPL [data-f="esec"]'); hh.value = ck.checked ? "fatta" : "pianificata"; PN.esT = true; } agg(); return; }
-  if (e.target.matches("[data-ctc]")) { var v0 = e.target.value, i0 = PN.cts.indexOf(v0); if (e.target.checked && i0 < 0) PN.cts.push(v0); if (!e.target.checked && i0 >= 0) PN.cts.splice(i0, 1); return; }
+  if (e.target.matches("[data-ctc]")) { var v0 = e.target.value, i0 = PN.cts.indexOf(v0); if (e.target.checked && i0 < 0) PN.cts.push(v0); if (!e.target.checked && i0 >= 0) PN.cts.splice(i0, 1); posta(); return; }
   var f = e.target.dataset.f; if (f === "esec") PN.esT = true; if (f === "stato") PN.stSel = { deal: PN.deal, v: e.target.value };
-  if (f === "tipo") { var t = T[e.target.value], d = $('#azPL [data-f="dir"]'); d.value = comm(t) ? PN.dir || "out" : ""; }
+  if (f === "tipo") { var t = T[e.target.value], d = $('#azPL [data-f="dir"]'); d.value = comm(t) ? PN.dir || "out" : ""; var er = $("#azErr"); if (er && /tipo/.test(er.textContent)) er.hidden = true; }   // 11/12: scelto il tipo, l'errore «Scegli il tipo.» sparisce
   if (f === "deal") { PN.deal = e.target.value; PN.ctm = null; PN.esT = false; ctInit({}); ctRender(); var dd = deal(PN.deal), as = $('#azPL [data-f="assegnata"]'); if (dd && as && !as.value) as.value = dd.resp || ""; titolo(); rendiR(); }
   agg();
 });

@@ -25,6 +25,7 @@ FINTO = """(function(){
 })()"""
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1500, "height": 900})
+    sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import _prove_email; _prove_email.aggancia(pg)   # 11/12: nuova azione senza tipo (Email scelta dalla prova)
     pg.on("pageerror", lambda e: ERR.append(str(e)))
     pg.goto("file://" + root + "/CRM.html?utente=PA"); pg.wait_for_timeout(800)
     pg.click("#rAzioni"); pg.click("#bAz2S"); pg.wait_for_timeout(300)

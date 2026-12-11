@@ -1159,3 +1159,33 @@ button.tag.pip.pl-cambia span { color: var(--c-text-3); font-size: .8em; }
 /* 4/12 (Paolo): lo scorrimento orizzontale a due dita sul touchpad non deve mai portare fuori dal CRM («indietro» del browser).
    overscroll-behavior-x: none sulla pagina e su ogni contenitore che scorre: Chrome ed Edge non trasformano più lo scorrimento in navigazione. */
 html, body, * { overscroll-behavior-x: none; }
+
+/* ---- 11/12 (Paolo): colonna della mail nel pannello azione (azioni.js, «SCRIVERE LA MAIL DAL CRM»). Con Email in uscita il pannello si allarga
+   e da destra scorre dentro la colonna. L'animazione resta anche con «riduci movimento» di Windows (la vuole Paolo, è breve: come Calendari/Filtri). */
+#azP { --azm: clamp(400px, 34vw, 540px); }
+#azP.azm-t { transition: width .35s ease, padding-right .35s ease, min-height .35s ease; }
+#azP.azp-b.azp-mail { width: min(calc(980px + var(--azm)), 98vw); padding-right: var(--azm); min-height: min(660px, 94vh); }
+#azP.azp-mail #azPL [data-w="oggetto"], #azP.azp-mail #azPL label:has(> textarea[data-f="testo"]) { display: none !important; }
+#azM { position: absolute; top: 0; right: 0; bottom: 0; width: var(--azm); display: flex; flex-direction: column; background: var(--c-panel); border-left: 1px solid var(--c-line);
+       transform: translateX(100%); opacity: 0; visibility: hidden; transition: transform .35s ease, opacity .3s ease, visibility 0s linear .35s; }
+#azP.azp-mail #azM { transform: none; opacity: 1; visibility: visible; transition: transform .35s ease, opacity .3s ease, visibility 0s; }
+@media (prefers-reduced-motion: reduce) { #azP.azm-t { transition-duration: .35s !important; } #azP #azM { transition-duration: .35s, .3s, 0s !important; } }
+.azm-h { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--c-line); font-size: var(--fs-m); }
+.azm-h .spacer { flex: 1; }
+.azm-b { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: var(--s-2); padding: var(--s-3) var(--s-4); overflow-y: auto; }
+.azm-r { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: var(--s-2); border-bottom: 1px solid var(--c-line); padding-bottom: var(--s-2); }
+.azm-r > span { color: var(--c-text-2); font-size: var(--fs-s); } .azm-r b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.azm-r input { width: 100%; }
+.azm-av { margin: 0; color: var(--c-warn); font-size: var(--fs-s); }
+#azMT { flex: 1; min-height: 200px; resize: none; width: 100%; font: inherit; line-height: 1.5; }
+.azm-firma { color: var(--c-text-2); font-size: var(--fs-s); border-top: 1px dashed var(--c-line-strong); padding-top: var(--s-2); }
+.azm-all { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.azm-a { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 8px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-elev); font-size: var(--fs-s); }
+.azm-a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; } .azm-a small { color: var(--c-text-2); }
+.azm-a .icon { width: 22px; height: 22px; min-width: 0; min-height: 0; padding: 0; }
+.azm-f { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); border-top: 1px solid var(--c-line); }
+.azm-fr { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: var(--s-2); }
+.azm-f button { display: inline-flex; align-items: center; gap: 6px; }
+.azm-f button[data-mna] { opacity: .85; }
+.az-mapri { display: inline-flex; align-items: center; gap: 6px; justify-self: start; width: fit-content; }
+#azTB.vuoto .az-sn { color: var(--c-text-2); font-style: italic; }

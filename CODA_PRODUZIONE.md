@@ -88,6 +88,7 @@ Le schede qui sotto danno lo stato di ogni voce.
 | 36 | **Eliminare il campo Etichetta** (`tag`, «Cerca per: Etichetta», raggruppamento in Bacheca) | Si fa dopo l'ultima importazione da Mokapen, perché fino ad allora l'etichetta dice in quale pipeline va il deal. |
 | D | ~~**Prova `barra_filtri`, controllo 3c** (Mese, barra e giorni in cima scorrendo)~~ | ~~Fallisce già da prima dell'1/12. Da capire se è la prova o il programma.~~ **Risolto il 7/12**: la prova usa una finestra bassa. |
 | 73.5 | **Adattività e mobile** | Capitolo aperto in `ADATTIVITA_E_MOBILE.md`. Al computer la scheda del deal resta nei margini; sul telefono esce. La segnalazione del 3/12 va riprodotta: zoom o scala di Windows? |
+| 75 | **Mail dal CRM con il proprio Outlook** | 11/12, sul ramo `claude/project-thread-14t8qo`: nuova azione senza tipo; con Email in uscita il pannello si allarga e compare la colonna della mail (A, Cc, Oggetto, Testo, allegati; Invia, Programma invio, Salva bozza, Gestisci firme ancora finti). Da fare dopo: invio vero (`Mail.Send`, `Mail.ReadWrite` su Entra, `ms-collega`), bozza, invio programmato, firme, allegati, risposte (`LISTA_LAVORI_CRM.md` voce 75). |
 | — | **Controllo a mano del sito vero** | Dopo le pubblicazioni del 2–4/12 non è mai stato verificato: modello accessi, CHECK DATE, tessere, Team, pipeline nella scheda, Salva nelle schede, touchpad. |
 | — | **Sicurezza e servizio** | Copia notturna del database; Site URL di Supabase; «Password dimenticata» da attivare. *La chiave segreta di Supabase non va revocata: deciso da Paolo il 2/12.* |
 

@@ -79,7 +79,7 @@ Elenco completo, chi ci lavora e dove è finito ogni vecchio documento: **`MAPPA
 
 ## 5. Dopo ogni modifica al programma
 
-1. `node --check` sui file toccati, poi le prove della parte toccata (`GUIDA_PROVE.md` §5); a fine sessione tutte (58 prove offline `strumenti/verifica_crm_*.py`, più le prove online di `strumenti/supabase/`).
+1. `node --check` sui file toccati, poi le prove della parte toccata (`GUIDA_PROVE.md` §5); a fine sessione tutte (59 prove offline `strumenti/verifica_crm_*.py`, più le prove online di `strumenti/supabase/`).
 2. Aggiornare `LISTA_LAVORI_CRM.md` e `CODA_PRODUZIONE.md` (barrare, aggiungere).
 3. Riscrivere nel documento di stato della parte toccata le frasi che non sono più vere (`GUIDA_CRM.md` §5 dice quale documento per quale cambiamento).
 4. Aggiungere una riga datata alla cronologia (`MODIFICHE_25-26_NOV.md`, o un nuovo file di modifiche per il periodo).

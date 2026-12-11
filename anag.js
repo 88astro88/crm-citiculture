@@ -401,6 +401,8 @@ window.CRM_ANAG = { stato: function () { return ST; }, altri: function (t, k) { 
   contatti: function () { sync(); return Object.keys(ST.ct).filter(function (k) { return !ST.ct[k]._bozza; }).map(function (k) { return [k, nomeDi("ct", ST.ct[k]) || k]; }).sort(function (a, b) { return a[1].localeCompare(b[1], "it"); }); },
   perEmail: function (m) { sync(); m = String(m || "").trim().toLowerCase(); if (!m) return ""; var ks = Object.keys(ST.ct);   // 7/12 (voce 72): il contatto con quell'indirizzo (invitati degli eventi Outlook)
     for (var i = 0; i < ks.length; i++) { var r = ST.ct[ks[i]]; if (!r || r._bozza) continue; if ((r.rec || []).some(function (x) { return (x.t === "email" || x.t === "email_gen") && String(x.v || "").trim().toLowerCase() === m; })) return ks[i]; } return ""; },
+  email: function (k) { sync(); var r = ST.ct[k]; if (!r || r._bozza) return ""; var l = (r.rec || []).filter(function (x) { return (x.t === "email" || x.t === "email_gen") && String(x.v || "").trim(); });   // 11/12: l'indirizzo a cui scrivere (prima l'email principale, poi un'email, poi l'email generica)
+    l.sort(function (a, b) { return (b.t === "email") - (a.t === "email") || (b.p ? 1 : 0) - (a.p ? 1 : 0); }); return l.length ? String(l[0].v).trim() : ""; },
   nome: function (t, k) { var r = ST[t] && ST[t][k]; return r ? nomeDi(t, r) || k : k; }, esiste: function (t, k) { return !!(ST[t] && ST[t][k] && !ST[t][k]._bozza); },
   legato: function (a, c) { indice(); return (IX.byC[c] || []).some(function (l) { return l.a === a; }); },
   aziendeDi: function (c) { indice(); return (IX.byC[c] || []).map(function (l) { return l.a; }); },

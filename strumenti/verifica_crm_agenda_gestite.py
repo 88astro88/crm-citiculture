@@ -6,6 +6,7 @@ def chk(n, v): OK.append((n, bool(v)))
 J = json.dumps
 with sync_playwright() as p:
     b = p.chromium.launch(); pg = b.new_page(viewport={"width": 1500, "height": 900})
+    sys.path.insert(0, __import__("os").path.dirname(__import__("os").path.abspath(__file__))); import _prove_email; _prove_email.aggancia(pg)   # 11/12: nuova azione senza tipo (Email scelta dalla prova)
     # il default di una nuova azione è «da fare»: nelle prove, salvando dal modulo si segna «Fatta» (data non futura) e si conferma l'avviso
     _c0 = pg.click
     def _cf(sel, **k):

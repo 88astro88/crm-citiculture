@@ -225,7 +225,7 @@ Tipo, direzione, data e ora (`quando`), deal, contatti, aziende (quella del deal
 1. Un'azione sta **sempre su un deal**.
 2. **Data e ora obbligatorie.** L'ora 00:00 vuol dire «solo la data».
 3. Lo stato salvato è uno solo: **DA FARE** oppure **COMPLETATA**. Il resto si calcola (§7.4).
-4. Una **nuova azione** parte come Email, in uscita, DA FARE, adesso; l'assegnatario proposto è il responsabile del deal.
+4. Una **nuova azione** parte senza tipo (va scelto: «Scegli il tipo…»), in uscita, DA FARE, adesso; l'assegnatario proposto è il responsabile del deal.
 5. Salvare **COMPLETATA** una nuova azione (non ricevuta) chiede conferma. Se la data è di un giorno passato l'avviso è uno solo: «Stai per salvare questa azione come COMPLETATA nel passato, il …. Sei sicuro?», con «Sì, completata il …», «No, completata oggi» e «Cambia la data»; lo stesso avviso compare portando a COMPLETATA dal modulo un'azione da fare con data passata (`salvaForm`).
 6. Un'azione **in entrata** è sempre COMPLETATA (pagina e database).
 7. **Un'azione futura non può essere COMPLETATA.** La pagina lo controlla al minuto e propone «Imposta ad adesso» o «Cambia la data» (`salvaForm`); il database lo controlla al giorno, in ora di Roma (`crm_controlla_azione`). Vale anche per le ricevute.

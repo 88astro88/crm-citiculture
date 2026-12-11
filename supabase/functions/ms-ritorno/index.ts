@@ -11,7 +11,7 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 
 const SCHEMI = ["public", "prova", "collaudo"];
-const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite Mail.Send Mail.ReadWrite";   // 7/12: anche scrittura (Nuovo evento, calendario «CRM Citiculture»); 11/12 (voce 76): posta (mandare e, più avanti, bozze)
+const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";   // 7/12: anche scrittura (Nuovo evento, calendario «CRM Citiculture»). 11/12 (voce 76): Mail.Send e Mail.ReadWrite si aggiungono qui e in ms-collega (PERMESSI_ACCESSO) solo dopo il consenso dell'amministratore su Entra, altrimenti Microsoft blocca ogni «Collega»
 
 function chiaveServizio(): string {
   const k = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";

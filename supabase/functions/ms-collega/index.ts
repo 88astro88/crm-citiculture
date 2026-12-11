@@ -30,7 +30,7 @@ const CORS = {
 const SCHEMI = ["public", "prova", "collaudo"];
 const PERMESSI = "openid profile email offline_access User.Read Calendars.ReadWrite";   // per il calendario (rinnovo dell'accesso)
 const PERMESSI_POSTA = "offline_access Mail.Send Mail.ReadWrite";   // 11/12: per la posta, chiesti a parte (così il calendario va anche a chi non ha ancora fatto «Ricollega»)
-const PERMESSI_ACCESSO = PERMESSI + " Mail.Send Mail.ReadWrite";   // all'accesso con Microsoft si chiede tutto
+const PERMESSI_ACCESSO = PERMESSI;   // 11/12: senza la posta finché l'amministratore non dà il consenso su Entra (altrimenti Microsoft blocca ogni «Collega»); poi: PERMESSI + " Mail.Send Mail.ReadWrite", e lo stesso in ms-ritorno
 const MAIL_MAX = 3 * 1024 * 1024, MAIL_DEST_MAX = 100;
 const RITORNI = [/^https:\/\/crm-citiculture\.citiculture\.workers\.dev(\/|$)/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/];
 const MESI_PRIMA = 3, MESI_DOPO = 12, PAUSA_MIN = 5;

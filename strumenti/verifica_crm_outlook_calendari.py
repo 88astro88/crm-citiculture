@@ -81,6 +81,7 @@ with sync_playwright() as p:
     chk("15 con «Solo task» il pannello avverte dove si vedono gli appuntamenti; la nota sulla spunta non c'è più", "Tutti gli impegni" in pg.evaluate("document.querySelector('#olCal .hint').textContent") and "La spunta" not in pg.evaluate("document.querySelector('#olCal').textContent"))
     pg.click("#bAz2A"); pg.wait_for_timeout(300)
     chk("16 Agenda task: niente pannello", pg.evaluate("document.querySelector('#olCal').innerHTML") == "")
+    chk("24 Agenda task: i Filtri hanno la stessa cornice (bordo e angoli arrotondati)", pg.evaluate("(function(b){var s=getComputedStyle(b);return parseFloat(s.borderTopWidth)>0 && parseFloat(s.borderTopLeftRadius)>0})(document.querySelector('#azSide2 > .stack'))"))
     chk("17 nessun errore nella pagina", not ERR)
     b.close()
 F = [n for n, v in OK if not v]

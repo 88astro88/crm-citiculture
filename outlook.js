@@ -47,11 +47,13 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   ".ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 15%,var(--c-bg));border-left:3px solid var(--olc);opacity:1}[data-theme=dark] .ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 30%,var(--c-bg));border-left-color:color-mix(in srgb,var(--olc) 75%,#fff)}" +
   /* pannello «Calendari» */
   "#olCal{margin-bottom:var(--s-4,16px)}#olCal:empty{display:none}#olCal h2{display:flex;align-items:center}" +
-  "#azSide2 h2.ol-fis{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}#azSide2 h2.ol-fis .ic{transition:transform .25s ease}#azSide2 h2.ol-fis[aria-expanded=false] .ic{transform:rotate(-90deg)}" +
+  "#azSide2 h2.ol-fis{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}#azSide2 h2.ol-fis .ic{transition:transform .3s ease}#azSide2 h2.ol-fis[aria-expanded=false] .ic{transform:rotate(-90deg)}" +
   /* 11/12 (Paolo): i due elenchi scorrono aprendosi e chiudendosi, in una cornice col colore di dettaglio e gli angoli arrotondati */
-  "#azSide2 .ol-fb{display:grid;grid-template-rows:1fr;transition:grid-template-rows .25s ease,opacity .25s ease;margin-bottom:var(--s-3,12px)}#azSide2 .ol-fb.chiuso{grid-template-rows:0fr;opacity:0;margin-bottom:0}" +
-  "#azSide2 .ol-fin{overflow:hidden;min-height:0}#azSide2 .ol-box{border:1.5px solid var(--c-accent);border-radius:var(--r-m,10px);padding:8px 10px}#olCal{margin-bottom:0}" +
-  "@media (prefers-reduced-motion: reduce){#azSide2 .ol-fb,#azSide2 h2.ol-fis .ic{transition:none}}" +
+  "#azSide2 .ol-fb{display:grid;grid-template-rows:1fr;transition:grid-template-rows .3s ease,opacity .3s ease;margin-bottom:var(--s-3,12px)}#azSide2 .ol-fb.chiuso{grid-template-rows:0fr;opacity:0;margin-bottom:0}" +
+  "#azSide2 .ol-fin{overflow:hidden;min-height:0}#azSide2 .ol-box,#azSide2 > .stack{border:1px solid var(--c-line);border-radius:var(--r-m,10px);padding:8px 10px}#olCal{margin-bottom:0}" +
+  /* 11/12 (Paolo): bordo grigio chiaro, non a contrasto, anche nei Filtri senza fisarmonica (Agenda task). L'animazione resta anche con
+     «riduci movimento» di Windows (prefers-reduced-motion): la vuole Paolo, ed è breve */
+  "@media (prefers-reduced-motion: reduce){#azSide2 .ol-fb,#azSide2 h2.ol-fis .ic{transition-duration:.3s !important}}" +
   "#olCal .ol-ren{border:0;background:transparent;padding:0;width:18px;height:18px;min-width:0;min-height:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;opacity:0}#olCal .ol-ah:hover .ol-ren,#olCal .ol-ren:focus-visible{opacity:.7}" +
   "#olCal .ol-anin{flex:1;min-width:0;font:inherit;padding:1px 4px}#olCal .ol-ah{display:flex;align-items:center;gap:6px;padding:4px 0;font-weight:600}" +
   "#olCal .ol-chev{border:0;background:transparent;padding:0;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}#olCal .ol-acct.chiuso .ol-chev{transform:rotate(-90deg)}#olCal .ol-acct.chiuso .ol-ab{display:none}" +

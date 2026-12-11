@@ -46,7 +46,10 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   /* 10/12: il colore del calendario. Mai testo sul colore pieno: sfondo tenue (15%, nel tema scuro 30%) e barra piena a sinistra */
   ".ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 15%,var(--c-bg));border-left:3px solid var(--olc);opacity:1}[data-theme=dark] .ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 30%,var(--c-bg));border-left-color:color-mix(in srgb,var(--olc) 75%,#fff)}" +
   /* pannello «Calendari» */
-  "#olCal{margin-bottom:var(--s-4,16px)}#olCal:empty{display:none}#olCal h2{display:flex;align-items:center}#olCal .ol-ah{display:flex;align-items:center;gap:6px;padding:4px 0;font-weight:600}" +
+  "#olCal{margin-bottom:var(--s-4,16px)}#olCal:empty{display:none}#olCal h2{display:flex;align-items:center}" +
+  "#azSide2 h2.ol-fis{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}#azSide2 h2.ol-fis .ic{transition:transform .15s}#azSide2 h2.ol-fis[aria-expanded=false] .ic{transform:rotate(-90deg)}" +
+  "#olCal .ol-ren{border:0;background:transparent;padding:0;width:18px;height:18px;min-width:0;min-height:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;opacity:0}#olCal .ol-ah:hover .ol-ren,#olCal .ol-ren:focus-visible{opacity:.7}" +
+  "#olCal .ol-anin{flex:1;min-width:0;font:inherit;padding:1px 4px}#olCal .ol-ah{display:flex;align-items:center;gap:6px;padding:4px 0;font-weight:600}" +
   "#olCal .ol-chev{border:0;background:transparent;padding:0;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}#olCal .ol-acct.chiuso .ol-chev{transform:rotate(-90deg)}#olCal .ol-acct.chiuso .ol-ab{display:none}" +
   "#olCal .ol-an{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}#olCal .ol-prov{font-size:11px;font-weight:600;padding:1px 6px;border:1px solid var(--line,#ccc);border-radius:6px;opacity:.8}" +
   "#olCal .ol-cr{display:flex;align-items:center;gap:8px;padding:3px 0 3px 24px;cursor:pointer;font-weight:400}#olCal .ol-cr .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}" +
@@ -232,6 +235,11 @@ function voce() {   // voce del menu della sigla (utenti.js)
    il pallino dice solo «va» (verde) o «non va» (rosso), il resto nel suggerimento; il clic sul quadratino del colore non tocca la spunta;
    il calendario «CRM Citiculture» c'è ma resta spento e bloccato (le task sono già nel CRM). */
 var KN = "crm_outlook_nascosti", KC = "crm_outlook_chiuso";
+/* 11/12 (Paolo): l'account si può rinominare (solo nel CRM, nel browser; vuoto = torna l'indirizzo); «Calendari» e «Filtri» nel menu
+   laterale sono una fisarmonica: aprendone uno si chiude l'altro; di partenza aperto «Filtri». */
+var KA = "crm_outlook_nome_account", KL = "crm_outlook_lato";
+function nomeAccount() { try { return localStorage.getItem(KA) || ""; } catch (e) { return ""; } }
+function latoCal() { try { return localStorage.getItem(KL) === "cal"; } catch (e) { return false; } }
 function ls(k) { try { return localStorage.getItem(k) === "1"; } catch (e) { return false; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v ? "1" : "0"); } catch (e) {} }
 function righe() { return CALS.filter(function (c) { return c.mio || c.principale || c.crm || CONDIVISI; }); }
@@ -246,10 +254,14 @@ function dentro(vista) {
   var R = righe(), nasc = ls(KN), chiuso = ls(KC), nN = R.filter(function (c) { return !c.acceso && !c.crm; }).length;
   var S = spuntabili(), nOn = S.filter(function (c) { return c.acceso; }).length, errA = !!ST.errore || R.some(function (c) { return !c.crm && (c.errore || c.non_trovato) && c.acceso; });
   var ic = function (n, c) { return typeof icon === "function" ? icon(n, c || "ic sm") : ""; };
-  var h = '<h2>Calendari</h2><div class="ol-acct' + (chiuso ? " chiuso" : "") + '"><div class="ol-ah">' +
+  var nA = nomeAccount() || ST.email || "Outlook", aperto = latoCal();
+  var h = '<h2 class="ol-fis" data-ollato="cal" role="button" tabindex="0" aria-expanded="' + aperto + '">' + ic("down") + "Calendari</h2>" + (aperto ? "" : "<!--chiuso-->");
+  if (!aperto) return h;
+  h += '<div class="ol-acct' + (chiuso ? " chiuso" : "") + '"><div class="ol-ah">' +
     '<button type="button" class="ol-chev" data-olacc="apri" aria-label="Apri o chiudi" aria-expanded="' + !chiuso + '">' + ic("down") + "</button>" +
     '<input type="checkbox" data-olacc="tutti" title="Mostra o nascondi tutti i calendari"' + (nOn && nOn === S.length ? " checked" : "") + (nOn && nOn < S.length ? ' data-indet="1"' : "") + ">" +
-    '<span class="ol-an" data-olacc="apri" title="' + esc(ST.email || "Outlook") + '">' + esc(ST.email || "Outlook") + '</span><span class="ol-prov">Outlook</span>' +
+    '<span class="ol-an" data-olacc="apri" title="' + esc((ST.email || "Outlook") + " · doppio clic per rinominare") + '">' + esc(nA) + '</span>' +
+    '<button type="button" class="ol-ren" data-olren="1" title="Rinomina (solo nel CRM)" aria-label="Rinomina l\'account">' + ic("edit") + '</button><span class="ol-prov">Outlook</span>' +
     '<span class="ol-st" data-st="' + (errA ? "err" : nOn ? "ok" : "") + '" title="' + esc(errA ? "Qualcosa non va: " + (ST.errore || "un calendario non si legge") + " (menu della sigla › Outlook › Aggiorna ora o Ricollega)" : nOn ? "Collegato e aggiornato" : "Nessun calendario acceso") + '"></span></div><div class="ol-ab">';
   R.forEach(function (c) {
     var spento = !c.acceso && !c.crm;
@@ -272,7 +284,41 @@ function aggiornaPannello() {
   var el = document.getElementById("olCal"); if (!el) return;
   el.innerHTML = dentro(vistaAttuale());
   var t = el.querySelector('[data-olacc="tutti"]'); if (t) t.indeterminate = !!t.dataset.indet;   // il terzo stato si dà solo da script
+  fisarmonica(el);
 }
+function fisarmonica(el) {   // i Filtri sono di azioni.js (lato2): qui si chiudono solo se c'è il pannello «Calendari» ed è aperto
+  var side = el.parentNode; if (!side) return;
+  var hf = null; for (var n = el.nextElementSibling; n; n = n.nextElementSibling) if (n.tagName === "H2") { hf = n; break; }
+  if (!hf) return;
+  var st = hf.nextElementSibling, c = el.innerHTML !== "" && latoCal();
+  hf.classList.toggle("ol-fis", el.innerHTML !== ""); hf.dataset.ollato = "filtri";
+  if (el.innerHTML !== "") { hf.setAttribute("role", "button"); hf.tabIndex = 0; hf.setAttribute("aria-expanded", String(!c)); if (!hf.querySelector(".ic") && typeof icon === "function") hf.insertAdjacentHTML("afterbegin", icon("down", "ic sm")); }
+  else { hf.removeAttribute("role"); hf.removeAttribute("tabindex"); hf.removeAttribute("aria-expanded"); var x = hf.querySelector(".ic"); if (x) x.remove(); }
+  if (st && st.classList.contains("stack")) st.hidden = c;
+}
+function scegliLato(k) { try { localStorage.setItem(KL, k); } catch (e) {} aggiornaPannello(); }
+document.addEventListener("click", function (ev) {
+  var h = ev.target.closest && ev.target.closest("#azSide2 [data-ollato]"); if (!h || !document.getElementById("olCal")) return;
+  scegliLato(h.dataset.ollato === "cal" && !latoCal() ? "cal" : "filtri");
+});
+document.addEventListener("keydown", function (ev) {
+  if (ev.key !== "Enter" && ev.key !== " ") return;
+  var h = ev.target.closest && ev.target.closest("#azSide2 [data-ollato]"); if (!h) return;
+  ev.preventDefault(); h.click();
+});
+function rinomina() {   // campo al posto del nome: Invio salva, Esc annulla, vuoto = torna l'indirizzo
+  var a = document.querySelector("#olCal .ol-an"); if (!a) return;
+  var i = document.createElement("input"); i.type = "text"; i.className = "ol-anin"; i.maxLength = 60; i.value = nomeAccount() || ST.email || ""; i.setAttribute("aria-label", "Nome dell'account nel CRM");
+  a.replaceWith(i); i.focus(); i.select();
+  var fatto = false, fine = function (salva) {
+    if (fatto) return; fatto = true;
+    if (salva) { var v = i.value.trim(); try { if (!v || v === ST.email) localStorage.removeItem(KA); else localStorage.setItem(KA, v); } catch (e) {} }
+    aggiornaPannello();
+  };
+  i.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); fine(true); } else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); fine(false); } });
+  i.addEventListener("blur", function () { fine(true); });
+}
+
 function imposta(c, acceso, colore) {   // nel database (per persona); intanto si vede subito
   var prima = { acceso: c.acceso, colore: c.colore };
   if (acceso !== null) c.acceso = acceso; if (colore) c.colore = colore;
@@ -291,9 +337,11 @@ document.addEventListener("change", function (ev) {
   }).catch(function () {});
 });
 document.addEventListener("click", function (ev) {
+  if (ev.target.closest && ev.target.closest("#olCal [data-olren]")) { ev.preventDefault(); ev.stopPropagation(); rinomina(); return; }
+  if (ev.target.closest && ev.target.closest("#olCal .ol-anin")) return;
   var x = ev.target.closest && ev.target.closest("#olCal [data-olacc=apri], #olCal [data-olcol]"); if (!x) return;
   ev.preventDefault(); ev.stopPropagation();   // il quadratino del colore sta nella riga: non deve spuntare la casella
-  if (x.dataset.olacc === "apri") { lsSet(KC, !ls(KC)); aggiornaPannello(); return; }
+  if (x.dataset.olacc === "apri") { lsSet(KC, !ls(KC)); aggiornaPannello(); if (ev.detail === 2 && x.classList.contains("ol-an")) rinomina(); return; }   // doppio clic sul nome: il gruppo torna com'era e si rinomina
   var c = calPerId(x.dataset.olcol); if (c && !c.crm) tavolozza(c, x);
 }, true);
 function chiudiTav() { var p = document.querySelector(".ol-pal"); if (p) p.remove(); }

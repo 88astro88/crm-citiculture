@@ -1,6 +1,6 @@
 # CRM Citiculture — architettura del codice
 
-> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è l'11/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–021), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/ARCHITETTURA_fino_al_2026-12-04.md`.
 
 Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le loro funzioni, gli oggetti pubblici, gli eventi, i dati salvati nel browser, le sistemazioni dei dati, `db.js`. Altrove: cosa vede chi usa il CRM in `DOCUMENTO_GENERALE_CRM.md`; le regole in `MODELLO_E_REGOLE.md`; il database in `SCHEMA.md`; Cloudflare, pubblicazione e script in `VERSIONE_ONLINE.md`; fogli di stile in `STILI.md`; prove in `GUIDA_PROVE.md`.
 

@@ -1,6 +1,6 @@
 # CRM Citiculture — documento generale: che cos'è e cosa vede chi lo usa
 
-> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/DOCUMENTO_GENERALE_CRM_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è l'11/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–021), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/DOCUMENTO_GENERALE_CRM_fino_al_2026-12-04.md`.
 
 È il documento da cui si capisce il CRM in una lettura e la fonte su **cosa vede e cosa fa chi lo usa**: aree, viste, schede, finestre, avvisi, mouse, tastiera, automatismi visibili. Le regole fini (quando un'azione è in ritardo, chi può fare cosa, come si calcolano le etichette) stanno in `MODELLO_E_REGOLE.md`; come è fatto il codice in `ARCHITETTURA.md`.
 

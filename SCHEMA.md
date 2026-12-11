@@ -1,6 +1,6 @@
 # SCHEMA.md — il database del CRM
 
-> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è l'11/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–021), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/SCHEMA_fino_al_2026-12-04.md`.
 
 Database: Postgres su Supabase, schema `public`. Le tabelle vere sono quelle create dalle migrazioni in `strumenti/supabase/migrazioni/` (§7): in caso di dubbio fanno fede loro. I numeri di righe sono quelli del 4/12/2026.
 
@@ -529,7 +529,8 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 016 | `016_principale_a_fine_salvataggio.sql` | 4/12 | «Un solo principale» (recapiti, azienda del contatto) controllato alla fine del salvataggio |
 | 017 | `017_outlook_calendario.sql` | 6/12 (su `prova` e `collaudo` il 4/12) | Calendario Outlook: `collegamento_microsoft`, `accesso_microsoft_in_corso`, `evento_outlook`, funzioni `crm_ms_*` e `crm_outlook_*` |
 | 019 | `019_outlook_un_giro_alla_volta.sql` | 7/12 | `collegamento_microsoft.task_in_corso` e `crm_ms_task_blocca`: un solo giro di scrittura delle task alla volta per persona |
-| 020 | `020_outlook_calendari.sql` | su `prova` e `collaudo` il 10/12 | Più calendari Outlook: tabella `calendario_outlook`, `evento_outlook.calendario` e `anche`, `crm_ms_calendari`, `crm_ms_calendario_esito`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`; `crm_ms_salva_eventi`, `crm_outlook_eventi`, `crm_ms_scollega` riscritte |
+| 020 | `020_outlook_calendari.sql` | 11/12 (su `prova` e `collaudo` il 10/12) | Più calendari Outlook: tabella `calendario_outlook`, `evento_outlook.calendario` e `anche`, `crm_ms_calendari`, `crm_ms_calendario_esito`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`; `crm_ms_salva_eventi`, `crm_outlook_eventi`, `crm_ms_scollega` riscritte |
+| 021 | `021_outlook_calendari_correzione.sql` | 11/12 | `crm_ms_calendari` non si ferma quando il calendario «CRM Citiculture» non è registrato (prova e collaudo); lo riconosce anche dal nome |
 | 018 | `018_outlook_scrittura.sql` | 7/12 | Outlook in scrittura: `azione.outlook_evento`, `evento_outlook.partecipanti`, `collegamento_microsoft.calendario_crm`, tabella `outlook_task`, funzioni delle task e dell'evento nuovo |
 
 Le funzioni riscritte più volte valgono nell'ultima versione: per le regole di oggi conta la 015.

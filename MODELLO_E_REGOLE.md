@@ -1,6 +1,6 @@
 # CRM Citiculture — modello e regole di comportamento
 
-> **Stato dell'arte** — descrive il CRM com'è il 10/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–019), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/MODELLO_E_REGOLE_fino_al_2026-12-04.md`.
+> **Stato dell'arte** — descrive il CRM com'è l'11/12/2026 (codice del ramo `main` con il calendario Outlook, voce 72, e database `public` con le migrazioni 001–021), riscritto leggendo codice e database. Non contiene cose da fare (`CODA_PRODUZIONE.md`, `LISTA_LAVORI_CRM.md`) né storia (`storia/`). Versione precedente: `storia/MODELLO_E_REGOLE_fino_al_2026-12-04.md`.
 
 Questo documento dice **cosa si può e non si può fare** e **come si calcolano** stati, etichette e permessi. Ogni regola indica chi la applica: la **pagina** (i file `.js`) o il **database** (vincoli, trigger, regole di riga). Online valgono tutte e due: se la pagina lascia passare una cosa che il database rifiuta, il salvataggio non avviene e compare «NON SALVATO».
 

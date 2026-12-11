@@ -123,6 +123,7 @@ Cose che Paolo vuole **provare** prima di decidere se tenerle. Si fanno su una v
 - **7/12**: azioni completate nel passato (74), segnalazione di Caterina: corretto il rimbalzo dei due avvisi che impediva di salvare una nuova azione passata già completata; «Segna come completata» su un'azione passata tiene la sua data («No, completata oggi» per portarla ad adesso); la data di registrazione resta a parte.
 - **7/12**: Outlook in scrittura e per tutti gli utenti (72): «Nuovo evento», «Salva come azione», calendario «CRM Citiculture» con le task (senza promemoria, comanda il CRM). Migrazione 018. Resta da provare col calendario vero dopo «Ricollega».
 - **10/12**: pannello azione (72): pulsante aperto ben visibile; evento con «Collega a Deal» e ricerca del deal; ricerca del deal anche nella nuova azione; menu degli eventi Outlook anche col tasto destro. Da confermare con Paolo cosa deve fare il collegamento al deal.
+- **11/12**: l'anteprima del deal non sborda più a destra con i nomi lunghi di aziende e contatti (75).
 
 ## F. Fuori dal CRM, ma aperte con Microsoft (per non perderle)
 

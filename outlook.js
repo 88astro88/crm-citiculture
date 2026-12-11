@@ -47,7 +47,11 @@ css.textContent = "#vAz2 .ol-sel{display:inline-flex;align-items:center;gap:2px;
   ".ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 15%,var(--c-bg));border-left:3px solid var(--olc);opacity:1}[data-theme=dark] .ev.ol-ev.ol-c{background:color-mix(in srgb,var(--olc) 30%,var(--c-bg));border-left-color:color-mix(in srgb,var(--olc) 75%,#fff)}" +
   /* pannello «Calendari» */
   "#olCal{margin-bottom:var(--s-4,16px)}#olCal:empty{display:none}#olCal h2{display:flex;align-items:center}" +
-  "#azSide2 h2.ol-fis{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}#azSide2 h2.ol-fis .ic{transition:transform .15s}#azSide2 h2.ol-fis[aria-expanded=false] .ic{transform:rotate(-90deg)}" +
+  "#azSide2 h2.ol-fis{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}#azSide2 h2.ol-fis .ic{transition:transform .25s ease}#azSide2 h2.ol-fis[aria-expanded=false] .ic{transform:rotate(-90deg)}" +
+  /* 11/12 (Paolo): i due elenchi scorrono aprendosi e chiudendosi, in una cornice col colore di dettaglio e gli angoli arrotondati */
+  "#azSide2 .ol-fb{display:grid;grid-template-rows:1fr;transition:grid-template-rows .25s ease,opacity .25s ease;margin-bottom:var(--s-3,12px)}#azSide2 .ol-fb.chiuso{grid-template-rows:0fr;opacity:0;margin-bottom:0}" +
+  "#azSide2 .ol-fin{overflow:hidden;min-height:0}#azSide2 .ol-box{border:1.5px solid var(--c-accent);border-radius:var(--r-m,10px);padding:8px 10px}#olCal{margin-bottom:0}" +
+  "@media (prefers-reduced-motion: reduce){#azSide2 .ol-fb,#azSide2 h2.ol-fis .ic{transition:none}}" +
   "#olCal .ol-ren{border:0;background:transparent;padding:0;width:18px;height:18px;min-width:0;min-height:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit;opacity:0}#olCal .ol-ah:hover .ol-ren,#olCal .ol-ren:focus-visible{opacity:.7}" +
   "#olCal .ol-anin{flex:1;min-width:0;font:inherit;padding:1px 4px}#olCal .ol-ah{display:flex;align-items:center;gap:6px;padding:4px 0;font-weight:600}" +
   "#olCal .ol-chev{border:0;background:transparent;padding:0;width:18px;height:18px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:inherit}#olCal .ol-acct.chiuso .ol-chev{transform:rotate(-90deg)}#olCal .ol-acct.chiuso .ol-ab{display:none}" +
@@ -255,8 +259,8 @@ function dentro(vista) {
   var S = spuntabili(), nOn = S.filter(function (c) { return c.acceso; }).length, errA = !!ST.errore || R.some(function (c) { return !c.crm && (c.errore || c.non_trovato) && c.acceso; });
   var ic = function (n, c) { return typeof icon === "function" ? icon(n, c || "ic sm") : ""; };
   var nA = nomeAccount() || ST.email || "Outlook", aperto = latoCal();
-  var h = '<h2 class="ol-fis" data-ollato="cal" role="button" tabindex="0" aria-expanded="' + aperto + '">' + ic("down") + "Calendari</h2>" + (aperto ? "" : "<!--chiuso-->");
-  if (!aperto) return h;
+  var h = '<h2 class="ol-fis" data-ollato="cal" role="button" tabindex="0" aria-expanded="' + aperto + '">' + ic("down") + "Calendari</h2>" +
+    '<div class="ol-fb' + (aperto ? "" : " chiuso") + '"><div class="ol-fin"><div class="ol-box">';   // 11/12: si apre e si chiude scorrendo (fisarmonica)
   h += '<div class="ol-acct' + (chiuso ? " chiuso" : "") + '"><div class="ol-ah">' +
     '<button type="button" class="ol-chev" data-olacc="apri" aria-label="Apri o chiudi" aria-expanded="' + !chiuso + '">' + ic("down") + "</button>" +
     '<input type="checkbox" data-olacc="tutti" title="Mostra o nascondi tutti i calendari"' + (nOn && nOn === S.length ? " checked" : "") + (nOn && nOn < S.length ? ' data-indet="1"' : "") + ">" +
@@ -277,8 +281,8 @@ function dentro(vista) {
   });
   h += "</div></div>";
   if (nN) h += '<label class="ol-nasc"><span>Mostra nascosti (' + nN + ')</span><input type="checkbox" class="toggle" data-olacc="nascosti"' + (nasc ? " checked" : "") + "></label>";
-  h += '<p class="hint">La spunta nasconde gli appuntamenti solo nel CRM: in Outlook non cambia niente.' + (MODO === "task" ? " Si vedono con «Tutti gli impegni» o «Solo il mio calendario»." : "") + "</p>";
-  return h;
+  if (MODO === "task") h += '<p class="hint">Gli appuntamenti si vedono con «Tutti gli impegni» o «Solo il mio calendario».</p>';   // 11/12 (Paolo): tolta la nota sulla spunta
+  return h + "</div></div></div>";
 }
 function aggiornaPannello() {
   var el = document.getElementById("olCal"); if (!el) return;
@@ -294,9 +298,22 @@ function fisarmonica(el) {   // i Filtri sono di azioni.js (lato2): qui si chiud
   hf.classList.toggle("ol-fis", el.innerHTML !== ""); hf.dataset.ollato = "filtri";
   if (el.innerHTML !== "") { hf.setAttribute("role", "button"); hf.tabIndex = 0; hf.setAttribute("aria-expanded", String(!c)); if (!hf.querySelector(".ic") && typeof icon === "function") hf.insertAdjacentHTML("afterbegin", icon("down", "ic sm")); }
   else { hf.removeAttribute("role"); hf.removeAttribute("tabindex"); hf.removeAttribute("aria-expanded"); var x = hf.querySelector(".ic"); if (x) x.remove(); }
-  if (st && st.classList.contains("stack")) st.hidden = c;
+  if (!st) return;
+  var fb = st.classList.contains("ol-fb") ? st : null;
+  if (!fb && st.classList.contains("stack")) {   // i filtri entrano nella stessa cornice del pannello (bordo e scorrimento)
+    if (el.innerHTML === "") return;
+    fb = document.createElement("div"); fb.className = "ol-fb"; fb.innerHTML = '<div class="ol-fin"><div class="ol-box"></div></div>';
+    st.parentNode.insertBefore(fb, st); fb.querySelector(".ol-box").appendChild(st);
+  }
+  if (fb) fb.classList.toggle("chiuso", c);
 }
-function scegliLato(k) { try { localStorage.setItem(KL, k); } catch (e) {} aggiornaPannello(); }
+function scegliLato(k) {   // senza ridisegnare: così l'apertura e la chiusura scorrono
+  try { localStorage.setItem(KL, k); } catch (e) {}
+  var el = document.getElementById("olCal"); if (!el) return;
+  var cal = k === "cal", hc = el.querySelector("h2.ol-fis"), fc = el.querySelector(".ol-fb");
+  if (hc) hc.setAttribute("aria-expanded", String(cal)); if (fc) fc.classList.toggle("chiuso", !cal);
+  fisarmonica(el);
+}
 document.addEventListener("click", function (ev) {
   var h = ev.target.closest && ev.target.closest("#azSide2 [data-ollato]"); if (!h || !document.getElementById("olCal")) return;
   scegliLato(h.dataset.ollato === "cal" && !latoCal() ? "cal" : "filtri");

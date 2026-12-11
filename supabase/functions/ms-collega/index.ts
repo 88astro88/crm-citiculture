@@ -310,7 +310,9 @@ Deno.serve(async (req: Request) => {
       const at = await accessToken(db, auth);
       const n = await sincronizza(db, auth, at);
       let task: unknown = null, avvisoTask = "";
-      try { task = await aggiornaTask(db, auth, at, true, fine); } catch (e) { avvisoTask = String((e as Error)?.message || e); }   // la lettura è andata: la scrittura delle task dice a parte se non va
+      // 11/12: il calendario «CRM Citiculture» in Outlook è uno solo per persona: lo scrive solo public. Prova e collaudo leggono e basta,
+      // altrimenti scriverebbero le loro task (dati di prova) nel calendario vero e si toglierebbero gli eventi a vicenda con public.
+      if (schema === "public") try { task = await aggiornaTask(db, auth, at, true, fine); } catch (e) { avvisoTask = String((e as Error)?.message || e); }   // la lettura è andata: la scrittura delle task dice a parte se non va
       await db.rpc("crm_ms_esito", { p_auth: auth, p_errore: avvisoTask ? "calendario CRM: " + avvisoTask : "" });
       return risposta(200, { ok: true, collegato: true, eventi: n, task, avvisoTask });
     }
@@ -320,6 +322,7 @@ Deno.serve(async (req: Request) => {
       return risposta(200, { ok: true, ...r });
     }
     if (corpo.azione === "task") {   // dopo un salvataggio: i calendari CRM di tutte le persone collegate (prima la mia)
+      if (schema !== "public") return risposta(200, { ok: true, io: null, altri: 0, rimandati: 0, solo_public: true });   // 11/12: vedi «sincronizza»
       const { data: l, error } = await db.rpc("crm_ms_collegati"); if (error) throw error;
       const tutti: string[] = (l || []).map((x: any) => typeof x === "string" ? x : x.crm_ms_collegati || Object.values(x)[0]);
       tutti.sort((a, b) => (a === auth ? -1 : b === auth ? 1 : 0));
@@ -334,7 +337,7 @@ Deno.serve(async (req: Request) => {
     if (corpo.azione === "scollega") {
       try {   // il calendario «CRM Citiculture» se ne va con il collegamento (se Microsoft lo permette ancora)
         const { data: c } = await db.from("collegamento_microsoft").select("calendario_crm").eq("auth_id", auth).maybeSingle();
-        if (c?.calendario_crm) { const at = await accessToken(db, auth); await graph(at, "DELETE", "/me/calendars/" + encodeURIComponent(c.calendario_crm)); }
+        if (schema === "public" && c?.calendario_crm) { const at = await accessToken(db, auth); await graph(at, "DELETE", "/me/calendars/" + encodeURIComponent(c.calendario_crm)); }
       } catch (_) { /* scollega comunque */ }
       const { error } = await db.rpc("crm_ms_scollega", { p_auth: auth });
       if (error) throw error;

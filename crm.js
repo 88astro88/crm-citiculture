@@ -3,6 +3,7 @@
 "use strict";
 Object.assign(ICONS, {
   deal: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2M3 13h18"/>',
+  persona: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20a7 7 0 0114 0"/>',   // 11/12: per il bollino «Deal senza contatto»
   persone: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.7a3.5 3.5 0 010 6.6M18 14a6.5 6.5 0 013.5 6"/>',
   team: '<circle cx="12" cy="7.5" r="3"/><circle cx="5" cy="10" r="2.2"/><circle cx="19" cy="10" r="2.2"/><path d="M6.5 20a5.5 5.5 0 0111 0"/><path d="M1.5 18a3.6 3.6 0 013.6-3.6M22.5 18a3.6 3.6 0 00-3.6-3.6"/>',
   azienda: '<path d="M4 21V5a1 1 0 011-1h8a1 1 0 011 1v16M14 10h5a1 1 0 011 1v10M3 21h18"/><path d="M8 8h2M8 12h2M8 16h2M17 14h.01M17 18h.01"/>',
@@ -405,6 +406,7 @@ function nuovoVerifica() {
   var A = ANAG(), az = elenca(NF.az.value), ct = elenca(NF.ct.value);
   if (az.length > 1) { nuovoChk('<p><strong>Una sola azienda per deal.</strong> Lasciane una nel campo «Azienda».</p>'); NF.az.focus(); return false; }
   NCK = NCK || {}; NCK.az = az.map(function (x) { return (A && A.trovaAz(x)) || x; }); NCK.ct = ct.map(function (x) { return (A && A.trovaCt(x, "")) || x; });
+  if (!az.length && !ct.length && NF.stato.value !== primoStato(NF.pip.value)) { NCK = null; nuovoChk('<p><strong>Senza azienda e senza contatto un deal può nascere solo in «' + esc(primoStato(NF.pip.value)) + '».</strong> Scegli quello stato, oppure scrivi un\'azienda o un contatto.</p>'); NF.stato.focus(); return false; }   // 11/12 (Paolo)
   if (!NCK.vuotiOk && (!az.length || !ct.length)) {
     var manca = !az.length && !ct.length ? "né un'azienda né un contatto" : !az.length ? "un'azienda" : "un contatto";
     nuovoChk('<p><strong>Non hai associato ' + manca + ' a questo deal.</strong> Vuoi crearlo lo stesso?</p><div class="sosp-btns"><button type="button" class="primary" data-nck="vuoti">Sì, lo so: crea il deal</button><button type="button" data-nck="torna">No, torno al modulo</button></div>');
@@ -434,6 +436,9 @@ function creaDeal(chiu) {
   var d = { id: nuovoId(), _nuovo: true, idm: "", titolo: NF.titolo.value.trim(), az: NCK && NCK.az ? NCK.az.slice() : elenca(NF.az.value), ct: NCK && NCK.ct ? NCK.ct.slice() : elenca(NF.ct.value), resp: NF.resp.value, collab: [], stato: stato, esito: TIPO[stato],
     origine: NF.origine.value.trim(), tag: [], pl: [pip], creato: ts, agg: ts, fine: "", desc: NF.desc.value.trim(), azioni: [], scad: scad || "", creato_da: window.CRM_UT ? CRM_UT.ioId() : "" };
   if (scad) d.azioni.push({ t: "scadenza", s: "aperta", x: "Scadenza", d: scad });
+  var An = ANAG();   // 11/12: le schede di azienda e contatti scritti qui nascono subito (prima il salvataggio online li cercava e si bloccava)
+  if (An && An.assicura) { var nk = {}; d.az = d.az.map(function (k) { return An.assicura("az", k, d); }); d.ct = d.ct.map(function (k) { var x = An.assicura("ct", k, d); nk[k] = x; return x; });
+    if (NCK && NCK.leg) { var lg = {}; Object.keys(NCK.leg).forEach(function (c) { lg[nk[c] || c] = NCK.leg[c]; }); NCK.leg = lg; } }
   deals.push(d); prepara(d); nuovi.push(d); salvaNuovi(); aggiornaDati();
   if (NCK && NCK.leg && ANAG() && d.az.length === 1) Object.keys(NCK.leg).forEach(function (c) { ANAG().lega(d.az[0], c, NCK.leg[c]); });   // 1/12: risposte alla domanda sull'azienda
   NCK = null;
@@ -546,7 +551,12 @@ function registraForz(d, f) {   // ogni forzatura diventa una «Revisione» auto
   forzLog.push({ deal: d.id, da: f.da, a: f.a, q: adesso(), motivi: f.rs.map(function (x) { return x.k; }), az: id }); salvaForz(); return id;
 }
 function annullaForz(r) { if (!r || !r.forzId) return; if (window.CRM_AZ && window.CRM_AZ.elimina) window.CRM_AZ.elimina(r.forzId); forzLog = forzLog.filter(function (x) { return x.az !== r.forzId; }); salvaForz(); r.forzId = ""; }
+/* 11/12 (Paolo): un deal senza azienda e senza contatto può stare solo nel primo stato della pipeline («Prospect») finché qualcuno non gliene mette uno */
+function senzaAnag(d) { return !(d.az || []).filter(Boolean).length && !(d.ct || []).filter(Boolean).length; }
+function primoStato(p) { return aperteDi(p)[0]; }
+var MSG_VUOTO = "Un deal senza azienda e senza contatto può stare solo in «Prospect»: aggiungi prima un'azienda o un contatto.";
 function conChiusura(d, p, nuovo, vai, ko) {
+  if (senzaAnag(d) && nuovo !== primoStato(p)) { toast(MSG_VUOTO.replace("«Prospect»", "«" + primoStato(p) + "»")); if (ko) ko(); return; }
   var rs = avvisi(d, p, nuovo); if (!rs.length) { conChiusura0(d, p, nuovo, vai, ko, false); return; }
   var da = st(d, p);
   chiediAvviso(d, nuovo, rs, function (motivo) { conChiusura0(d, p, nuovo, function (r) { r = r || {}; r.forz = { da: da, a: nuovo, rs: rs, motivo: motivo }; vai(r); }, ko, true); }, ko);
@@ -796,6 +806,7 @@ function schSalva() {
   var d = byId(aperto); if (!d || !schMod) return false; var v = schVals(), t = (v.titolo || "").trim(), a = $("#schAvv");
   if (!t) { a.innerHTML = "<p><strong>Il titolo del deal non può essere vuoto.</strong></p>"; a.hidden = false; nudge(dlg); return false; }
   if (ACE && ACE.dom.length) { a.innerHTML = "<p><strong>Rispondi prima alla domanda su azienda e contatti.</strong></p>"; a.hidden = false; nudge(dlg); var qd = dlg.querySelector(".ace-dom"); if (qd) qd.scrollIntoView({ block: "nearest" }); return false; }   // 1/12
+  if (ACE && ACE.id === d.id && !ACE.az.length && !ACE.ct.length && st(d, d.pl[0]) !== primoStato(d.pl[0])) { a.innerHTML = "<p><strong>" + esc(MSG_VUOTO.replace("«Prospect»", "«" + primoStato(d.pl[0]) + "»").replace("aggiungi prima", "lascia almeno")) + "</strong></p>"; a.hidden = false; nudge(dlg); return false; }   // 11/12 (Paolo)
   var legami = ACE && ACE.id === d.id ? aceSalva(d) : null;
   var dsc = (v.desc || "").trim(), dOrig = String(d._odesc || "").replace(/&nbsp;/g, " ").trim(), fOrig = String(d._ofine || "").slice(0, 10);
   var collab = v.collab || [];
@@ -904,8 +915,8 @@ function aceEvento(e) {   // clic e cambi dentro la scheda in modifica
 }
 function aceSalva(d) {   // dentro schSalva: crea le schede nuove, scrive aziende e contatti del deal; i legami dopo applicaCampi
   var A = ANAG();
-  if (A) { Object.keys(ACE.nuovi.az).forEach(function (k) { if (ACE.az.indexOf(k) >= 0 && !A.esiste("az", k)) A.creaAzienda({ nome: ACE.nuovi.az[k], origine: d.origine || "", resp: d.resp || "" }); });
-    Object.keys(ACE.nuovi.ct).forEach(function (k) { if (ACE.ct.indexOf(k) >= 0 && !A.esiste("ct", k)) A.creaContatto({ nome: ACE.nuovi.ct[k].nome, cognome: ACE.nuovi.ct[k].cognome, origine: d.origine || "", resp: d.resp || "" }); }); }
+  if (A) { Object.keys(ACE.nuovi.az).forEach(function (k) { var i = ACE.az.indexOf(k); if (i >= 0 && !A.esiste("az", k)) { var x = A.creaAzienda({ nome: ACE.nuovi.az[k], origine: d.origine || "", resp: d.resp || "" }); if (x) ACE.az[i] = x; } });   // 11/12: la chiave vera (può essere «nome (2)»)
+    Object.keys(ACE.nuovi.ct).forEach(function (k) { var i = ACE.ct.indexOf(k); if (i >= 0 && !A.esiste("ct", k)) { var x = A.creaContatto({ nome: ACE.nuovi.ct[k].nome, cognome: ACE.nuovi.ct[k].cognome, origine: d.origine || "", resp: d.resp || "" }); if (x) ACE.ct[i] = x; } }); }
   setCampoQ(d, "az", ACE.az.slice()); setCampoQ(d, "ct", ACE.ct.slice());
   var leg = ACE.leg; return function () { if (!A) return; Object.keys(leg).forEach(function (k) { var p = k.split(SEPA); A.lega(p[0], p[1], leg[k]); }); };
 }
@@ -1049,7 +1060,9 @@ function etC(d, p) { var e = etD(d, p); return e && (e.k === "vinto" || e.k === 
 function cardCorpo(d, p) {
   var n = TIPO[st(d, p)] === "aperto" ? giorniStato(d, p) : null, r = d.resp ? (sigla[d.resp] || "?") : "";
   var g = n == null ? "" : '<span class="gg' + (n >= 30 ? " vec" : "") + '" title="Nello stato da ' + n + (n === 1 ? " giorno" : " giorni") + '">' + n + " g</span>";
-  return '<div class="card-h"><div class="card-t">' + esc(d.titolo) + '</div><span class="card-av' + (r ? "" : " vuoto") + '" title="' + esc(d.resp ? "Responsabile: " + d.resp : "Senza responsabile") + '">' + esc(r || "–") + "</span></div>" +
+  var senza = function (ic, t) { return '<span class="card-no" title="' + t + '" aria-label="' + t + '"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[ic] + '<path class="card-sbh" d="M4 4l16 16"/><path class="card-sb" d="M4 4l16 16"/></svg></span>'; };   // 11/12 (Paolo): bollini a sinistra della sigla
+  var no = (d.ct && d.ct.length ? "" : senza("persona", "Deal senza contatto")) + (d.az && d.az.length ? "" : senza("azienda", "Deal senza azienda"));
+  return '<div class="card-h"><div class="card-t">' + esc(d.titolo) + '</div>' + no + '<span class="card-av' + (r ? "" : " vuoto") + '" title="' + esc(d.resp ? "Responsabile: " + d.resp : "Senza responsabile") + '">' + esc(r || "–") + "</span></div>" +
     '<div class="hint card-s">' + esc(d.ct.join(", ") || d.az.join(", ")) + "</div>" +
     '<div class="card-l"><span class="card-i">' + scadH(d) + g + '</span><span class="card-e">' + etH(d, p) + "</span></div>";
 }
@@ -1165,6 +1178,7 @@ function spEsegui(d, o, E, mot, dest, stato, resp, collab, ct, tA, sb, sbM, dati
 sf.addEventListener("submit", function (e) {
   e.preventDefault(); var o = spCtx; if (!o) return; var d = byId(o.id), E = sf.elements;
   var dest = E.dest.value, stato = E.stato.value, resp = E.resp.value, collab = spVals("collab"), ct = spVals("ct");
+  if (stato !== primoStato(dest) && (o.modo === "sposta" ? senzaAnag(d) : senzaAnag({ az: d.az, ct: ct }))) { var er0 = $("#spErr"); er0.textContent = MSG_VUOTO.replace("«Prospect»", "«" + primoStato(dest) + "»"); er0.hidden = false; return; }   // 11/12 (Paolo)
   if (o.modo === "sposta") {
     var mot = (E.motivo ? E.motivo.value : "").trim(); if (!mot) { var er = $("#spErr"); er.textContent = "Spiega perché cambi pipeline: resterà nello storico del deal."; er.hidden = false; E.motivo.focus(); return; }
     /* 4/12 (Paolo): spostare riapre, tranne se lo metti Vinto, Perso o in Standby nella pipeline di arrivo */

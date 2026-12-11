@@ -138,7 +138,7 @@ Il foglio è ordinato per strati successivi, non per argomento: la stessa area c
 | «Da sistemare» | `#dsD`, `.ds-…`, numero sulla rotellina (`#rImpost[data-nf]::after`) |
 | Pulsanti e campi della scheda | «Nuova pipeline» (`#nuovaPip`), matita sui nomi (`.an-ed`: nella scheda un nome lungo va a capo e l'ultima parola resta con la matita, `.an-ed-c`), azienda e contatti in modifica (`.ace-…`, `#nuovoChk`) |
 | Team del deal | `.tm-c`, `.tm-r`, `.tm-ruolo`, `.tm-dd`, `.tm-pop` |
-| Tessera della Pipeline e della Bacheca | `.card-h`, `.card-av` (cerchio delle iniziali), `.card-l`, `.card-i`, `.card-e` |
+| Tessera della Pipeline e della Bacheca | `.card-h`, `.card-av` (cerchio delle iniziali), `.card-no` (cerchio «senza contatto» o «senza azienda», sbarra rossa `.card-sb` su un alone `.card-sbh`), `.card-l`, `.card-i`, `.card-e` |
 | Altri componenti della scheda e del pannello | menu delle pipeline nella scheda (`button.tag.pip.pl-cambia`), Salva di contatti e aziende (`.anag-sv`), descrizione lunga su 4 righe (`.azt-lunga`) |
 | Barra di scorrimento delle colonne della pipeline | `#vPipeline .col .cards::-webkit-scrollbar…`: filo sottile a riposo, pallino col mouse sopra |
 | Scorrimento orizzontale | `html, body, * { overscroll-behavior-x: none; }` (§6.4) |

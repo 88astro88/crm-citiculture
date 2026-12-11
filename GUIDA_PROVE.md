@@ -6,7 +6,7 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 59 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 61 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
 | **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 17 |
 
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 59 prove offline
+## 4. Le 61 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -168,6 +168,8 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `programmate` | F | Scadenza a giorni (oggi = DA FARE OGGI, in ritardo dal giorno dopo); programmate (future) già gestite, visibili con l'interruttore; trascinarle in «Da gestire» non le cambia. |
 | `contatti_sel` | F | Contatti dell'azione: liste complete, scelta che non cambia consultando un'altra lista, salvataggio dei contatti spuntati. |
 | `nuovo_contatto` | A | «+ Nuovo» contatto dall'azione, nuova azienda al volo; avvisi su nome vuoto e doppione; chiusura dei popup giusti; contatto e deal collegati. |
+| `nuovo_deal_contatto_nuovo` | A | «Nuovo deal» con un contatto (e un'azienda) che non esistono ancora: le schede nascono subito e il salvataggio online non si blocca su «riferimenti non risolti»; bollino «Deal senza azienda»; senza nessuno dei due il deal nasce solo in Prospect e non cambia stato (provarla anche con `esegui_online.py`) |
+| `deal_incompleti` | A | «Deal incompleti» dal menu della sigla: quattro schede, conteggi giusti, chi amministra vede tutto e gli altri solo i propri, il titolo apre il deal (online solo col primo utente) |
 | `vista_modifica` | F | Un'azione esistente si apre in sola visualizzazione, evidenziata nello storico; la matita abilita la modifica e il salvataggio. |
 | `modulo_inerte` | F | Modulo in scrittura: sfondo inerte; clic fuori, X, Esc con modifiche non salvate chiedono conferma, senza modifiche chiudono; Invio va a capo nella descrizione, Ctrl+Invio e Invio nei campi a riga singola salvano; sola lettura senza sfondo inerte. |
 | `badge_storico` | F | Nello storico del pannello i badge sono fissi; in Agenda hanno il passaggio del mouse. |
@@ -221,14 +223,14 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `azioni.js`: area Azioni | §4.6, più `programmate`, `badge_storico` | — |
 | `outlook.js`, `supabase/functions/ms-*` (solo online) | `outlook`, `outlook_calendari` | `prova_outlook_scrittura`, `esegui_online.py` su `menu_deal`, `menu_azioni`; con il calendario vero: collegare dal menu della sigla su `?schema=collaudo` |
 | Menu del tasto destro, menu di `stile/stile-paolo.js` | `menu_deal`, `menu_azioni`, `nuovo_da_area`, `menu_filtri` | — |
-| `anag.js` | `anagrafiche`, `nuovo_contatto`, `contatti_sel` | `prova_recapito_principale`, `prova_scheda_contatti` |
+| `anag.js` | `anagrafiche`, `nuovo_contatto`, `contatti_sel`, `nuovo_deal_contatto_nuovo` | `prova_recapito_principale`, `prova_scheda_contatti` |
 | `utenti.js` | `utenti`, `da_sistemare`, `pipeline_permessi` | `prova_accessi`, `prova_vedi_come_pagina`, `esegui_online.py` su `menu_deal`, `da_sistemare` |
 | `dasistemare.js` | `da_sistemare` | `esegui_online.py` su `da_sistemare` |
 | `accessi.js` (solo online) | — | `prova_accessi_pagina`, `prova_team_deal` |
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 59 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 61 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 

@@ -1063,7 +1063,8 @@ body.login-on::before { content: ""; position: fixed; inset: 0; background: var(
 body.login-on::after { content: "CRM Citiculture"; position: fixed; top: 18vh; left: 0; right: 0; text-align: center; font-size: var(--fs-xl); font-weight: var(--fw-sb); color: var(--c-text); z-index: 91; }
 #chiD { z-index: 100; }
 /* 29/11 sera: «Da sistemare» (dasistemare.js) e numero sulla rotellina */
-#dsD { width: min(1150px, 96vw); } #dsD .dlg-body { max-height: 80vh; overflow: auto; }
+#dsD, #diD { width: min(1150px, 96vw); } #dsD .dlg-body, #diD .dlg-body { max-height: 80vh; overflow: auto; }
+#diD .hint .link { background: none; border: 0; padding: 0; height: auto; min-height: 0; color: var(--c-accent-text); cursor: pointer; font: inherit; text-decoration: underline; }
 .ds-tab { margin-bottom: var(--s-2); } .ds-tab .n { color: var(--c-text-2); font-weight: var(--fw-sb); }
 .ds-bar { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s-2) var(--s-3); padding: var(--s-2) var(--s-3); margin-bottom: var(--s-2); border: 1px solid var(--c-line); border-radius: var(--r-m); background: var(--c-panel); }
 .ds-bar label { display: grid; gap: 2px; font-size: var(--fs-xs); color: var(--c-text-2); }
@@ -1113,6 +1114,9 @@ button.icon.ace-x:hover { color: var(--c-danger); }
 .card-av { flex: none; width: 26px; height: 26px; margin: -2px -4px 0 0; border-radius: 50%; border: 1.5px solid var(--c-line-strong); background: var(--c-panel);
   display: inline-flex; align-items: center; justify-content: center; font-size: .66rem; font-weight: 700; letter-spacing: .02em; color: var(--c-text); }
 .card-av.vuoto { color: var(--c-text-3); border-style: dashed; }
+.card-no { flex: none; width: 26px; height: 26px; margin: -2px 0 0 0; border-radius: 50%; border: 1.5px solid var(--c-line-strong); background: var(--c-panel); display: inline-flex; align-items: center; justify-content: center; color: var(--c-text-2); }   /* 11/12: deal senza contatto o senza azienda */
+.card-no + .card-no { margin-left: -4px; } .card-h .card-no + .card-av { margin-left: -4px; }
+.card-no .ic { width: 17px; height: 17px; stroke-width: 1.7; } .card-no .card-sbh { stroke: var(--c-panel); stroke-width: 5; } .card-no .card-sb { stroke: var(--c-danger); stroke-width: 2; }
 .card-l { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); font-size: var(--fs-s); min-height: 18px; }
 .card-i { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; }
 .card-e { margin-left: auto; display: inline-flex; justify-content: flex-end; text-align: right; }

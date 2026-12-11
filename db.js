@@ -344,7 +344,7 @@ var pronto = false;
    aziende e contatti per nome; utenti per codice; pipeline per nome; stati per ruolo (Prospect, Attivati, win, fail) o per nome. */
 var GREZZI = {};   // i deal come li ha costruiti costruisci(), prima che crm.js tolga gli eliminati dal suo elenco
 var ID = {}, VER = {}, ORIG = {}, BASE = null, NOMEST = {}, STAMP = {}, IO = { id: 0, codice: "" }, NA_NOME = "Non assegnati", ULTIMA = -1;   // ULTIMA: ultima riga di registro di altri vista all'apertura
-var SV = { timer: 0, inCorso: false, ancora: false, bloccato: "", rete: false }, salvati = 0, CODICI = {};   // CODICI: id della pagina → codice dato dal database ai record nuovi
+var SV = { timer: 0, inCorso: false, ancora: false, bloccato: "", interno: "", rete: false }, salvati = 0, CODICI = {};   // CODICI: id della pagina → codice dato dal database ai record nuovi
 var TAB_ORD = ["pipeline_categoria", "pipeline", "pipeline_stato", "utente", "utente_visibilita", "utente_pipeline", "azienda", "contatto", "azienda_contatto", "recapito", "indirizzo",
   "valutazione", "rapporto_social", "consenso", "azienda_progetto", "deal", "deal_collaboratore", "deal_azienda", "deal_contatto", "deal_etichetta",
   "azione", "azione_contatto", "azione_azienda", "azione_collegamento"];
@@ -392,6 +392,7 @@ function preparaId(T, me) {
 function righe() {
   var R = {}; TAB_ORD.forEach(function (t) { R[t] = {}; });
   var J = function (k, d) { try { var v = JSON.parse(MEM[k]); return v == null ? d : v; } catch (e) { return d; } };
+  if (window.CRM_ANAG && CRM_ANAG.sincronizza) try { CRM_ANAG.sincronizza(); } catch (e) {}   // 11/12: ogni nome usato in un deal ha la sua scheda prima di salvare
   var PP = J("crm_pipe", {}), UT = J("crm_utenti", []), AN = J("crm_anag", {}), AZ = J("crm_azioni", {}), QU = J("crm_quando", {}), SO = J("crm_sosp", {}),
       CH = J("crm_chiusure", {}), OR = J("crm_ordine", {}), EL = J("crm_eliminati", []), CE = J("crm_cestino", []);
   PP.def = PP.def || {}; AN.az = AN.az || {}; AN.ct = AN.ct || {}; AN.canc = AN.canc || { az: [], ct: [] }; AN.leg = AN.leg || {};
@@ -594,7 +595,8 @@ function salva() {
   SV.timer = 0; if (SV.bloccato || VC) return;
   if (SV.inCorso) { SV.ancora = true; return; }
   var N, ops;
-  try { N = righe(); ops = differenze(BASE, N); } catch (e) { return blocca("errore interno (" + (e.message || e) + ")"); }
+  try { N = righe(); ops = differenze(BASE, N); } catch (e) { SV.interno = "errore interno (" + (e.message || e) + ")"; statoSalva("errore"); console.error("[db.js] salvataggio non riuscito: " + SV.interno); return; }   // 11/12: nulla è partito, si riprova alla prossima modifica
+  SV.interno = "";
   if (!ops.length) { SV.rete = false; statoSalva("ok"); return; }
   SV.inCorso = true; statoSalva("…");
   var invio = ops.map(function (o) { var c = Object.assign({}, o); delete c._k; return c; });
@@ -620,13 +622,13 @@ function statoSalva(s) {
   if (s === "vc") { b.className = "mod"; b.style.pointerEvents = "none"; b.onclick = null; sp.textContent = "Vedi come: sola visualizzazione · questa modifica NON viene salvata"; return; }
   b.className = s === "errore" ? "mod" : s === "attesa" ? "att" : s === "altri" ? "alt" : "";
   if (s === "errore" || s === "altri") {
-    sp.textContent = s === "errore" ? "NON SALVATO: " + SV.bloccato + " · clic per ricaricare (l'ultima modifica si perde)" : "Altre persone hanno modificato il CRM · clic per ricaricare";
+    sp.textContent = s === "errore" ? (SV.bloccato ? "NON SALVATO: " + SV.bloccato + " · clic per ricaricare (l'ultima modifica si perde)" : "NON SALVATO: " + SV.interno + " · riprovo alla prossima modifica; clic per ricaricare (le modifiche non salvate si perdono)") : "Altre persone hanno modificato il CRM · clic per ricaricare";
     b.style.pointerEvents = "auto"; b.style.cursor = "pointer"; b.onclick = function () { location.reload(); }; return;
   }
   b.style.pointerEvents = "none"; b.onclick = null;
   sp.textContent = s === "…" ? "Salvataggio…" : s === "attesa" ? "Modifiche in attesa: nessuna connessione, riprovo" : "Salvato" + (SCHEMA !== "public" ? " · database di prova" : "");
 }
-function inSospeso() { return !!(SV.timer || SV.inCorso || SV.rete || SV.bloccato); }
+function inSospeso() { return !!(SV.timer || SV.inCorso || SV.rete || SV.bloccato || SV.interno); }
 /* Uso in due: tornando sulla finestra (e ogni 2 minuti) si guarda se altri hanno scritto dopo l'ultima lettura */
 function controllaAltri() {
   if (document.hidden || inSospeso()) return;

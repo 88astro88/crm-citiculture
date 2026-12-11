@@ -393,6 +393,13 @@ document.addEventListener("keydown", function (e) {
 try { var a0 = localStorage.getItem("crm_area"); if (a0 === "ct" || a0 === "az") { mostra(true); cambiaSez(a0); } } catch (e) {}
 if (window.CRM_UT) ["az", "ct"].forEach(function (t) { (ST.canc[t] || []).forEach(function (k) { if (!CRM_UT.cestino().some(function (c) { return c.tipo === t && c.rif === k; })) CRM_UT.cestina({ tipo: t, rif: k, t: k, q: "", u: "" }); }); });   // eliminate prima del 29/11: entrano nel cestino una volta
 window.CRM_ANAG = { stato: function () { return ST; }, altri: function (t, k) { if (!IX) indice(); return IX.altri[t][k] || 0; },   // 30/11: deal di altri responsabili (anche per le prove)
+  sincronizza: sync,   // 11/12: db.js la chiama prima di salvare, così ogni nome usato in un deal ha la sua scheda
+  assicura: function (t, k, o) {   // 11/12: la scheda di un nome scritto nel «Nuovo deal»; se il nome era di una scheda eliminata, ne nasce una nuova («nome (2)»). Torna la chiave.
+    k = String(k || "").trim(); if (!k) return ""; if (ST[t][k] && !ST[t][k]._bozza) return k;
+    var nk = nomeLibero(t, k), r = t === "az" ? vuotaAz(nk) : vuotaCt(nk);
+    if (t === "az") r.nome = k; else { var p = splitNome(k); r.nome = p[0]; r.cognome = p[1]; }
+    r.origine = (o && o.origine) || ""; r.resp = (o && o.resp) || ""; ST[t][nk] = r; salva(); return nk;
+  },
   cancellato: function (t, k) { return (ST.canc[t] || []).indexOf(k) >= 0; },   // 29/11: per il cestino
   ripristina: function (t, k, snap) { if ((ST.canc[t] || []).indexOf(k) < 0) return false; ST.canc[t] = ST.canc[t].filter(function (x) { return x !== k; }); ST[t][k] = snap || (t === "az" ? vuotaAz(k) : vuotaCt(k)); salva(); disegna(); return true; }, righe: righe, apri: apri,
   tipiAz: TIPI_AZ, nomi: nomiEd, modifica: modifica,   // 1/12: nomi con la matita e apertura della scheda per modificarla

@@ -236,6 +236,7 @@ if (rIo) rIo.addEventListener("click", function (e) {
   if (ACC) v.unshift({ icon: "alert", label: "Messaggi", hint: ACC.nonLetti() ? String(ACC.nonLetti()) + " nuovi" : "", run: ACC.apriMessaggi });   // 2/12 (voce 64): inviti nei deal, veti   // il Cestino ha la sua icona, sopra la sigla (29/11 sera)
   if (!isSuper() && !(ACC && ACC.registro() === "nessuno")) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
   if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: window.CRM_DB ? "in una scheda nuova, sola visualizzazione" : "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { vediCome(x); } }; }) });
+  if (window.CRM_DS && CRM_DS.apriIncompleti) { var nI = CRM_DS.contaIncompleti(); v.push({ icon: "alert", label: "Deal incompleti", hint: nI ? String(nI) : "nessuno", run: CRM_DS.apriIncompleti }); }   // 11/12 (Paolo): senza azienda, contatto, pipeline o responsabile
   if (window.CRM_OUTLOOK) { var vo = CRM_OUTLOOK.voce(); if (vo) v.push(vo); }   // 4/12 (voce 72): calendario Outlook; dal 7/12 per tutti (Paolo)
   v.push("-", { icon: "x", label: "Esci", run: esci });
   openMenu(e, { text: u.nome, tag: (ACC ? ACC.nomeProfilo() : nomeTipo(u)).toUpperCase() }, v);

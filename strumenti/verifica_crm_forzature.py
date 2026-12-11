@@ -28,7 +28,7 @@ with sync_playwright() as p:
     J = json.dumps
     def stato(i): return pg.evaluate("(function(id){var d=CRM_API.deals().filter(function(x){return x.id===id})[0];return CRM_API.stato(d,d.pl[0])})(%s)" % J(i))
     def fz(i): return pg.evaluate("CRM_AZ.perDeal(%s).filter(function(a){return !a.ann && a.tipo==='forz'}).map(function(a){return {t:a.oggetto,m:a.mod,x:a.testo,d:a.dir,e:a.esec}})" % J(i))
-    chi = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='perso'}).slice(0,1).map(function(d){return d.id})")
+    chi = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='perso' && (d.az.length || d.ct.length)}).slice(0,1).map(function(d){return d.id})")
     # 1) perso -> aperto: avviso, motivo obbligatorio
     pg.evaluate("CRM_API.schedaDeal(%s)" % J(chi[0])); pg.wait_for_selector("#sch[open]")
     pg.select_option("#sch select[data-pip]", "Interessato"); pg.wait_for_selector("#avD[open]")

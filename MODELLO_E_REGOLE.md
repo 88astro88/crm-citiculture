@@ -340,6 +340,7 @@ Codice: `anag.js` (`CRM_ANAG`). Campi uno per uno: `CAMPI_CONTATTI_AZIENDE.md`.
 | Consensi | quattro caselle provvisorie |
 | Responsabile, origine, descrizione, note | persona o testo libero |
 
+- Un deal **senza azienda e senza contatto può stare solo nel primo stato della pipeline («Prospect»)** finché qualcuno non gliene mette uno (pagina): nasce solo lì; non passa ad altri stati, Vinto e Perso compresi, né con il trascinamento né dalla scheda, dal menu, dalle azioni o spostandolo in un'altra pipeline («Un deal senza azienda e senza contatto può stare solo in «Prospect»: aggiungi prima un'azienda o un contatto»); in modifica non si tolgono entrambi a un deal che sta in un altro stato. Può tornare in Prospect. Lo standby resta possibile. La tessera segnala i deal senza contatto o senza azienda con i bollini. Se manca uno dei due, la creazione chiede conferma.
 - Un deal ha **una sola azienda**. Quando il deal ha una sola azienda, i suoi contatti risultano legati a quell'azienda, salvo che il legame sia stato tolto (un «no» si registra come legame tolto).
 - Collegare un nome che non esiste non lo crea: va creato prima nella sua area.
 - Due schede con lo stesso nome: il programma avvisa «Esiste già…», non impedisce.

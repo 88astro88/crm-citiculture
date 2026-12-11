@@ -28,8 +28,8 @@ with sync_playwright() as p:
     pro = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.stato(d,d.pl[0])==='Da rilanciare'}).slice(0,3).map(function(d){return d.id})")
     for i in pro: pg.evaluate("CRM_API.sposta(%s,'Prospect')" % J(i))
     pg.wait_for_timeout(300); R["messi_in_prospect"] = [stato(i) for i in pro]
-    chi = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='perso'}).slice(0,1).map(function(d){return d.id})")
-    vin = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='vinto'}).slice(0,1).map(function(d){return d.id})")
+    chi = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='perso' && (d.az.length || d.ct.length)}).slice(0,1).map(function(d){return d.id})")
+    vin = pg.evaluate("CRM_API.deals().filter(function(d){return CRM_API.tipo(CRM_API.stato(d,d.pl[0]))==='vinto' && (d.az.length || d.ct.length)}).slice(0,1).map(function(d){return d.id})")
     R["campione"] = [len(pro), len(chi), len(vin)]
     # --- editor pipeline: Prospect bloccato
     pg.click("#gestPip"); pg.wait_for_selector("#pipD[open]")

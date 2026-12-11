@@ -31,7 +31,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `crm.js` | Area Deal: pipeline e stati, filtri, viste Elenco, Pipeline e Bacheca, scheda del deal, chiusure, avvisi, Sposta/Duplica, gestione di pipeline e categorie. Espone `CRM_API`. |
 | `anag.js` | Aree Contatti e Aziende: schede ricavate dai nomi scritti nei deal più le modifiche, legami azienda–contatto. Espone `CRM_ANAG`. |
 | `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, colonna della mail del pannello azione (`posta()`, elemento `#azM`), sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
-| `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni. Espone `CRM_DS`. |
+| `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni; finestra «Deal incompleti» (`#diD`, creata dalla pagina) del menu della sigla. Espone `CRM_DS`. |
 | `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
@@ -348,7 +348,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `tipi` | Il catalogo dei tipi. |
 | `stato()` | I dati salvati (`ST`). |
 
-### 5.3 `CRM_ANAG` (`anag.js`, 23 voci)
+### 5.3 `CRM_ANAG` (`anag.js`, 25 voci)
 
 | Voce | Cosa fa |
 |---|---|
@@ -364,7 +364,9 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `nome(t, k)`, `esiste(t, k)` | Nome mostrato; esistenza della scheda. |
 | `legato(a, c)`, `aziendeDi(c)`, `contattiDi(a)` | Legami azienda–contatto. |
 | `lega(a, c, sì)` | Scrive un legame a mano (sì) o lo toglie (no). |
-| `creaAzienda({…})`, `creaContatto({…})` | Creazione al volo con i soli campi essenziali. |
+| `creaAzienda({…})`, `creaContatto({…})` | Creazione al volo con i soli campi essenziali; tornano la chiave della scheda nata. |
+| `assicura(t, nome, {origine, resp})` | La scheda di un nome scritto nel «Nuovo deal»: se c'è torna la sua chiave, altrimenti la crea (se il nome era di una scheda eliminata, «nome (2)»). |
+| `sincronizza()` | Crea le schede dei nomi usati nei deal che non ne hanno; `db.js` la chiama prima di ogni salvataggio. |
 | `perEmail(m)` | Il contatto (chiave) che ha quell'email tra i recapiti, o vuoto. |
 | `email(k)` | L'indirizzo a cui scrivere al contatto `k`: prima un'«email» (la principale se c'è), poi l'«email generica»; vuoto se non ne ha. Lo usa la colonna della mail del pannello azione. |
 
@@ -386,9 +388,9 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `apriCestino()`, `apriUtenti()`, `apriRegistro()` | Aprono le finestre. |
 | `_U()`, `_salvaU()`, `ridisegnaIo()` | Per `accessi.js`: elenco vivo delle persone, salvataggio, ridisegno della sigla. |
 
-### 5.5 `CRM_DS` (`dasistemare.js`, 3 voci)
+### 5.5 `CRM_DS` (`dasistemare.js`, 6 voci)
 
-`apri()` (apre la finestra, se permesso), `conta()` (elementi da sistemare), `gruppi()` (`{pip, resp, data}`).
+`apri()` (apre la finestra, se permesso), `conta()` (elementi da sistemare), `gruppi()` (`{pip, resp, data}`); per «Deal incompleti»: `apriIncompleti()`, `contaIncompleti()` (deal distinti con almeno una mancanza), `incompleti()` (`{az, ct, pip, resp}`: tutti i deal per chi amministra, gli altri solo i propri).
 
 ### 5.6 `CRM_DB` (`db.js`, 22 voci, solo online)
 
@@ -609,7 +611,8 @@ L'avviso in basso `#dbSola` (`statoSalva`):
 | ok | «Salvato» (più «· database di prova» fuori da `public`) | — |
 | in corso | «Salvataggio…» | — |
 | senza rete | «Modifiche in attesa: nessuna connessione, riprovo» | si riprova ogni 5 secondi; la modifica non si perde |
-| bloccato | «NON SALVATO: … · clic per ricaricare» | conflitto (`CONFLITTO`: «qualcun altro ha cambiato gli stessi dati»), permesso mancante (`PERMESSO` o regola di riga) o errore interno; da qui non si salva più finché non si ricarica |
+| bloccato | «NON SALVATO: … · clic per ricaricare» | conflitto (`CONFLITTO`: «qualcun altro ha cambiato gli stessi dati»), permesso mancante (`PERMESSO` o regola di riga) ; da qui non si salva più finché non si ricarica |
+| errore interno | «NON SALVATO: errore interno (…) · riprovo alla prossima modifica; clic per ricaricare» | la pagina non riesce a preparare il salvataggio (per esempio «riferimenti non risolti»); non è partito nulla, quindi alla modifica successiva si riprova e, se riesce, torna «Salvato» |
 | altri | «Altre persone hanno modificato il CRM · clic per ricaricare» | vedi §9.7 |
 | Vedi come | «Vedi come: sola visualizzazione · questa modifica NON viene salvata» | — |
 
@@ -711,7 +714,7 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | Chiavi `sessionStorage` | 2 |
 | Chiavi tenute in memoria online (`db.js`, `DATI`) | 25 |
 | Finestre `<dialog>` | 23: 19 in `CRM.html`, 4 create da `accessi.js` |
-| Voci degli oggetti pubblici | 192: `CRM_API` 32, `CRM_AZ` 37, `CRM_ANAG` 22, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 13 |
+| Voci degli oggetti pubblici | 198: `CRM_API` 32, `CRM_AZ` 37, `CRM_ANAG` 25, `CRM_UT` 35, `CRM_DS` 6, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 13 |
 | Tabelle lette da `db.js` | 25, più 5 o 6 del modello delle utenze |
 | Tipi di azione | 15 (14 scelti a mano, più la Revisione) |
 | Sistemazioni dei dati con segno | 11 (`seedCat`, `attivati`, `crm_split_v1`, `crm_ut_v2`, `crm_azdata_v1…v7`) |

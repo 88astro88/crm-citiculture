@@ -101,9 +101,48 @@ if (dlg) {
   $("#dsB").addEventListener("input", function (e) { if (e.target.dataset.ds !== "q") return; DS.q = e.target.value; disegna(); var n = $("#dsB [data-ds=q]"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
   $("#dsX").innerHTML = icon("x"); $("#dsX").addEventListener("click", function () { dlg.close(); }); makeDraggable(dlg); dlg.tryClose = function () { dlg.close(); };
 }
+/* ---- 11/12 (Paolo): «Deal incompleti». Solo consultazione: deal senza azienda, senza contatto, senza pipeline, senza responsabile.
+   Gli amministratori vedono tutti i deal; gli altri i propri (responsabile, team o creati da loro). Un clic sul titolo apre il deal. */
+var DI = { tab: "az", q: "" }, diD = null;
+var TABI = { az: "Senza azienda", ct: "Senza contatto", pip: "Senza pipeline", resp: "Senza responsabile" };
+function diAdmin() { return UT.isAdmin ? UT.isAdmin() : UT.isSuper(); }
+function diMio(d) { var u = UT.io && UT.io(); if (!u) return false; return d.resp === u.nome || (d.collab || []).indexOf(u.nome) >= 0 || (d.creato_da && d.creato_da === u.id); }
+function diBase() { return diAdmin() ? API.tuttiDeals() : API.deals().filter(diMio); }
+function diGruppi() {
+  var ds = diBase(), vuoto = function (l) { return !(l || []).filter(Boolean).length; };
+  return { az: ds.filter(function (d) { return vuoto(d.az); }), ct: ds.filter(function (d) { return vuoto(d.ct); }), pip: ds.filter(function (d) { return UT.nonAssegnato(d); }), resp: ds.filter(senzaResp) };
+}
+function diConta() { var g = diGruppi(), u = {}; Object.keys(g).forEach(function (k) { g[k].forEach(function (d) { u[d.id] = 1; }); }); return Object.keys(u).length; }
+function diApri() {
+  if (!diD) {
+    diD = document.createElement("dialog"); diD.id = "diD"; diD.setAttribute("aria-label", "Deal incompleti");
+    diD.innerHTML = '<div class="dlg-head"><h3>Deal incompleti</h3><button class="icon" id="diX" aria-label="Chiudi"></button></div><div id="diB" class="dlg-body"></div>';
+    document.body.appendChild(diD); $("#diX").innerHTML = icon("x"); $("#diX").addEventListener("click", function () { diD.close(); }); makeDraggable(diD); diD.tryClose = function () { diD.close(); };
+    $("#diB").addEventListener("click", function (e) {
+      var t = e.target.closest("[data-di-tab]"); if (t) { DI.tab = t.dataset.diTab; DI.q = ""; diDisegna(); return; }
+      var d = e.target.closest("[data-di-deal]"); if (d) { API.schedaDeal(d.dataset.diDeal); return; }
+      var a = e.target.closest("[data-di-ds]"); if (a) { diD.close(); apri(); }
+    });
+    $("#diB").addEventListener("input", function (e) { if (e.target.dataset.di !== "q") return; DI.q = e.target.value; diDisegna(); var n = $("#diB [data-di=q]"); n.focus(); n.setSelectionRange(n.value.length, n.value.length); });
+  }
+  diDisegna(); if (!diD.open) { diD.classList.add("center"); openDialog(diD); }
+}
+function diDisegna() {
+  if (!diD) return;
+  var g = diGruppi(), q = DI.q.toLowerCase(), l = g[DI.tab].filter(function (d) { return !q || testoD(d).indexOf(q) >= 0; });
+  var h = '<div class="seg ds-tab" role="tablist">' + Object.keys(TABI).map(function (k) { return '<button type="button" role="tab" data-di-tab="' + k + '" class="' + (DI.tab === k ? "on" : "") + '" aria-selected="' + (DI.tab === k) + '">' + esc(TABI[k]) + ' <span class="n">' + g[k].length + "</span></button>"; }).join("") + "</div>";
+  h += '<p class="hint">' + (diAdmin() ? "Tutti i deal del CRM." : "I tuoi deal: quelli di cui sei responsabile, nel team, o creati da te.") + " Clic sul titolo per aprire il deal e completarlo." +
+    ((DI.tab === "pip" || DI.tab === "resp") && (UT.puoDaSistemare ? UT.puoDaSistemare() : UT.isSuper()) ? ' Per sistemarne molti insieme: <button type="button" class="link" data-di-ds>Da sistemare</button>.' : "") + "</p>";
+  h += '<div class="reg-f"><label class="grow">Cerca<input type="search" data-di="q" value="' + esc(DI.q) + '" placeholder="deal, azienda, contatto, responsabile…"></label></div>';
+  h += '<div class="reg-w"><table class="reg-t ds-t"><thead><tr><th>Deal</th><th>Azienda</th><th>Contatti</th><th>Responsabile</th><th>Pipeline e stato</th><th>Creato</th></tr></thead><tbody>' +
+    (l.slice(0, 500).map(function (d) { var p = d.pl[0]; return '<tr><td><button type="button" class="link" data-di-deal="' + esc(d.id) + '">' + esc(d.titolo) + "</button></td><td>" + esc((d.az || []).join(", ") || "—") + "</td><td>" + esc((d.ct || []).join(", ") || "—") + "</td><td>" + esc(d.resp || "—") + "</td><td>" + esc(p ? p + " · " + (API.stato(d, p) || "") : "—") + "</td><td>" + esc(it(d.creato)) + "</td></tr>"; }).join("") || '<tr><td colspan="6" class="hint">Nessun deal.</td></tr>') + "</tbody></table></div>";
+  if (l.length > 500) h += '<p class="hint">Mostrati i primi 500 di ' + l.length + ": restringi con «Cerca».</p>";
+  $("#diB").innerHTML = h;
+}
+document.addEventListener("crm-stato", function () { if (diD && diD.open) diDisegna(); });
 /* il numero di elementi da sistemare sulla rotellina delle Impostazioni (solo per i superamministratori) */
 function segno() { var b = $("#rImpost"); if (!b) return; var n = (UT.puoDaSistemare ? UT.puoDaSistemare() : UT.isSuper()) ? conta() : 0; if (n) b.setAttribute("data-nf", n > 999 ? "999+" : n); else b.removeAttribute("data-nf"); }
 document.addEventListener("crm-stato", function () { segno(); if (dlg && dlg.open) disegna(); });
 segno();
-window.CRM_DS = { apri: apri, conta: conta, gruppi: gruppi };
+window.CRM_DS = { apri: apri, conta: conta, gruppi: gruppi, apriIncompleti: diApri, contaIncompleti: diConta, incompleti: diGruppi };
 })();

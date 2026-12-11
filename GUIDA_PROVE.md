@@ -6,7 +6,7 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 57 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 58 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
 | **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 17 |
 
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 57 prove offline
+## 4. Le 58 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -173,7 +173,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `badge_storico` | F | Nello storico del pannello i badge sono fissi; in Agenda hanno il passaggio del mouse. |
 | `menu_azioni` | F | Tasto destro su un'azione: otto voci nell'ordine deciso, titolo, stato; voci spente col motivo; Sposta data (Domani tiene l'ora, Annulla); Modifica; Elimina con motivo obbligatorio (dal menu e dal pannello), Revisione «Azione eliminata», Annulla; niente menu nella lista del pannello; Revisione con Modifica ed Elimina spente; «Questo giorno» › Nuova azione. |
 
-### 4.6 Area Azioni (8)
+### 4.6 Area Azioni (9)
 
 | Nome | E | Cosa controlla |
 |---|---|---|
@@ -185,6 +185,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `agenda_gestite` | F | «Da gestire» / «Gestite»: trascinamenti con avviso, follow-up, risposta; annullamenti; riapertura con nota «Azione riaperta». |
 | `26nov` | A | Righe dell'Agenda senza pulsanti; interruttore «solo da gestire» spento; ricevuta già completata. Legge anche i deal con etichetta DEAL FERMO / DEAL SCADUTO. |
 | `outlook` | F | Calendario Outlook (`outlook.js`, caricato a mano con un `CRM_DB` finto, senza rete): selettore «Solo task / Tutti gli impegni / Solo il mio calendario» (di partenza «Solo task», senza eventi; la scelta resta; «Solo il mio calendario» in Mese e Settimana: appuntamenti sì, azioni no; barra su una riga da 1100 a 1920 px, scritte lunghe a 1920), eventi in Settimana nella fascia giusta, tutto il giorno in «Senza orario», 23:00 non in «Senza orario», privato senza titolo, conteggio invariato, niente pannello al clic (si apre Outlook sul web), Mese sì, Agenda no (niente selettore; pulsante «Agenda task» con il fulmine), chiamate all'avvio, voce del menu della sigla, «Aggiorna ora», scollega (niente selettore). Dal 7/12: clic su un evento → menu «Salva come azione» / «Apri in Outlook»; «Salva come azione» da un evento futuro (DA FARE) e passato (COMPLETATA alla data dell'evento), evento non più doppio; «+ Evento»; nel pannello «Aggiungi azione» e «Aggiungi evento semplice» della stessa larghezza; modulo dell'evento nel pannello (nessuna finestra sopra, stessa larghezza), senza promemoria, chiamata `evento`; «+ Evento» apre il pannello «Nuovo evento» sul modulo, «Annulla» lo chiude; avviso solo dall'Agenda task; chiamata `task` dopo i salvataggi di azioni. Dal 8/12: tasto destro sull'evento (stesso menu); pulsante aperto pieno e l'altro spento; nel modulo dell'evento niente frase, spunta «Collega a Deal», ricerca con risultati «Titolo (Pipeline)», `nota` «Deal: …» e chiave `crm_outlook_deal`; nel modulo dell'azione ricerca del deal scrivendo, «Nessun deal trovato», Esc chiude solo l'elenco. Le prove che sceglievano il deal dalla tendina usano `CRM_AZ.scegliDeal`. |
+| `outlook_calendari` | F | Pannello «Calendari» (`outlook.js` con un `CRM_DB` finto, migrazione 020): in cima al menu laterale in Settimana; righe (principale, propri accesi, «CRM Citiculture» spento e bloccato col lucchetto, sparito; non gli spenti né i condivisi); spunta dell'account a tre stati; eventi solo dei calendari accesi; colore sull'evento (barra di 3 px); «anche in»; pallini verde e rosso; «Mostra nascosti»; accendere (salva, mostra, rilegge Outlook) e spegnere; tavolozza senza toccare la spunta; colore salvato e usato; gruppo chiuso; «Calendari» e «Filtri» a fisarmonica (di partenza «Filtri»), in una cornice grigio chiaro (anche i Filtri dell'Agenda task), con l'apertura che scorre; account rinominato con doppio clic o matita (vuoto = indirizzo); avviso con «Solo task»; niente pannello in Agenda task. |
 
 ### 4.7 Contatti e aziende (1)
 
@@ -215,7 +216,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `crm.js`: pipeline e stati | §4.4, più `gestisci_deal`, `standby_scheda`, `menu_deal` | `prova_sposta_chiuso`, `prova_pipeline_scheda` |
 | `azioni.js`: pannello azione | §4.5, più `attivati`, `forzature` | — |
 | `azioni.js`: area Azioni | §4.6, più `programmate`, `badge_storico` | — |
-| `outlook.js`, `supabase/functions/ms-*` (solo online) | `outlook` | `prova_outlook_scrittura`, `esegui_online.py` su `menu_deal`, `menu_azioni`; con il calendario vero: collegare dal menu della sigla su `?schema=collaudo` |
+| `outlook.js`, `supabase/functions/ms-*` (solo online) | `outlook`, `outlook_calendari` | `prova_outlook_scrittura`, `esegui_online.py` su `menu_deal`, `menu_azioni`; con il calendario vero: collegare dal menu della sigla su `?schema=collaudo` |
 | Menu del tasto destro, menu di `stile/stile-paolo.js` | `menu_deal`, `menu_azioni`, `nuovo_da_area`, `menu_filtri` | — |
 | `anag.js` | `anagrafiche`, `nuovo_contatto`, `contatti_sel` | `prova_recapito_principale`, `prova_scheda_contatti` |
 | `utenti.js` | `utenti`, `da_sistemare`, `pipeline_permessi` | `prova_accessi`, `prova_vedi_come_pagina`, `esegui_online.py` su `menu_deal`, `da_sistemare` |
@@ -224,7 +225,7 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 57 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 58 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 
@@ -247,7 +248,7 @@ py -3 strumenti/supabase/esegui_online.py --schema collaudo "<cartella CRM>" nom
 ```
 
 - Lancia `esegui_prove.py` con le prove offline indicate, **senza cambiarle**: mette nel `PYTHONPATH` la cartella `strumenti/supabase/online_shim/`, e Python carica da solo `sitecustomize.py` (attivo solo con la variabile `CRM_ONLINE`, che `esegui_online.py` imposta allo schema scelto).
-- `sitecustomize.py` cambia Playwright nel processo della prova: ogni `CRM.html?utente=XX` diventa `CRM_online.html?schema=<schema>`, entrando come XX; le chiamate a Supabase le serve dallo schema, come quell'utente, in **una transazione per prova**, annullata alla fine; ogni nuovo browser della prova riparte dallo stesso punto (come una prova offline riparte da un browser vuoto); prima di cambiare pagina aspetta che i salvataggi in corso finiscano. Serve le funzioni `crm_salva`, `crm_deal_altri`, `crm_registro_mio`, `crm_cestino_ripristini`, `crm_collega_utente`, `crm_ultima_altrui`, `crm_outlook_stato`, `crm_outlook_eventi`.
+- `sitecustomize.py` cambia Playwright nel processo della prova: ogni `CRM.html?utente=XX` diventa `CRM_online.html?schema=<schema>`, entrando come XX; le chiamate a Supabase le serve dallo schema, come quell'utente, in **una transazione per prova**, annullata alla fine; ogni nuovo browser della prova riparte dallo stesso punto (come una prova offline riparte da un browser vuoto); prima di cambiare pagina aspetta che i salvataggi in corso finiscano. Serve le funzioni `crm_salva`, `crm_deal_altri`, `crm_registro_mio`, `crm_cestino_ripristini`, `crm_collega_utente`, `crm_ultima_altrui`, `crm_outlook_stato`, `crm_outlook_eventi`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`.
 - **Controllo di rilettura.** Quando la prova chiude il browser (o esce dal blocco di Playwright), per ogni pagina online aperta: aspetta la fine dei salvataggi, fotografa ciò che il programma ha in memoria (deal con stato, esito, team, etichetta, standby, prossima azione; azioni con «gestita» e «manca follow-up»; pipeline e stati; schede di contatti e aziende con i legami; utenti; cestino), riapre la pagina e confronta con ciò che il database restituisce. Esito in `strumenti/supabase/esiti_online/<prova>.json` (fuori da git).
 - Per ogni prova una riga: esito dei controlli (come `esegui_prove.py`), `rilettura OK` o `rilettura NO`, numero di salvataggi, e sotto gli eventuali salvataggi rifiutati, blocchi e differenze. In fondo `RIEPILOGO: {'ok': …, 'rosse': …}`: è OK solo una prova con controlli OK **e** rilettura OK.
 - Tempo massimo per tutto il gruppo: 900 secondi. Lanciare poche prove per volta.

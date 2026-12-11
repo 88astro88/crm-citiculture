@@ -263,6 +263,7 @@ Vedi §9.
 | Scrittura | `modulo(quando)` dà l'HTML del modulo dell'evento `#olF` (classe `az-f ol-mod`: spunta «Collega a Deal» che mostra `.ol-dl` con `CRM_AZ.cercaDeal('name="deal"')`, titolo, tutto il giorno, inizio, fine, luogo, promemoria spento; avviso `#olAg` se si è in Agenda task), che `azioni.js` mette nel pannello al posto del modulo dell'azione; `monta(radice)` aggancia i controlli e l'invio (`ms-collega` con azione `evento` e, con un deal, `nota` «Deal: Titolo (Pipeline)»; l'id dell'evento creato e il deal vanno nella chiave `crm_outlook_deal`, che `menuEvento` passa a `daEvento` come `e.deal`; poi `CRM_AZ.fineEvento()` e rilettura degli eventi); `nuovoEvento(o)` apre il pannello già sul modulo (`CRM_AZ.nuova("", {quando, evento: true})`); `puoScrivere()` = collegato e non in «Vedi come»; `pulsanteBarra()` mette «+ Evento» (`#az2Evento`, classe `ol-nuovo`) dopo `#az2Nuovo`. Su `crm-azioni-salvate` (da `db.js`), dopo 8 secondi senza altri salvataggi, `ms-collega` con azione `task` (calendario «CRM Citiculture» di tutti gli interessati); se risponde che un altro giro sta già scrivendo (`io.occupato`), riprova dopo 30 secondi, fino a 3 volte. Il `<style>` del file dà anche `.az-add2` (i due pulsanti del pannello, stessa larghezza), `.ol-nuovo` (bordo blu `--c-ol`) e `.ol-mod` (modulo a una colonna) |
 | Dati | `leggiStato`, `leggiEventi` (da 3 mesi prima a 12 mesi dopo), `sincronizza(forza)` (funzione dei server `ms-collega`, azione `sincronizza`), `collega` (va alla pagina di accesso Microsoft), `scollega` |
 | Selettore | `MODO` (`task`, `tutti` o `mio`, chiave `crm_outlook_modo`), `selettore(vista)`: HTML del selettore «Solo task / Tutti gli impegni / Solo il mio calendario» che `filtri2` mette in fondo alla barra (vuoto se Outlook non è collegato e in Agenda task); clic su `data-olmodo` → salva e ridisegna. `eventi()` dà eventi con `tutti` e `mio`; con `mio` `sett2` e `cal2` (`azioni.js`) non mettono le azioni. Il `<style>` del file accorcia prima le scritte della barra quando c'è il selettore (`@container` 1420 e 1045 px, `:has(.ol-sel)`) |
+| Calendari | `CALS` (da `crm_outlook_calendari`, migrazione 020), `CALOK` (il database ha la 020), `CONDIVISI` (falso: i calendari condivisi non si mostrano), `TAV` (12 colori); `leggiCalendari`, `calDi`, `visibile` (eventi solo dei calendari accesi; quelli senza calendario o di un calendario sconosciuto si vedono); `pannello(vista)` dà `#olCal`, che `lato2` (`azioni.js`) mette in cima a `#azSide2`; `dentro`, `aggiornaPannello` (lo ridisegna da solo e dà il terzo stato alla spunta dell'account), `righe`, `spuntabili`, `imposta` (`crm_outlook_calendario_imposta`; si vede subito, torna indietro se il salvataggio fallisce), `tavolozza` (`.ol-pal`), `chiudiTav`; accendere un calendario chiama `sincronizza(true)`. `fisarmonica` (con il pannello presente, «Calendari» e «Filtri» di `lato2`: se ne apre uno solo, di partenza «Filtri»; nasconde il `.stack` dei filtri), `rinomina` (nome dell'account solo nel CRM). Chiavi `crm_outlook_nascosti`, `crm_outlook_chiuso`, `crm_outlook_lato`, `crm_outlook_nome_account` |
 | Menu | `voce()`: la voce del menu della sigla (la aggiunge `utenti.js`, per ogni utente) |
 | Avvio | messaggio al ritorno da Microsoft (`?outlook=collegato` o `errore&motivo=…`, poi tolti dall'indirizzo); stato, eventi, sincronizzazione; di nuovo ogni 15 minuti. In «Vedi come» non parte |
 
@@ -435,11 +436,13 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `CRM_CONFIG` | `config.js` | `{url, chiavePubblica, schema, recuperoPassword}` |
 | `CRM_PIPECD` | `db.js`, `crm.js` (`nuovaPipCd`) | `{nome pipeline: codice di chi l'ha creata}` |
 
-### 5.9 `CRM_OUTLOOK` (`outlook.js`, 11 voci, solo online)
+### 5.9 `CRM_OUTLOOK` (`outlook.js`, 13 voci, solo online)
 
 | Voce | Cosa fa |
 |---|---|
-| `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese (vuoto con «Solo task»). |
+| `pannello(vista)` | HTML del pannello «Calendari» (`#olCal`, vuoto in Agenda task e senza calendari) per il menu laterale. |
+| `calendari()` | Copia dell'elenco dei calendari Outlook della persona. |
+| `eventi(da, a)` | Elementi Outlook tra due giorni, per Settimana e Mese (vuoto con «Solo task»; solo i calendari accesi). |
 | `selettore(vista)` | HTML del selettore «Solo task / Tutti gli impegni / Solo il mio calendario» per la barra dell'area Azioni. |
 | `modo()` | `task` o `tutti`. |
 | `chip(x)` | Il riquadro di un evento. |
@@ -495,6 +498,10 @@ Ogni lettura e scrittura è protetta da `try/catch`. Le chiavi marcate «dato» 
 | `crm_ordcol` | preferenza | `crm.js` | `{campo: [chiavi…]}`: ordine delle colonne della Bacheca |
 | `crm_area` | preferenza | `anag.js`, `azioni.js`, `utenti.js` | Ultima area: `deal`, `azioni`, `ct`, `az` |
 | `crm_outlook_deal` | dato | `outlook.js` (solo online) | `{idEvento: idDeal}`: eventi creati con «Collega a Deal» in questo browser |
+| `crm_outlook_nascosti` | preferenza | `outlook.js` (solo online) | `1` = «Mostra nascosti» acceso nel pannello «Calendari» |
+| `crm_outlook_chiuso` | preferenza | `outlook.js` (solo online) | `1` = gruppo dell'account chiuso nel pannello «Calendari» |
+| `crm_outlook_lato` | preferenza | `outlook.js` (solo online) | `cal` = aperto «Calendari» (e chiusi i «Filtri»); altrimenti aperti i «Filtri» |
+| `crm_outlook_nome_account` | preferenza | `outlook.js` (solo online) | nome dell'account Outlook nel pannello «Calendari», scelto dalla persona (assente = l'indirizzo) |
 | `crm_outlook_modo` | preferenza | `outlook.js` (solo online) | `task`, `tutti` o `mio`; assente = `task` |
 | `crm_az2` | preferenza | `azioni.js` | `{vista, m, fut, vis, fs, v3}`; `vista` si scrive ma non si rilegge (l'area si apre su Agenda) |
 | `tema` | preferenza | `stile-paolo.js` (letta anche dallo script in testa a `CRM.html`) | `light`, `sabbia`, `salvia`, `dark`; assente = segue il sistema operativo |
@@ -681,7 +688,7 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `anag.js` | 414 |
 | `accessi.js` | 361 |
 | `dasistemare.js` | 109 |
-| `outlook.js` | 220 |
+| `outlook.js` | 332 |
 | `stile/stile-paolo.js` | 293 |
 | `config.js` | 13 |
 | `crm_dati.js` | 1 |
@@ -690,19 +697,19 @@ All'apertura `crm_ultima_altrui()` dà il numero dell'ultima riga di registro sc
 | `crm-colori.css` | 39 |
 | `CRM.html` | 225 |
 | `CRM_online.html` | 221 |
-| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5689 |
+| JavaScript del programma (senza `crm_dati.js` e `config.js`) | 5801 |
 
 **Altri numeri**
 
 | Cosa | Quanti |
 |---|---|
-| Prove della pagina `strumenti/verifica_crm_*.py` | 57 |
+| Prove della pagina `strumenti/verifica_crm_*.py` | 58 |
 | Prove del database e della pagina online `strumenti/supabase/prova_*.py` | 18 |
-| Chiavi `localStorage` in uso | 35: 24 dati, 10 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
+| Chiavi `localStorage` in uso | 37: 24 dati, 12 preferenze (compreso `tema`), `crm_auth`; più 4 cancellate all'avvio |
 | Chiavi `sessionStorage` | 2 |
 | Chiavi tenute in memoria online (`db.js`, `DATI`) | 25 |
 | Finestre `<dialog>` | 23: 19 in `CRM.html`, 4 create da `accessi.js` |
-| Voci degli oggetti pubblici | 190: `CRM_API` 32, `CRM_AZ` 37, `CRM_ANAG` 22, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 11 |
+| Voci degli oggetti pubblici | 192: `CRM_API` 32, `CRM_AZ` 37, `CRM_ANAG` 22, `CRM_UT` 35, `CRM_DS` 3, `CRM_DB` 22, `CRM_ACC` 28, `CRM_OUTLOOK` 13 |
 | Tabelle lette da `db.js` | 25, più 5 o 6 del modello delle utenze |
 | Tipi di azione | 15 (14 scelti a mano, più la Revisione) |
 | Sistemazioni dei dati con segno | 11 (`seedCat`, `attivati`, `crm_split_v1`, `crm_ut_v2`, `crm_azdata_v1…v7`) |

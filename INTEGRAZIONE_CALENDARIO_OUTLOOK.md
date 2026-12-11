@@ -23,7 +23,7 @@
 ## 3. I passi ancora da fare
 
 ### Passo 1 — Distinguere azioni ed eventi (in parte fatto)
-Oggi: eventi trasparenti col bordo tratteggiato grigio; pulsanti e moduli di Outlook col bordo tratteggiato blu. Il colore del livello non deve confondersi con i colori di stato delle azioni (`crm-colori.css`). Con più fornitori: un colore per calendario, testo scuro su colori chiari, livelli accendibili.
+Oggi: eventi trasparenti col bordo tratteggiato grigio; pulsanti e moduli di Outlook col bordo tratteggiato blu. **10/12, sul ramo `outlook-calendario`**: pannello «Calendari» con un colore per calendario (sfondo tenue, barra piena, bordo tratteggiato) e livelli accendibili (`LISTA_LAVORI_CRM.md` voce 72). Il colore del livello non deve confondersi con i colori di stato delle azioni (`crm-colori.css`). Con più fornitori: un colore per calendario, testo scuro su colori chiari, livelli accendibili.
 
 ### Passo 4 — Call
 - Il link c'è già: `evento_outlook.link_call` (da `onlineMeeting.joinUrl`); nelle viste ancora non si usa.
@@ -61,8 +61,8 @@ Da definire con Paolo.
 
 1. Il calendario «CRM Citiculture» toglie anche gli eventi aggiunti a mano? (proposta di Claude: solo quelli scritti dal CRM; voce 72).
 2. Le scelte prese da Claude il 7/12, da confermare (`INTEGRAZIONE_OUTLOOK.md` §7): deal proposto solo se unico; evento nuovo «occupato»; finestre delle task (90 giorni indietro, 400 avanti).
-3. Se serve anche un calendario condiviso di Citiculture (altri permessi, `Calendars.Read.Shared`, e un nuovo consenso).
-4. Se le azioni create da un evento devono seguire l'evento quando cambia in Outlook (oggi no: l'azione resta com'è).
+3. ~~Se serve anche un calendario condiviso di Citiculture (altri permessi, `Calendars.Read.Shared`, e un nuovo consenso).~~ **Deciso da Paolo il 10/12: no**, i calendari condivisi restano nascosti (`CONDIVISI = false`): gli bastano le riunioni a cui è invitato, che stanno nel calendario principale.
+4. ~~Se le azioni create da un evento devono seguire l'evento quando cambia in Outlook (oggi no: l'azione resta com'è).~~ **Deciso da Paolo il 10/12: sì**, l'azione nata da un evento segue l'evento quando cambia in Outlook. Da costruire (non ancora fatto).
 
 ## 5. Regole per le prove con il calendario vero
 

@@ -68,6 +68,8 @@ if os.environ.get("CRM_ONLINE"):
                     elif f in ("crm_collega_utente", "crm_ultima_altrui"): r = c.run("select %s()" % f)[0][0]
                     elif f == "crm_outlook_stato": r = c.run("select crm_outlook_stato()")[0][0]   # 4/12 (voce 72): calendario Outlook
                     elif f == "crm_outlook_eventi": r = c.run("select crm_outlook_eventi(cast(:a as date), cast(:b as date))", a=corpo.get("p_da"), b=corpo.get("p_a"))[0][0]
+                    elif f == "crm_outlook_calendari": r = c.run("select crm_outlook_calendari()")[0][0]   # 10/12 (voce 72, migrazione 020)
+                    elif f == "crm_outlook_calendario_imposta": c.run("select crm_outlook_calendario_imposta(:i, cast(:a as boolean), :k)", i=corpo.get("p_id"), a=corpo.get("p_acceso"), k=corpo.get("p_colore")); r = None
                     else: raise Exception("funzione non prevista: " + f)
                     if f == "crm_salva": c.run("release savepoint q")
                     else: c.run("rollback to savepoint q")

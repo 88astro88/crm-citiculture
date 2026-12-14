@@ -608,7 +608,8 @@ mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b
   '<button type="button" class="primary" id="azMInvia" title="Manda la mail dalla tua casella Outlook">' + icon("send", "ic") + "<span>Invia</span></button></div></div>";
 function emailDi(k) { return window.CRM_ANAG && CRM_ANAG.email ? CRM_ANAG.email(k) : ""; }
 function nomeCt(k) { return window.CRM_ANAG && CRM_ANAG.nome ? CRM_ANAG.nome("ct", k) : k; }
-function mailVuole() { if (!inModulo() || PN.evt) return false; var t = $('#azPL [data-f="tipo"]'), d = $('#azPL [data-f="dir"]'); return !!t && t.value === "email" && (!d || d.value !== "in"); }
+function mailVuole() { if (!inModulo() || PN.evt) return false; if (window.CRM_OUTLOOK && CRM_OUTLOOK.postaVisibile && !CRM_OUTLOOK.postaVisibile()) return false;   // 14/12 (voce 80): spenta dall'amministratore
+  var t = $('#azPL [data-f="tipo"]'), d = $('#azPL [data-f="dir"]'); return !!t && t.value === "email" && (!d || d.value !== "in"); }
 function posta() {
   if (!PM || !mcol) return;
   if (PM.pn !== PN) { PM.pn = PN; PM.chiusa = false; PM.aMan = false; PM.all = []; $("#azMA").value = $("#azMCc").value = ""; mostraAll(); }

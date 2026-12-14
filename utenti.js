@@ -249,6 +249,7 @@ if (rImp) rImp.addEventListener("click", function (e) {
     ACC && isSuper() ? { icon: "alert", label: "Eccezioni", hint: ACC.eccAperte() ? String(ACC.eccAperte()) + " da vedere" : "", run: ACC.apriEccezioni } : null,   // 2/12 (voce 64)
     ACC && isSuper() ? { icon: "eye", label: "Da controllare", hint: "contatti e aziende cambiati da altri", run: ACC.apriControllo } : null,   // 2/12 notte: solo consultazione
     isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
+    window.CRM_OUTLOOK && CRM_OUTLOOK.vocePosta ? CRM_OUTLOOK.vocePosta() : null,   // 14/12 (Paolo, voce 80): mail dal CRM accesa o spenta per tutti
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },
     isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Il mio registro", hint: "dal menu della sigla", run: apriReg }
   ].filter(Boolean));

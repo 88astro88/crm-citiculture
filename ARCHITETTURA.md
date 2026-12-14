@@ -456,6 +456,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `modulo(quando)`, `monta(radice)` | HTML del modulo dell'evento e aggancio dei suoi controlli (per `azioni.js`). |
 | `puoScrivere()` | Vero se Outlook è collegato e non si è in «Vedi come». |
 | `mandaMail(o)` | Manda una mail dalla casella Outlook di chi è entrato (`ms-collega`, azione `mail`; `o` = `{a, cc, oggetto, testo, allegati}`). La usa «Invia» della colonna della mail (`azioni.js`, `invia()`). |
+| `postaAttiva()`, `postaVisibile()`, `vocePosta()` | Interruttore «Mail dal CRM» (impostazione generale `posta_attiva`, letta all'avvio con `crm_impostazioni`, anche in «Vedi come»). `postaVisibile()` = accesa, oppure chi è entrato è amministratore (`CRM_ACC.isAdmin()`): `azioni.js` (`mailVuole`) apre la colonna della mail solo se è vera. `vocePosta()` = la voce del menu Impostazioni per gli amministratori (`utenti.js`), che la accende o spegne con `crm_imposta`. |
 
 ## 6. Eventi
 

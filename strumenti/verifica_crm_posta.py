@@ -78,6 +78,16 @@ with sync_playwright() as p:
             pg.evaluate("document.querySelectorAll('dialog[open]').forEach(function(x){x.close()})"); pg.evaluate("CRM_AZ.apri(%s)" % J(N[0]["id"])) if pg.evaluate("typeof CRM_AZ.apri==='function'") else None
             pg.wait_for_timeout(400)
             chk("21 azione mail aperta in visualizzazione: niente colonna" + T, not pg.is_visible("#azM"))
+        # 14/12 (voce 80): l'amministratore spegne la mail dal CRM → niente colonna, Email si registra come prima; riaccesa → torna
+        pg.evaluate("document.querySelectorAll('dialog[open]').forEach(function(x){x.close()})")
+        pg.evaluate("window.CRM_OUTLOOK.postaVisibile=function(){return !!window._pv}; window._pv=false")
+        pg.evaluate("CRM_AZ.nuova(%s)" % J(d)); pg.wait_for_selector("#azP[open]"); pg.click("#azAdd"); pg.wait_for_timeout(300)
+        pg.click("#azTB"); pg.click("#azTL2 [data-tv=email]"); pg.wait_for_timeout(500)
+        chk("25 mail spenta: Email senza colonna, con Oggetto e Descrizione nel modulo" + T, not pg.is_visible("#azM") and not pg.evaluate("document.querySelector('#azP').classList.contains('azp-mail')") and pg.is_visible("#azPL [data-f=oggetto]") and pg.is_visible("#azPL [data-f=testo]"))
+        pg.evaluate("window._pv=true; document.querySelectorAll('dialog[open]').forEach(function(x){x.close()})")
+        pg.evaluate("CRM_AZ.nuova(%s)" % J(d)); pg.wait_for_selector("#azP[open]"); pg.click("#azAdd"); pg.wait_for_timeout(300)
+        pg.click("#azTB"); pg.click("#azTL2 [data-tv=email]"); pg.wait_for_timeout(500)
+        chk("26 mail riaccesa: la colonna torna" + T, pg.is_visible("#azM"))
         ctx.close()
     b.close()
 print(json.dumps({"ERR": ERR}, ensure_ascii=False))

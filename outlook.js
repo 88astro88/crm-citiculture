@@ -166,19 +166,19 @@ function nuovoEvento(o) {   // da «+ Evento» e dal menu del giorno: si apre il
 /* 11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (ms-collega, azione «mail»). o = {a, cc, oggetto, testo, allegati} */
 function mandaMail(o) { return DB.funzione("ms-collega", Object.assign({ azione: "mail", schema: DB.schema }, o)); }
 /* 14/12 (Paolo, voce 80): interruttore della funzione mail, uguale per tutti (impostazione «posta_attiva», migrazione 022).
-   Spenta: la colonna della mail la vedono solo gli amministratori; gli altri registrano le mail come prima. Si legge all'avvio;
-   database senza la 022 o lettura non riuscita = spenta. La cambia un amministratore da Impostazioni › «Mail dal CRM». */
+   Spenta: la colonna della mail la vede solo il superamministratore (Paolo, 14/12: «solo superadmin»); gli altri registrano le mail come prima. Si legge all'avvio;
+   database senza la 022 o lettura non riuscita = spenta. La cambia il superamministratore da Impostazioni › «Mail dal CRM». */
 var POSTA = false;
-function admin() { return !!(window.CRM_ACC && CRM_ACC.isAdmin && CRM_ACC.isAdmin()); }
+function admin() { return !!(window.CRM_ACC && CRM_ACC.isSuper && CRM_ACC.isSuper()); }   // solo il superamministratore
 function leggiPosta() { return DB.rpc("crm_impostazioni").then(function (o) { POSTA = !!(o && o.posta_attiva === true); }, function () { POSTA = false; }); }
 function postaVisibile() { return POSTA || admin(); }
-function vocePosta() {   // voce del menu Impostazioni (utenti.js), solo per gli amministratori
+function vocePosta() {   // voce del menu Impostazioni (utenti.js), solo per il superamministratore
   if (!admin()) return null;
-  return { icon: "mail", label: "Mail dal CRM", hint: POSTA ? "attiva per tutti" : "nascosta: la vedono solo gli amministratori", disabled: !!DB.solaLettura, run: function () {
+  return { icon: "mail", label: "Mail dal CRM", hint: POSTA ? "attiva per tutti" : "nascosta: la vedi solo tu", disabled: !!DB.solaLettura, run: function () {
     var on = !POSTA;
     DB.rpc("crm_imposta", { p_chiave: "posta_attiva", p_valore: on }).then(function (o) {
       POSTA = !!(o && o.posta_attiva === true);
-      avviso(POSTA ? "Mail dal CRM attiva per tutti (gli altri la vedono quando ricaricano la pagina)" : "Mail dal CRM nascosta: ora la vedono solo gli amministratori");
+      avviso(POSTA ? "Mail dal CRM attiva per tutti (gli altri la vedono quando ricaricano la pagina)" : "Mail dal CRM nascosta: ora la vedi solo tu");
     }, function (e) { avviso("Impostazione non cambiata: " + ((e && e.message) || e)); });
   } };
 }

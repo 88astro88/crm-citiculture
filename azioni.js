@@ -592,7 +592,6 @@ Object.assign(ICONS, {
 });
 var PM = { pn: null, chiusa: false, aMan: false, all: [] }, mcol = document.createElement("aside");
 mcol.id = "azM"; mcol.setAttribute("aria-label", "Scrivi la mail"); pdlg.appendChild(mcol);
-var NON_ATT = ' title="Non ancora attivo" data-mna';
 mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b><span class="spacer"></span><button type="button" class="icon" id="azMX" title="Chiudi la mail (l’azione resta)" aria-label="Chiudi la mail">' + icon("x") + "</button></div>" +
   '<div class="azm-b"><div class="azm-r"><span>Da</span><b id="azMDa"></b></div>' +
   '<label class="azm-r"><span>A</span><input type="text" id="azMA" autocomplete="off" spellcheck="false"></label><p class="azm-av" id="azMAv" hidden></p>' +
@@ -601,11 +600,13 @@ mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b
   '<textarea id="azMT" aria-label="Testo della mail" placeholder="Scrivi la mail…"></textarea>' +
   '<div class="azm-firma" id="azMFi"><div class="azm-fh"><label class="az-swl az-ck"><input type="checkbox" id="azMFiOn"><i></i><span>Firma</span></label><select id="azMFiSel" aria-label="Firma da usare" hidden></select></div>' +
   '<div class="azm-fp" id="azMFiP" hidden></div><p class="azm-fn" id="azMFiN"></p></div><div class="azm-all" id="azMAll" hidden></div></div><p class="azm-err" id="azMErr" role="alert" hidden></p>' +
-  '<div class="azm-f"><input type="file" id="azMFile" multiple hidden><div class="azm-fr">' +
+  '<div class="azm-f"><input type="file" id="azMFile" multiple hidden>' +
+  '<div class="azm-pr" id="azMPr" hidden><label>Invia il<input type="datetime-local" id="azMPrQ"></label><span class="spacer"></span><button type="button" id="azMPrNo">Annulla</button><button type="button" class="primary" id="azMPrOk">' + icon("clock", "ic") + '<span>Programma</span></button></div>' +
+  '<div class="azm-fr">' +
   '<button type="button" id="azMClip" title="Allega file">' + icon("clip", "ic") + "<span>Allegati</span></button>" +
   '<button type="button" id="azMFirme" title="Crea, modifica e scegli le tue firme">' + icon("firma", "ic") + "<span>Gestisci firme</span></button></div>" +
-  '<div class="azm-fr"><button type="button" id="azMBozza"' + NON_ATT + ">" + icon("save", "ic") + "<span>Salva bozza</span></button>" +
-  '<button type="button" id="azMProg"' + NON_ATT + ">" + icon("clock", "ic") + "<span>Programma invio</span></button>" +
+  '<div class="azm-fr"><button type="button" id="azMBozza" title="Salva la mail nelle Bozze di Outlook, senza mandarla">' + icon("save", "ic") + "<span>Salva bozza</span></button>" +
+  '<button type="button" id="azMProg" title="Scegli quando Outlook deve mandare la mail">' + icon("clock", "ic") + "<span>Programma invio</span></button>" +
   '<button type="button" class="primary" id="azMInvia" title="Manda la mail dalla tua casella Outlook">' + icon("send", "ic") + "<span>Invia</span></button></div></div>";
 function emailDi(k) { return window.CRM_ANAG && CRM_ANAG.email ? CRM_ANAG.email(k) : ""; }
 function nomeCt(k) { return window.CRM_ANAG && CRM_ANAG.nome ? CRM_ANAG.nome("ct", k) : k; }
@@ -652,8 +653,11 @@ mcol.addEventListener("click", function (e) {
   if (e.target.closest("#azMClip")) { $("#azMFile").click(); return; }   // Esplora risorse
   var tg = e.target.closest("[data-mtoglie]"); if (tg) { PM.all.splice(+tg.dataset.mtoglie, 1); mostraAll(); return; }
   if (e.target.closest("#azMInvia")) { invia(); return; }
+  if (e.target.closest("#azMBozza")) { invia("bozza"); return; }   // 18/12 (Paolo: «collegali»)
+  if (e.target.closest("#azMProg")) { var pr = $("#azMPr"); pr.hidden = !pr.hidden; if (!pr.hidden) { var dq = $("#azMPrQ"); if (!dq.value) { var dm = new Date(); dm.setDate(dm.getDate() + 1); dm.setHours(9, 0, 0, 0); dq.value = toLoc(dm.getFullYear() + "-" + ("0" + (dm.getMonth() + 1)).slice(-2) + "-" + ("0" + dm.getDate()).slice(-2) + " 09:00"); } dq.focus(); } return; }
+  if (e.target.closest("#azMPrNo")) { $("#azMPr").hidden = true; return; }
+  if (e.target.closest("#azMPrOk")) { invia("programma", $("#azMPrQ").value); return; }
   if (e.target.closest("#azMFirme")) { apriFirme(); return; }
-  if (e.target.closest("[data-mna]")) return;   // Programma invio, Salva bozza: non ancora attivi
 });
 /* ---- 18/12 (Paolo, voce 76 punto 4): FIRME. «Falle per tutti gli utenti, preattivata e con eventuale pulsante per disattivarla, e mettila
    nella lista del gestisci firme. Come formato ispirati a quella di Caterina. Ognuno ha solo le sue». Online stanno nel database (migrazione 023,
@@ -779,8 +783,10 @@ function leggiDest(s) {
 }
 function erroreMail(t) { var m = $("#azMErr"); m.textContent = t; m.hidden = !t; if (t) nudge(pdlg); }
 function leggiFile(f) { return new Promise(function (ok, ko) { var r = new FileReader(); r.onload = function () { var s = String(r.result || ""); ok({ nome: f.name, tipo: f.type || "application/octet-stream", dati: s.slice(s.indexOf(",") + 1) }); }; r.onerror = function () { ko(new Error("non riesco a leggere " + f.name)); }; r.readAsDataURL(f); }); }
-function invia() {
-  if (PM.inviando) return; erroreMail("");
+/* modo: "" = Invia · "bozza" = Salva bozza (resta nelle Bozze di Outlook; azione DA FARE) · "programma" = Programma invio all'ora «ql»
+   (Outlook la manda da solo; azione DA FARE a quell'ora). 18/12 (Paolo: «collegali, se funzionano»). */
+function invia(modo, ql) {
+  modo = modo || ""; if (PM.inviando) return; erroreMail("");
   var st = window.CRM_OUTLOOK && CRM_OUTLOOK.stato ? CRM_OUTLOOK.stato() : null;
   if (!window.CRM_OUTLOOK || !CRM_OUTLOOK.mandaMail) { erroreMail("La mail si manda solo dalla versione online del CRM, con Outlook collegato."); return; }
   if (!st || !st.collegato) { erroreMail("Outlook non è collegato: collegalo dal menu della sigla."); return; }
@@ -788,22 +794,34 @@ function invia() {
   var v = valori(); if (!(PN.a ? PN.a.deal : v.deal || PN.deal)) { erroreMail("Scegli il deal: la mail resta registrata come azione del deal."); return; }
   var A = leggiDest($("#azMA").value), C = leggiDest($("#azMCc").value);
   if (A.err.length || C.err.length) { erroreMail("Indirizzo non valido: " + A.err.concat(C.err).join(", ")); return; }
-  if (!A.l.length) { erroreMail("Scrivi almeno un destinatario in A."); return; }
-  if (!$("#azMO").value.trim()) { erroreMail("Scrivi l'oggetto."); return; }
+  if (!A.l.length && modo !== "bozza") { erroreMail("Scrivi almeno un destinatario in A."); return; }
+  if (!$("#azMO").value.trim() && modo !== "bozza") { erroreMail("Scrivi l'oggetto."); return; }
+  var qp = modo === "programma" ? fromLoc(ql) : "";
+  if (modo === "programma" && !qp) { erroreMail("Indica giorno e ora d'invio."); return; }
+  if (modo === "programma" && qp <= adesso()) { erroreMail("L'ora d'invio deve essere nel futuro."); return; }
   var peso = PM.all.reduce(function (s, f) { return s + f.size; }, 0); if (peso > 3 * 1048576) { erroreMail("Allegati troppo pesanti: al massimo 3 MB in tutto."); return; }
-  var bt = $("#azMInvia"), sp = bt.querySelector("span"); PM.inviando = true; bt.disabled = true; sp.textContent = "Invio\u2026";
-  var fine = function () { PM.inviando = false; bt.disabled = false; sp.textContent = "Invia"; };
+  var bt = $(modo === "bozza" ? "#azMBozza" : modo === "programma" ? "#azMPrOk" : "#azMInvia"), sp = bt.querySelector("span"), sp0 = sp.textContent; PM.inviando = true; bt.disabled = true; sp.textContent = modo === "bozza" ? "Salvo\u2026" : modo === "programma" ? "Programmo\u2026" : "Invio\u2026";
+  var fine = function () { PM.inviando = false; bt.disabled = false; sp.textContent = sp0; };
   Promise.all(PM.all.map(leggiFile)).then(function (al) {
     var o = { a: A.l, cc: C.l, oggetto: $("#azMO").value.trim(), testo: $("#azMT").value, allegati: al }, fi = firmaScelta();
     if (fi) o.html = corpoHtml(o.testo) + '<div><br></div>' + pulisciHtml(fi.html);   // 18/12: con la firma la mail parte formattata (HTML)
+    if (modo) o.modo = modo; if (qp) o.quando = new Date(qp.replace(" ", "T")).toISOString();
     return CRM_OUTLOOK.mandaMail(o);
   }).then(function () {
     fine(); PM.all = []; mostraAll();
+    if (modo) {   // bozza o programmata: l'azione resta DA FARE (la programmata all'ora d'invio)
+      var q2 = $('#azPL [data-f="quando"]'), es2 = $('#azPL [data-f="esec"]'), ck2 = $('#azPL [data-fchk="esec"]');
+      if (qp && q2) q2.value = toLoc(qp); if (es2) es2.value = "pianificata"; if (ck2) ck2.checked = false; PN.esT = true; $("#azMPr").hidden = true;
+      var ok2 = salvaForm(true), salvata = !(ok2 === false || !$("#azErr").hidden);
+      toast(modo === "bozza" ? (salvata ? "Bozza salvata nelle Bozze di Outlook e azione registrata DA FARE" : "Bozza salvata in Outlook, ma l\u2019azione non \u00e8 salvata: controlla il modulo e salva")
+        : (salvata ? "Mail programmata: Outlook la manda il " + it(qp.slice(0, 10)) + " alle " + qp.slice(11, 16) : "Mail programmata in Outlook, ma l\u2019azione non \u00e8 salvata: controlla il modulo e salva"));
+      return;
+    }
     var q = $('#azPL [data-f="quando"]'), es = $('#azPL [data-f="esec"]'), ck = $('#azPL [data-fchk="esec"]');   // partita: l'azione è COMPLETATA, adesso
     if (q) q.value = toLoc(adesso()); if (es) es.value = "fatta"; if (ck) ck.checked = true; PN.esT = true;
     var ok; CFOK = FATTAOK = true; try { ok = salvaForm(true); } finally { CFOK = FATTAOK = false; }
     toast(ok === false || !$("#azErr").hidden ? "Mail inviata da Outlook, ma l\u2019azione non \u00e8 salvata: controlla il modulo e salva" : "Mail inviata da Outlook e registrata nel deal");
-  }).catch(function (e) { fine(); erroreMail("La mail non \u00e8 partita. " + (e && e.message ? e.message : e)); });
+  }).catch(function (e) { fine(); erroreMail((modo === "bozza" ? "La bozza non \u00e8 stata salvata. " : modo === "programma" ? "La mail non \u00e8 stata programmata. " : "La mail non \u00e8 partita. ") + (e && e.message ? e.message : e)); });
 }
 $("#azPL").addEventListener("click", function (e) { if (e.target.closest("#azMApri")) { PM.chiusa = false; posta(); } });
 pdlg.addEventListener("close", function () { posta(); });

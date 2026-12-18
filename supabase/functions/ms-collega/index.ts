@@ -19,7 +19,8 @@
 //                        18/12: con «html» (testo e firma formattati dalla pagina) la mail parte in HTML, altrimenti come testo semplice.
 //                        18/12: «modo»: "invia" (di base) · "bozza" = la mail resta nelle Bozze di Outlook (POST /me/messages, non parte) ·
 //                        "programma" {quando} = bozza con l'ora d'invio differito (PidTagDeferredSendTime) e poi «send»: Outlook la tiene
-//                        e la manda all'ora scelta. Bozza e programmata restituiscono l'id del messaggio e il link per aprirlo in Outlook.
+//                        e la manda all'ora scelta. Anche «invia» passa dalla bozza (poi «send»), così ogni mail restituisce i codici della
+//                        conversazione (conversationId, internetMessageId) per agganciare le risposte.
 //   «scollega»           toglie token, collegamento ed eventi (e prova a togliere il calendario «CRM Citiculture» da Outlook).
 // Segreti (Supabase → Edge Functions → Secrets): MS_CLIENT_ID, MS_TENANT_ID, MS_CLIENT_SECRET. Il refresh token sta nella cassaforte
 // del database (Vault), letto con crm_ms_token: non passa mai dalla pagina, né da git, né dai documenti.
@@ -416,26 +417,24 @@ async function mandaMail(db: any, auth: string, schema: string, c: any): Promise
   const msg: Record<string, unknown> = { subject: oggetto, body: html ? { contentType: "HTML", content: html } : { contentType: "Text", content: testo }, toRecipients: a };
   if (cc.length) msg.ccRecipients = cc;
   if (allegati.length) msg.attachments = allegati;
-  if (modo !== "invia") {   // 18/12: bozza nelle Bozze di Outlook; programmata = bozza con l'ora d'invio, poi spedita (Outlook la trattiene fino all'ora)
-    if (modo === "programma") msg.singleValueExtendedProperties = [{ id: "SystemTime 0x3FEF", value: quando }];
-    const rb = await fetch(G + "/me/messages", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify(msg) });
-    const jb = await rb.json().catch(() => ({}));
-    if (!rb.ok || !jb.id) {
-      const mb = jb?.error?.message || jb?.error?.code || ("errore " + rb.status);
-      if (rb.status === 401 || rb.status === 403) throw new Avviso("Outlook non permette di scrivere la posta (" + mb + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega)");
-      throw new AvvisoModulo("Outlook non ha salvato la bozza: " + mb);
-    }
-    if (modo === "bozza") return { bozza: jb.id, web: jb.webLink || "", conversazione: jb.conversationId || "" };
-    const rs = await fetch(G + "/me/messages/" + encodeURIComponent(jb.id) + "/send", { method: "POST", headers: { Authorization: "Bearer " + at } });
-    if (rs.status === 202) { await rs.body?.cancel(); return { programmata: quando, bozza: jb.id, conversazione: jb.conversationId || "", destinatari: a.length + cc.length }; }
-    const js = await rs.json().catch(() => ({}));
-    throw new AvvisoModulo("La mail non è stata programmata (resta nelle Bozze di Outlook): " + (js?.error?.message || js?.error?.code || ("errore " + rs.status)));
+  // 18/12: ogni mail nasce come bozza (POST /me/messages: dà subito i codici della conversazione), poi «send» se va mandata.
+  // Programmata = bozza con l'ora d'invio differito (PidTagDeferredSendTime): Outlook la trattiene e la manda da solo a quell'ora.
+  if (modo === "programma") msg.singleValueExtendedProperties = [{ id: "SystemTime 0x3FEF", value: quando }];
+  const rb = await fetch(G + "/me/messages", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify(msg) });
+  const jb = await rb.json().catch(() => ({}));
+  if (!rb.ok || !jb.id) {
+    const mb = jb?.error?.message || jb?.error?.code || ("errore " + rb.status);
+    if (rb.status === 401 || rb.status === 403) throw new Avviso("Outlook non permette di scrivere la posta (" + mb + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega)");
+    if (rb.status === 429) throw new AvvisoModulo("Outlook è occupato: riprova fra qualche secondo");
+    throw new AvvisoModulo((modo === "bozza" ? "Outlook non ha salvato la bozza: " : "La mail non è partita: ") + mb);
   }
-  const r = await fetch(G + "/me/sendMail", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, saveToSentItems: true }) });
-  if (r.status === 202) { await r.body?.cancel(); return { inviata: new Date().toISOString(), destinatari: a.length + cc.length }; }
+  const codici = { conversazione: jb.conversationId || "", idInternet: jb.internetMessageId || "" };
+  if (modo === "bozza") return { bozza: jb.id, web: jb.webLink || "", ...codici };
+  const r = await fetch(G + "/me/messages/" + encodeURIComponent(jb.id) + "/send", { method: "POST", headers: { Authorization: "Bearer " + at } });
+  if (r.status === 202) { await r.body?.cancel(); return { ...(modo === "programma" ? { programmata: quando } : { inviata: new Date().toISOString() }), destinatari: a.length + cc.length, ...codici }; }
   const j = await r.json().catch(() => ({}));
   const m = j?.error?.message || j?.error?.code || ("errore " + r.status);
-  if (r.status === 401 || r.status === 403) throw new Avviso("Outlook non permette di mandare la posta (" + m + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega)");
-  if (r.status === 429) throw new AvvisoModulo("Outlook è occupato: la mail non è partita, riprova fra qualche secondo");
-  throw new AvvisoModulo("La mail non è partita: " + m);
+  if (r.status === 401 || r.status === 403) throw new Avviso("Outlook non permette di mandare la posta (" + m + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega). La mail è rimasta nelle Bozze");
+  if (r.status === 429) throw new AvvisoModulo("Outlook è occupato: la mail non è partita (è rimasta nelle Bozze di Outlook), riprova fra qualche secondo");
+  throw new AvvisoModulo("La mail non è partita (è rimasta nelle Bozze di Outlook): " + m);
 }

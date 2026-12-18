@@ -12,10 +12,11 @@
 //                        (non è un'azione del CRM); senza promemoria se non chiesto.
 //   «task»               7/12: dopo un salvataggio di azioni, aggiorna il calendario «CRM Citiculture» di tutte le persone collegate
 //                        (solo le differenze). Le task vanno senza promemoria e come «libero».
-//   «mail» {a, cc, oggetto, testo, allegati}  11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (POST /me/sendMail,
+//   «mail» {a, cc, oggetto, testo, html, allegati}  11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (POST /me/sendMail,
 //                        copia nella Posta inviata). a e cc = [{nome, email}], allegati = [{nome, tipo, dati (base64)}], al massimo 3 MB in tutto.
 //                        Un solo tentativo, mai ripetuto da solo (una mail ripetuta parte due volte). Nelle prove (prova, collaudo) solo al
 //                        proprio indirizzo. Chiede Mail.Send a parte: chi non l'ha ancora concesso riceve l'avviso di fare «Ricollega».
+//                        18/12: con «html» (testo e firma formattati dalla pagina) la mail parte in HTML, altrimenti come testo semplice.
 //   «scollega»           toglie token, collegamento ed eventi (e prova a togliere il calendario «CRM Citiculture» da Outlook).
 // Segreti (Supabase → Edge Functions → Secrets): MS_CLIENT_ID, MS_TENANT_ID, MS_CLIENT_SECRET. Il refresh token sta nella cassaforte
 // del database (Vault), letto con crm_ms_token: non passa mai dalla pagina, né da git, né dai documenti.
@@ -381,7 +382,8 @@ async function mandaMail(db: any, auth: string, schema: string, c: any): Promise
   if (!a.length) throw new AvvisoModulo("Scrivi almeno un destinatario in A");
   if (a.length + cc.length > MAIL_DEST_MAX) throw new AvvisoModulo("Troppi destinatari (al massimo " + MAIL_DEST_MAX + ")");
   const oggetto = String(c.oggetto || "").trim().slice(0, 255), testo = String(c.testo || "");
-  if (testo.length > 200000) throw new AvvisoModulo("Il testo è troppo lungo");
+  const html = typeof c.html === "string" ? c.html : "";   // 18/12: con la firma la pagina manda anche la versione formattata (testo + firma)
+  if (testo.length > 200000 || html.length > 300000) throw new AvvisoModulo("Il testo è troppo lungo");
   const al = Array.isArray(c.allegati) ? c.allegati : [];
   let peso = 0;
   const allegati = al.map((x: any) => {
@@ -399,7 +401,7 @@ async function mandaMail(db: any, auth: string, schema: string, c: any): Promise
     if (!mio || altri.length) throw new AvvisoModulo("Nelle prove (" + schema + ") la mail può andare solo al tuo indirizzo Outlook");
   }
   const at = await accessToken(db, auth, PERMESSI_POSTA);
-  const msg: Record<string, unknown> = { subject: oggetto, body: { contentType: "Text", content: testo }, toRecipients: a };
+  const msg: Record<string, unknown> = { subject: oggetto, body: html ? { contentType: "HTML", content: html } : { contentType: "Text", content: testo }, toRecipients: a };
   if (cc.length) msg.ccRecipients = cc;
   if (allegati.length) msg.attachments = allegati;
   const r = await fetch(G + "/me/sendMail", { method: "POST", headers: { Authorization: "Bearer " + at, "Content-Type": "application/json" }, body: JSON.stringify({ message: msg, saveToSentItems: true }) });

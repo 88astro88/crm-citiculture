@@ -599,10 +599,11 @@ mcol.innerHTML = '<div class="azm-h">' + icon("mail", "ic") + '<b>Nuova email</b
   '<label class="azm-r"><span>Cc</span><input type="text" id="azMCc" autocomplete="off" spellcheck="false"></label>' +
   '<label class="azm-r"><span>Oggetto</span><input type="text" id="azMO" autocomplete="off"></label>' +
   '<textarea id="azMT" aria-label="Testo della mail" placeholder="Scrivi la mail…"></textarea>' +
-  '<div class="azm-firma" id="azMFi">Nessuna firma. La aggiungerai con «Gestisci firme».</div><div class="azm-all" id="azMAll" hidden></div></div><p class="azm-err" id="azMErr" role="alert" hidden></p>' +
+  '<div class="azm-firma" id="azMFi"><div class="azm-fh"><label class="az-swl az-ck"><input type="checkbox" id="azMFiOn"><i></i><span>Firma</span></label><select id="azMFiSel" aria-label="Firma da usare" hidden></select></div>' +
+  '<div class="azm-fp" id="azMFiP" hidden></div><p class="azm-fn" id="azMFiN"></p></div><div class="azm-all" id="azMAll" hidden></div></div><p class="azm-err" id="azMErr" role="alert" hidden></p>' +
   '<div class="azm-f"><input type="file" id="azMFile" multiple hidden><div class="azm-fr">' +
   '<button type="button" id="azMClip" title="Allega file">' + icon("clip", "ic") + "<span>Allegati</span></button>" +
-  '<button type="button" id="azMFirme"' + NON_ATT + ">" + icon("firma", "ic") + "<span>Gestisci firme</span></button></div>" +
+  '<button type="button" id="azMFirme" title="Crea, modifica e scegli le tue firme">' + icon("firma", "ic") + "<span>Gestisci firme</span></button></div>" +
   '<div class="azm-fr"><button type="button" id="azMBozza"' + NON_ATT + ">" + icon("save", "ic") + "<span>Salva bozza</span></button>" +
   '<button type="button" id="azMProg"' + NON_ATT + ">" + icon("clock", "ic") + "<span>Programma invio</span></button>" +
   '<button type="button" class="primary" id="azMInvia" title="Manda la mail dalla tua casella Outlook">' + icon("send", "ic") + "<span>Invia</span></button></div></div>";
@@ -612,7 +613,7 @@ function mailVuole() { if (!inModulo() || PN.evt) return false; if (window.CRM_O
   var t = $('#azPL [data-f="tipo"]'), d = $('#azPL [data-f="dir"]'); return !!t && t.value === "email" && (!d || d.value !== "in"); }
 function posta() {
   if (!PM || !mcol) return;
-  if (PM.pn !== PN) { PM.pn = PN; PM.chiusa = false; PM.aMan = false; PM.all = []; $("#azMA").value = $("#azMCc").value = ""; mostraAll(); }
+  if (PM.pn !== PN) { PM.pn = PN; PM.chiusa = false; PM.aMan = false; PM.all = []; PM.fOn = true; PM.fid = null; $("#azMA").value = $("#azMCc").value = ""; mostraAll(); }
   var vuole = mailVuole(), on = vuole && !PM.chiusa, era = pdlg.classList.contains("azp-mail");
   var ap = $("#azMApri"), tp = $("#azPL .az-tp");   // chiusa con la X: nel modulo resta il pulsante per riaprirla
   if (vuole && PM.chiusa && tp) { if (!ap) { ap = document.createElement("button"); ap.type = "button"; ap.id = "azMApri"; ap.className = "az-mapri"; ap.innerHTML = icon("mail", "ic") + "<span>Scrivi la mail</span>"; } if (ap.previousElementSibling !== tp) tp.after(ap); }
@@ -622,6 +623,7 @@ function posta() {
     PM.tm = setTimeout(function () { pdlg.classList.remove("azm-t"); if (!pdlg.classList.contains("center") && pdlg.open) { var rc = pdlg.getBoundingClientRect(); if (rc.right > innerWidth - 8) pdlg.style.left = Math.max(8, innerWidth - rc.width - 8) + "px"; } }, 420);   // trascinata verso destra: rientra nello schermo
   }
   if (!on) return;
+  if (!FIRME) caricaFirme(); else rendiFirma();
   var dentro = mcol.contains(document.activeElement), o = $('#azPL [data-f="oggetto"]'), t = $('#azPL [data-f="testo"]');
   if (!dentro || !era) { if (o) $("#azMO").value = o.value; if (t) $("#azMT").value = t.value; }
   var st = window.CRM_OUTLOOK && CRM_OUTLOOK.stato ? CRM_OUTLOOK.stato() : null;
@@ -641,13 +643,132 @@ mcol.addEventListener("input", function (e) {
   if (f) { f.value = e.target.value; return; }   // il modulo resta il dato dell'azione: salvataggio e «modifiche non salvate» come prima
   if (id === "azMA") { PM.aMan = true; $("#azMAv").hidden = true; }
 });
-mcol.addEventListener("change", function (e) { if (e.target.id !== "azMFile") return; [].forEach.call(e.target.files || [], function (f) { PM.all.push(f); }); e.target.value = ""; mostraAll(); });
+mcol.addEventListener("change", function (e) {
+  if (e.target.id === "azMFiOn") { PM.fOn = e.target.checked; rendiFirma(); return; }
+  if (e.target.id === "azMFiSel") { PM.fid = +e.target.value || e.target.value; PM.fOn = true; rendiFirma(); return; }
+  if (e.target.id !== "azMFile") return; [].forEach.call(e.target.files || [], function (f) { PM.all.push(f); }); e.target.value = ""; mostraAll(); });
 mcol.addEventListener("click", function (e) {
   if (e.target.closest("#azMX")) { PM.chiusa = true; posta(); var b = $("#azMApri"); if (b) b.focus(); return; }
   if (e.target.closest("#azMClip")) { $("#azMFile").click(); return; }   // Esplora risorse
   var tg = e.target.closest("[data-mtoglie]"); if (tg) { PM.all.splice(+tg.dataset.mtoglie, 1); mostraAll(); return; }
   if (e.target.closest("#azMInvia")) { invia(); return; }
-  if (e.target.closest("[data-mna]")) return;   // Programma invio, Salva bozza, Gestisci firme: non ancora attivi
+  if (e.target.closest("#azMFirme")) { apriFirme(); return; }
+  if (e.target.closest("[data-mna]")) return;   // Programma invio, Salva bozza: non ancora attivi
+});
+/* ---- 18/12 (Paolo, voce 76 punto 4): FIRME. «Falle per tutti gli utenti, preattivata e con eventuale pulsante per disattivarla, e mettila
+   nella lista del gestisci firme. Come formato ispirati a quella di Caterina. Ognuno ha solo le sue». Online stanno nel database (migrazione 023,
+   CRM_OUTLOOK.firme/salvaFirma/eliminaFirma); offline nel browser (chiave crm_firme_v1, per utente). La predefinita è già accesa in ogni mail nuova;
+   la spunta «Firma» la spegne per quella mail, la tendina ne sceglie un'altra. «Gestisci firme» apre l'elenco con l'editor (si può incollare da Outlook). */
+var FIRME = null, KF = "crm_firme_v1";
+function firmaBase(nome) {
+  var p = function (h) { return '<p style="margin:0">' + h + "</p>"; };
+  return '<div style="font-family:Aptos,Calibri,Helvetica,sans-serif;font-size:11pt;color:#000000">' + p("<b>" + esc(nome || "") + "</b>") + p("&nbsp;") +
+    p("<b>A</b> Via S.Francesco da Paola, 17 - 10153 Torino, ITALY") + p("&nbsp;") + p('<a href="https://www.citiculture.com/">www.citiculture.com</a>') + p("&nbsp;") +
+    p("\u2766 Please don\u2019t print this e-mail.") + p("Confidentiality Notice \u2013 This e-mail message including any attachments is for the sole use of the intended recipient") +
+    p("and may contain confidential and privileged information pursuant to the European General Data Protection Regulation 679/2016 \u2013 GDPR.") +
+    p("Any unauthorized review, use, disclosure, or distribution of this e-mail and its contents is strictly prohibited.<br>If you have received this e-mail in error, please notify the sender immediately and delete it from your system.<br>Thank you for your cooperation in maintaining the confidentiality of this communication.") + "</div>";
+}
+var FL = {   // offline: nel browser, per utente
+  _l: function () { var t = {}; try { t = JSON.parse(localStorage.getItem(KF) || "{}") || {}; } catch (e) {} var u = window.CRM_UT && CRM_UT.ioId ? String(CRM_UT.ioId() || "") : "";
+    if (!t[u]) { var io = window.CRM_UT && CRM_UT.io ? CRM_UT.io() : null; t[u] = { seq: 1, l: [{ id: 1, nome: "Firma Citiculture", html: firmaBase(io && io.nome || ""), predefinita: true }] }; } return { t: t, u: u }; },
+  _w: function (x) { try { localStorage.setItem(KF, JSON.stringify(x.t)); } catch (e) {} return x.t[x.u].l.slice().sort(function (a, b) { return (b.predefinita ? 1 : 0) - (a.predefinita ? 1 : 0) || a.id - b.id; }); },
+  firme: function () { var x = this._l(); return Promise.resolve(this._w(x)); },
+  salvaFirma: function (f) { var x = this._l(), m = x.t[x.u], r = f.id ? m.l.filter(function (y) { return y.id === f.id; })[0] : null;
+    if (!String(f.nome || "").trim()) return Promise.reject(new Error("Dai un nome alla firma"));
+    if (f.predefinita) m.l.forEach(function (y) { y.predefinita = false; });
+    if (!r) { r = { id: ++m.seq }; m.l.push(r); } r.nome = String(f.nome).trim().slice(0, 80); r.html = f.html || ""; r.predefinita = !!f.predefinita; return Promise.resolve(this._w(x)); },
+  eliminaFirma: function (id) { var x = this._l(), m = x.t[x.u]; m.l = m.l.filter(function (y) { return y.id !== id; }); return Promise.resolve(this._w(x)); }
+};
+function FS() { return window.CRM_OUTLOOK && CRM_OUTLOOK.firme ? CRM_OUTLOOK : FL; }
+function caricaFirme() { if (PM.fCar) return PM.fCar; PM.fCar = FS().firme().then(function (l) { FIRME = l || []; PM.fCar = null; rendiFirma(); return FIRME; }, function (e) { PM.fCar = null; FIRME = null; var n = $("#azMFiN"); if (n) n.textContent = "Firme non lette: " + (e && e.message || e); }); return PM.fCar; }
+/* l'HTML di una firma: solo i tag e gli stili che servono (anche se incollata da Outlook o da Word) */
+var F_TAG = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, P: 1, DIV: 1, SPAN: 1, BR: 1, A: 1, FONT: 1, SMALL: 1, UL: 1, OL: 1, LI: 1, TABLE: 1, TBODY: 1, TR: 1, TD: 1, HR: 1 },
+  F_CSS = /^(color|background-color|font-family|font-size|font-weight|font-style|text-decoration|text-align|margin(-top|-bottom|-left|-right)?|padding(-top|-bottom|-left|-right)?|line-height)$/;
+function pulisciHtml(h) {
+  var doc = new DOMParser().parseFromString("<div>" + String(h || "") + "</div>", "text/html"), rad = doc.body.firstChild;
+  (function giro(n) {
+    [].slice.call(n.childNodes).forEach(function (c) {
+      if (c.nodeType === 3) return;
+      if (c.nodeType !== 1 || /^(SCRIPT|STYLE|TITLE|META|LINK|HEAD|XML|O:P|IFRAME|OBJECT|EMBED|IMG|SVG|FORM|INPUT|BUTTON)$/i.test(c.nodeName)) { c.remove(); return; }
+      giro(c);
+      if (!F_TAG[c.nodeName]) { while (c.firstChild) c.parentNode.insertBefore(c.firstChild, c); c.remove(); return; }
+      [].slice.call(c.attributes).forEach(function (a) {
+        var k = a.name.toLowerCase();
+        if (k === "href" && c.nodeName === "A" && /^(https?:|mailto:|tel:)/i.test(a.value.trim())) return;
+        if (k === "style") { var st = a.value.split(";").map(function (x) { var i = x.indexOf(":"); return i < 0 ? null : [x.slice(0, i).trim().toLowerCase(), x.slice(i + 1).trim()]; })
+            .filter(function (x) { return x && F_CSS.test(x[0]) && !/url\(|expression|javascript:/i.test(x[1]); }).map(function (x) { return x[0] + ":" + x[1]; }).join(";");
+          if (st) { c.setAttribute("style", st); return; } }
+        if (k === "color" && c.nodeName === "FONT") return;
+        c.removeAttribute(a.name);
+      });
+    });
+  })(rad);
+  return rad.innerHTML.trim();
+}
+function corpoHtml(t) { return '<div style="font-family:Aptos,Calibri,Helvetica,sans-serif;font-size:11pt;color:#000000">' + String(t || "").split(/\r?\n/).map(function (r) { return r ? esc(r) : "<br>"; }).map(function (r) { return "<div>" + r + "</div>"; }).join("") + "</div>"; }
+function firmaScelta() {
+  if (!PM.fOn || !FIRME || !FIRME.length) return null;
+  var f = PM.fid != null ? FIRME.filter(function (x) { return x.id === PM.fid; })[0] : null;
+  return f || FIRME.filter(function (x) { return x.predefinita; })[0] || null;
+}
+function rendiFirma() {
+  var on = $("#azMFiOn"), sel = $("#azMFiSel"), pv = $("#azMFiP"), nt = $("#azMFiN"); if (!on) return;
+  var l = FIRME || [], f = l.length ? (PM.fid != null ? l.filter(function (x) { return x.id === PM.fid; })[0] : null) || l.filter(function (x) { return x.predefinita; })[0] : null;
+  if (PM.fid == null && !f) PM.fOn = false;   // nessuna predefinita: la mail parte senza, finché non se ne sceglie una
+  if (f) PM.fid = f.id;
+  on.closest("label").hidden = !l.length; on.checked = !!(PM.fOn && f);
+  sel.hidden = l.length < 2; sel.innerHTML = l.map(function (x) { return '<option value="' + esc(x.id) + '"' + (f && x.id === f.id ? " selected" : "") + ">" + esc(x.nome) + (x.predefinita ? " (predefinita)" : "") + "</option>"; }).join("");
+  var vis = !!(PM.fOn && f); pv.hidden = !vis; pv.innerHTML = vis ? pulisciHtml(f.html) : "";
+  nt.hidden = vis; nt.textContent = !FIRME ? "Firme in caricamento\u2026" : !l.length ? "Nessuna firma. La aggiungerai con \u00abGestisci firme\u00bb." : "Senza firma.";
+}
+/* «Gestisci firme»: elenco a sinistra, editor a destra */
+var fd = $("#firD");   // la finestra sta in CRM.html (come le altre: così ha il suo livello, sopra il pannello azione)
+fd.innerHTML = '<div class="dlg-head"><h3>Gestisci firme</h3><button type="button" class="icon" id="firX" aria-label="Chiudi">' + icon("x") + "</button></div>" +
+  '<div class="dlg-body fir-b"><div class="fir-l" id="firL" role="listbox" aria-label="Le tue firme"></div><div class="fir-e">' +
+  '<label>Nome<input type="text" id="firN" maxlength="80" autocomplete="off"></label>' +
+  '<div class="fir-ed" id="firE" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Testo della firma"></div>' +
+  '<p class="hint">Scrivi la firma o incollala da Outlook: grassetti, colori e link restano; le immagini no.</p>' +
+  '<label class="az-swl az-ck"><input type="checkbox" id="firP"><i></i><span>Predefinita: già accesa in ogni mail nuova</span></label>' +
+  '<p class="sosp-err" id="firErr" role="alert" hidden></p>' +
+  '<div class="buttons"><button type="button" id="firNuova">' + icon("plus", "ic") + 'Nuova firma</button><button type="button" id="firDel">Elimina</button><span class="spacer"></span>' +
+  '<button type="button" id="firAnn">Chiudi</button><button type="button" class="primary" id="firOk">Salva</button></div></div></div>';
+if (typeof makeDraggable === "function") makeDraggable(fd); fd.tryClose = function () { fd.close(); };
+var FE = { id: null, del: false };
+function firErr(t) { var e = $("#firErr"); e.textContent = t || ""; e.hidden = !t; }
+function firElenco() {
+  $("#firL").innerHTML = (FIRME || []).map(function (x) { return '<button type="button" role="option" class="fir-i' + (x.id === FE.id ? " on" : "") + '" aria-selected="' + (x.id === FE.id) + '" data-fir="' + esc(x.id) + '"><span>' + esc(x.nome) + "</span>" + (x.predefinita ? '<small>predefinita</small>' : "") + "</button>"; }).join("") ||
+    '<p class="hint">Nessuna firma.</p>';
+}
+function firApri(id) {
+  var f = (FIRME || []).filter(function (x) { return x.id === id; })[0], io = window.CRM_UT && CRM_UT.io ? CRM_UT.io() : null;
+  FE.id = f ? f.id : null; FE.del = false; $("#firDel").textContent = "Elimina"; $("#firDel").disabled = !f; firErr("");
+  $("#firN").value = f ? f.nome : "Nuova firma"; $("#firE").innerHTML = f ? pulisciHtml(f.html) : pulisciHtml(firmaBase(io && io.nome || "")); $("#firP").checked = f ? !!f.predefinita : !(FIRME || []).length;
+  firElenco();
+}
+function apriFirme() {
+  var vai = function () { firApri(PM.fid != null ? PM.fid : (FIRME && FIRME[0] ? FIRME[0].id : null)); if (!fd.open) { fd.style.left = fd.style.top = ""; fd.classList.add("center"); openDialog(fd); } };
+  if (FIRME) vai(); else { var c = caricaFirme(); if (c && c.then) c.then(vai); }
+}
+function firFatto(l, id) { FIRME = l || []; if (id === undefined) id = FE.id; if (!FIRME.some(function (x) { return x.id === id; })) id = FIRME[0] ? FIRME[0].id : null; firApri(id); rendiFirma(); }
+fd.addEventListener("click", function (e) {
+  if (e.target.closest("#firX, #firAnn")) { fd.close(); return; }
+  var it = e.target.closest("[data-fir]"); if (it) { firApri(+it.dataset.fir || it.dataset.fir); return; }
+  if (e.target.closest("#firNuova")) { firApri(null); $("#firN").select(); return; }
+  if (e.target.closest("#firDel")) {
+    if (FE.id == null) return;
+    if (!FE.del) { FE.del = true; $("#firDel").textContent = "Conferma: elimina"; return; }
+    var idD = FE.id; FS().eliminaFirma(idD).then(function (l) { if (PM.fid === idD) PM.fid = null; firFatto(l, null); toast("Firma eliminata"); }, function (x) { firErr(x && x.message || String(x)); }); return;
+  }
+  if (e.target.closest("#firOk")) {
+    var nome = $("#firN").value.trim(); if (!nome) { firErr("Dai un nome alla firma."); return; }
+    var html = pulisciHtml($("#firE").innerHTML), b = $("#firOk"); b.disabled = true; firErr("");
+    var prima = (FIRME || []).map(function (x) { return x.id; });
+    FS().salvaFirma({ id: FE.id, nome: nome, html: html, predefinita: $("#firP").checked }).then(function (l) {
+      b.disabled = false; var nuovo = FE.id == null ? (l || []).filter(function (x) { return prima.indexOf(x.id) < 0; })[0] : null;
+      if (nuovo) { PM.fid = nuovo.id; PM.fOn = true; } else if (PM.fid === FE.id) PM.fOn = true;
+      firFatto(l, nuovo ? nuovo.id : FE.id); toast("Firma salvata");
+    }, function (x) { b.disabled = false; firErr(x && x.message || String(x)); });
+  }
 });
 /* «Nome <indirizzo>; altro@x.it, …» → [{nome, email}]; gli indirizzi scritti male in «errati» */
 function leggiDest(s) {
@@ -673,7 +794,9 @@ function invia() {
   var bt = $("#azMInvia"), sp = bt.querySelector("span"); PM.inviando = true; bt.disabled = true; sp.textContent = "Invio\u2026";
   var fine = function () { PM.inviando = false; bt.disabled = false; sp.textContent = "Invia"; };
   Promise.all(PM.all.map(leggiFile)).then(function (al) {
-    return CRM_OUTLOOK.mandaMail({ a: A.l, cc: C.l, oggetto: $("#azMO").value.trim(), testo: $("#azMT").value, allegati: al });
+    var o = { a: A.l, cc: C.l, oggetto: $("#azMO").value.trim(), testo: $("#azMT").value, allegati: al }, fi = firmaScelta();
+    if (fi) o.html = corpoHtml(o.testo) + '<div><br></div>' + pulisciHtml(fi.html);   // 18/12: con la firma la mail parte formattata (HTML)
+    return CRM_OUTLOOK.mandaMail(o);
   }).then(function () {
     fine(); PM.all = []; mostraAll();
     var q = $('#azPL [data-f="quando"]'), es = $('#azPL [data-f="esec"]'), ck = $('#azPL [data-fchk="esec"]');   // partita: l'azione è COMPLETATA, adesso

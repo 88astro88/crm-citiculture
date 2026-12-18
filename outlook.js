@@ -165,6 +165,10 @@ function nuovoEvento(o) {   // da «+ Evento» e dal menu del giorno: si apre il
 }
 /* 11/12 (voce 76): manda una mail dalla casella Outlook di chi è entrato (ms-collega, azione «mail»). o = {a, cc, oggetto, testo, allegati} */
 function mandaMail(o) { return DB.funzione("ms-collega", Object.assign({ azione: "mail", schema: DB.schema }, o)); }
+/* 18/12 (Paolo, voce 76 punto 4): le firme della mail, una o più per persona, nel database (migrazione 023); ognuno vede solo le sue */
+function firme() { return DB.rpc("crm_firme"); }
+function salvaFirma(f) { return DB.rpc("crm_firma_salva", { p_id: f.id || null, p_nome: f.nome, p_html: f.html, p_predefinita: !!f.predefinita }); }
+function eliminaFirma(id) { return DB.rpc("crm_firma_elimina", { p_id: id }); }
 /* 14/12 (Paolo, voce 80): interruttore della funzione mail, uguale per tutti (impostazione «posta_attiva», migrazione 022).
    Spenta: la colonna della mail la vede solo il superamministratore (Paolo, 14/12: «solo superadmin»); gli altri registrano le mail come prima. Si legge all'avvio;
    database senza la 022 o lettura non riuscita = spenta. La cambia il superamministratore da Impostazioni › «Mail dal CRM». */
@@ -399,7 +403,7 @@ function leggiCalendari() {
     .catch(function () { CALS = []; CALOK = false; aggiornaPannello(); });   // database senza la 020: niente pannello
 }
 
-window.CRM_OUTLOOK = { pannello: pannello, calendari: function () { return CALS.slice(); }, eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, mandaMail: mandaMail, postaAttiva: function () { return POSTA; }, postaVisibile: postaVisibile, vocePosta: vocePosta, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
+window.CRM_OUTLOOK = { pannello: pannello, calendari: function () { return CALS.slice(); }, eventi: eventi, chip: chip, voce: voce, selettore: selettore, nuovoEvento: nuovoEvento, modulo: modulo, monta: monta, puoScrivere: puoScrivere, mandaMail: mandaMail, firme: firme, salvaFirma: salvaFirma, eliminaFirma: eliminaFirma, postaAttiva: function () { return POSTA; }, postaVisibile: postaVisibile, vocePosta: vocePosta, modo: function () { return MODO; }, stato: function () { return Object.assign({}, ST, { eventi: EV.length }); }, sincronizza: sincronizza };
 
 /* avvio */
 leggiPosta();   // 14/12 (voce 80): anche in «Vedi come», per vedere il pannello come lo vede l'altra persona

@@ -1183,6 +1183,25 @@ html, body, * { overscroll-behavior-x: none; }
 .azm-av { margin: 0; color: var(--c-warn); font-size: var(--fs-s); }
 #azMT { flex: 1; min-height: 200px; resize: none; width: 100%; font: inherit; line-height: 1.5; }
 .azm-firma { color: var(--c-text-2); font-size: var(--fs-s); border-top: 1px dashed var(--c-line-strong); padding-top: var(--s-2); }
+/* 18/12 (voce 76 punto 4): la firma sotto il testo, con la spunta per spegnerla e la tendina se sono più di una; anteprima su fondo bianco, come nella mail */
+.azm-firma { display: grid; gap: var(--s-2); }
+.azm-fh { display: flex; align-items: center; gap: var(--s-3); } .azm-fh select { max-width: 60%; }
+.azm-fn { margin: 0; }
+.azm-fp, .fir-ed { background: #fff; color: #000; border: 1px solid var(--c-line); border-radius: 6px; padding: var(--s-2) var(--s-3); font-size: 13px; line-height: 1.35; overflow: auto; }
+.azm-fp { max-height: 150px; }
+.azm-fp a, .fir-ed a { color: #0563c1; }
+#firD { width: min(860px, 96vw); z-index: 70; }
+.fir-b { display: grid; grid-template-columns: 200px 1fr; gap: var(--s-4); }
+.fir-l { display: flex; flex-direction: column; gap: var(--s-1); border-right: 1px solid var(--c-line); padding-right: var(--s-3); }
+.fir-i { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; width: 100%; }
+.fir-i.on { border-color: var(--c-accent); background: var(--c-accent-soft, var(--c-elev)); }
+.fir-i small { color: var(--c-text-2); font-size: var(--fs-s); }
+.fir-e { display: grid; gap: var(--s-2); min-width: 0; }
+.fir-e label input[type=text] { width: 100%; }
+.fir-ed { min-height: 220px; max-height: 50vh; }
+.fir-ed:focus { outline: 2px solid var(--c-accent); outline-offset: 1px; }
+.fir-e .buttons button { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) { .fir-b { grid-template-columns: 1fr; } .fir-l { border-right: 0; padding-right: 0; } }
 .azm-all { display: flex; flex-wrap: wrap; gap: var(--s-1); }
 .azm-a { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; padding: 2px 4px 2px 8px; border: 1px solid var(--c-line); border-radius: 999px; background: var(--c-elev); font-size: var(--fs-s); }
 .azm-a > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; } .azm-a small { color: var(--c-text-2); }

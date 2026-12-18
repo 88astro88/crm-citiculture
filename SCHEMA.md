@@ -278,6 +278,7 @@ Tutte si cancellano insieme al deal. Pagina: legge e scrive.
 | `retroattiva`, `registrata_retro_il` | | | Registrata a posteriori |
 | `data_presunta` | boolean | (no) | Importata senza data |
 | `outlook_evento` | text | | Id (Microsoft Graph) dell'evento Outlook da cui è nata l'azione con «Salva come azione» |
+| `posta` | jsonb | | La mail mandata dal CRM con questa azione: `{modo: invia/bozza/programma, a, cc: [{nome, email}], conv: conversationId, idInt: internetMessageId, prog: "AAAA-MM-GG HH:MM" (ora d'invio della programmata)}`; vuota per le altre azioni |
 | `derivazione` | text | | `risposta`, `fail`, `nota_fail`, `accettata`, `rifiutata` |
 | `origine` | text | (manuale) | `manuale`, `importata`, `sistema`; `sistema` se e solo se il tipo è `forz` |
 | `attesa_max_giorni` | integer | | Attesa massima di risposta; vuota = spenta |
@@ -534,6 +535,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 020 | `020_outlook_calendari.sql` | 11/12 (su `prova` e `collaudo` il 10/12) | Più calendari Outlook: tabella `calendario_outlook`, `evento_outlook.calendario` e `anche`, `crm_ms_calendari`, `crm_ms_calendario_esito`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`; `crm_ms_salva_eventi`, `crm_outlook_eventi`, `crm_ms_scollega` riscritte |
 | 021 | `021_outlook_calendari_correzione.sql` | 11/12 | `crm_ms_calendari` non si ferma quando il calendario «CRM Citiculture» non è registrato (prova e collaudo); lo riconosce anche dal nome |
 | 022 | `022_impostazioni_generali.sql` | 14/12 | `impostazione_generale` (la legge chi è entrato; nessuna scrittura diretta), `crm_impostazioni()` (tutte, in un oggetto) e `crm_imposta(chiave, valore)` (solo il superamministratore, non in «Vedi come», solo chiavi conosciute). Prima chiave: `posta_attiva`, spenta |
+| 024 | `024_azione_posta.sql` | 18/12 | `azione.posta`: A, Cc, modo, ora della programmata e codici della conversazione della mail mandata dal CRM. Applicata su `prova`, `collaudo` e `public` |
 | 023 | `023_firme.sql` | 18/12 | `firma` e la firma di partenza per ogni persona (`crm_firma_base(nome, ruolo, telefono)`, sul modello di quella di Caterina); `crm_firme()` (le mie, la predefinita prima; crea quella di partenza a chi non ne ha mai avuta una), `crm_firma_salva`, `crm_firma_elimina` (resta con la data). Non si leggono le firme degli altri; in «Vedi come» non si scrive. Ruolo e telefono di Paolo, Caterina e Luca messi come dati, fuori dalla migrazione |
 | 018 | `018_outlook_scrittura.sql` | 7/12 | Outlook in scrittura: `azione.outlook_evento`, `evento_outlook.partecipanti`, `collegamento_microsoft.calendario_crm`, tabella `outlook_task`, funzioni delle task e dell'evento nuovo |
 

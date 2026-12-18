@@ -255,6 +255,7 @@ function costruisci(T, io) {
       riprog: a.n_riprogrammazioni || 0, retro: !!a.retroattiva, retroIl: roma(a.registrata_retro_il),
       lega: (lega[a.id] || []).map(function (x) { return codAz(x.gestisce_azione_id); }).filter(Boolean),
       deriv: DER[a.derivazione] || "", ann: !!a.eliminata, imp: false, creata: roma(a.creato_il), att: a.attesa_max_giorni || 999, olEv: a.outlook_evento || "" };   // 7/12 (voce 72): olEv = evento Outlook da cui è nata («Salva come azione»)
+    if (a.posta) r.posta = a.posta;   // 18/12 (voce 76, migrazione 024): la mail mandata dal CRM (A, Cc, codici della conversazione, ora della programmata)
     if (a.data_presunta) r.datAuto = true;
     if (a.tipo === "forz") r.fz = { k: a.revisione_casistica || "", da: a.revisione_da || "", a: a.revisione_a || "" };
     return r;
@@ -517,6 +518,7 @@ function righe() {
       revisione_casistica: forz ? ((a.fz && a.fz.k) || "vecchia") : null, revisione_da: forz && a.fz ? nz(a.fz.da) : null, revisione_a: forz && a.fz ? nz(a.fz.a) : null,
       eliminata: !!a.ann, eliminata_il: a.ann ? stamp("azione:" + a.id, e && e.q) : null, eliminata_da: a.ann ? (rUc(e && e.u) || rUc(IO.codice)) : null, eliminata_motivo: a.ann ? nz(e && e.m) : null,
       creato_il: nz(a.creata), outlook_evento: nz(a.olEv) };
+    if (a.posta) R.azione[a.id].posta = a.posta;   // 18/12 (migrazione 024): solo se c'è, così le azioni senza mail non toccano la colonna
     uniq(a.ct).forEach(function (k) { R.azione_contatto[a.id + "|" + k] = { azione_id: o, contatto_id: { r: "contatto", k: k } }; });
     uniq(a.az).forEach(function (k) { R.azione_azienda[a.id + "|" + k] = { azione_id: o, azienda_id: { r: "azienda", k: k } }; });
     uniq(a.lega).forEach(function (g) { if (esiste[g]) R.azione_collegamento[a.id + "|" + g] = { azione_id: o, gestisce_azione_id: { r: "azione", k: g } }; });

@@ -90,6 +90,7 @@ function fase(a) {
   if (a.esec === "fatta") return "fatta";
   return a.quando && a.quando.slice(0, 10) < oggi() ? "da_confermare" : "pianificata";   // «in ritardo» solo dal giorno dopo la scadenza: tutto il giorno di scadenza è «da fare oggi»
 }
+function mailProg(a) { return !a.ann && a.esec !== "fatta" && !!(a.posta && a.posta.prog); }   // 18/12 (Paolo): mail programmata da Outlook, non ancora partita
 function progr(a) { return !a.ann && a.dir !== "in" && a.esec !== "fatta" && !!a.quando && a.quando.slice(0, 10) > oggi(); }   // programmata: da fare, con data dopo oggi = già gestita (è in agenda)
 function inAp(a) { return !a.ann && a.dir === "in" && !gestita(a) && dealAttivo(a.deal); }   // ricevuta ancora «In attesa di risposta»
 function ritardo(a) { return fase(a) === "da_confermare" && a.dir !== "in"; }   // «In ritardo» non esiste per le ricevute
@@ -340,7 +341,8 @@ function badge(a, conSw, plain) {   // conSw: la riga ha l'interruttore DA FARE 
   if (a.tipo === "forz") return '<span class="az-b sis" title="Cambio di stato forzato fuori dal flusso normale: motivo e data registrati">Revisione</span>';
   var f = fase(a), t = T[a.tipo] || T.nota, h = "";
   var B = function (c, t, alt) { return plain ? '<span class="az-b ' + c + '">' + t + "</span>" : bdg(c, t, alt); };   // plain: nel pannello della singola azione il badge è solo un'etichetta, senza hover
-  if (ferma(a)) h += B("conf ferma", "Azione ferma", inAp(a) ? "Rispondi" : manca(a) ? "Crea follow-up" : "Gestisci");   // vince sull'etichetta di partenza
+  if (mailProg(a)) h += '<span class="az-b prog mprog" title="Outlook la manda da solo a quest\u2019ora; poi l\u2019azione diventa COMPLETATA">PROGRAMMATA ' + esc(it(a.posta.prog.slice(0, 10))) + " " + esc(a.posta.prog.slice(11, 16)) + "</span>";
+  else if (ferma(a)) h += B("conf ferma", "Azione ferma", inAp(a) ? "Rispondi" : manca(a) ? "Crea follow-up" : "Gestisci");   // vince sull'etichetta di partenza
   else if (inAp(a)) h += B("rip", "Attende risposta", "Rispondi"); else if (f === "da_confermare") h += B("conf", "In ritardo", "Gestisci"); else if (f === "pianificata") h += '<span class="az-b prog">' + (a.quando && a.quando.slice(0, 10) === oggi() ? "DA FARE oggi" : "Programmata") + '</span>';
   else if (f === "fatta" && a.dir === "in") h += chiusaDi(a) === "followup" ? '<span class="az-b ok">\u2714 Follow-up</span>' : chiusaDi(a) === "fail" ? '<span class="az-b es fail">\u26D4 Fail</span>' : '<span class="az-b ok">Ricevuta</span>';
   else if (f === "fatta" && manca(a)) h += B("sf", "Manca follow-up", "Crea follow-up");
@@ -807,8 +809,9 @@ function invia(modo, ql) {
     if (fi) o.html = corpoHtml(o.testo) + '<div><br></div>' + pulisciHtml(fi.html);   // 18/12: con la firma la mail parte formattata (HTML)
     if (modo) o.modo = modo; if (qp) o.quando = new Date(qp.replace(" ", "T")).toISOString();
     return CRM_OUTLOOK.mandaMail(o);
-  }).then(function () {
-    fine(); PM.all = []; mostraAll();
+  }).then(function (res) {
+    fine(); PM.all = []; mostraAll(); res = res || {};
+    PN.posta = { modo: modo || "invia", a: A.l, cc: C.l, conv: res.conversazione || "", idInt: res.idInternet || "" }; if (qp) PN.posta.prog = qp;   // 18/12 (voce 76, migrazione 024): resta nell'azione
     if (modo) {   // bozza o programmata: l'azione resta DA FARE (la programmata all'ora d'invio)
       var q2 = $('#azPL [data-f="quando"]'), es2 = $('#azPL [data-f="esec"]'), ck2 = $('#azPL [data-fchk="esec"]');
       if (qp && q2) q2.value = toLoc(qp); if (es2) es2.value = "pianificata"; if (ck2) ck2.checked = false; PN.esT = true; $("#azMPr").hidden = true;
@@ -978,6 +981,7 @@ function salvaForm(confermaRetro) {
   var d = deal(did), ct = ctValori();
   var base = { att: v.att ? Math.min(998, Math.max(1, parseInt(v.att, 10) || 1)) : 999, tipo: v.tipo, dir: dir, quando: q, deal: did, ct: ct, az: d ? d.az : [], assegnata: v.assegnata, oggetto: t.og ? v.oggetto.trim() : "", mod: t.mod ? v.mod : "", testo: v.testo.trim(), esec: dir === "in" ? "fatta" : (v.esec || autoEs(q)) };
   if (passata) { base.retro = true; base.retroIl = adesso(); }
+  if (PN.posta) base.posta = PN.posta;   // 18/12: la mail appena mandata (o messa in bozza o programmata) dal CRM
   var s = istantanea(), dopo = null, stN = !a ? v.stato : "", stCur = !a && stN ? API.statiDeal(did).cur : "";
   if (a) {
     var p = base; p.datAuto = false; if (PN.rimanda) p.riprog = (a.riprog || 0) + 1; if (v.esec === "fatta" && a.esec !== "fatta") { p.eseguita = adesso(); if (a.quando && q.slice(0, 10) !== a.quando.slice(0, 10)) p.prev = a.quando; }   /* 7/12: completata in un altro giorno da quello previsto: la data prevista resta in prev */ if (v.esec !== "fatta") p.eseguita = "";
@@ -986,7 +990,7 @@ function salvaForm(confermaRetro) {
     var n = aggiungi(Object.assign(base, { eseguita: base.esec === "fatta" ? adesso() : "", olEv: PN.olEv || "" }));   // olEv: nata da un evento Outlook   // 7/12: eseguita = quando è stata segnata completata (la data dell'azione è «quando»)
   }
   if (!a && dir !== "in" && n) { var lg = []; [].slice.call(document.querySelectorAll('#azPL [data-fprec]')).filter(function (c) { return c.checked; }).forEach(function (c) { var x = azione(c.dataset.fprec); if (!x) return; lg.push(x.id); }); if (lg.length) mod(n, { lega: lg }); }
-  PN.chiudi = ""; PN.precSel = {}; PN.olEv = ""; PN.tpre = ""; PN.espre = ""; PN.ctpre = []; PN.a = null; PN.rimanda = false; PN.retro = false; PN.tipo = v.tipo; PN.deal = did; PN.aperto = false; PN.ctm = null; PN.esT = false; rendiL(); ridisegnaTutto(); titolo();
+  PN.chiudi = ""; PN.precSel = {}; PN.olEv = ""; PN.posta = null; PN.tpre = ""; PN.espre = ""; PN.ctpre = []; PN.a = null; PN.rimanda = false; PN.retro = false; PN.tipo = v.tipo; PN.deal = did; PN.aperto = false; PN.ctm = null; PN.esT = false; rendiL(); ridisegnaTutto(); titolo();
   toast(a ? "Azione aggiornata" : futura ? "Cosa da fare registrata" : passata ? "Azione registrata come retroattiva" : "Azione registrata", function () { ripristina(s); });
   PN.stSel = null; if (dopo) apriRisposta(dopo.a, dopo.k);
   if (stN && stN !== stCur) API.sposta(did, stN);
@@ -1370,7 +1374,15 @@ document.addEventListener("keydown", function (e) {
   if (e.key === "n" || e.key === "N") { e.stopImmediatePropagation(); e.preventDefault(); apriPannello(""); }
 }, true);
 var giornoVisto = oggi();
-function tickGiorno() { if (!az2On || pdlg.open) return; if (oggi() !== giornoVisto) { giornoVisto = oggi(); AZ2.ref = oggi(); aggiornaScad(); API.ridisegna(); AZ2.vai = true; } disegna2(); }
+/* 18/12 (Paolo): passata l'ora d'invio, la mail programmata è partita da Outlook: l'azione diventa COMPLETATA (a quell'ora).
+   La segna chi può modificare l'azione; in «Vedi come» e a supporto no. */
+function chiudiProgrammate() {
+  if (pdlg.open) return 0; var n = 0, ora = adesso();
+  tutte().forEach(function (x) { if (mailProg(x) && x.posta.prog <= ora && !roA(x.deal)) { mod(x, { esec: "fatta", eseguita: x.posta.prog, quando: x.posta.prog }); n++; } });
+  if (n) { try { ridisegnaTutto(); } catch (e) {} }
+  return n;
+}
+function tickGiorno() { try { chiudiProgrammate(); } catch (e) {} if (!az2On || pdlg.open) return; if (oggi() !== giornoVisto) { giornoVisto = oggi(); AZ2.ref = oggi(); aggiornaScad(); API.ridisegna(); AZ2.vai = true; } disegna2(); }
 setInterval(tickGiorno, 60000); document.addEventListener("visibilitychange", function () { if (!document.hidden) tickGiorno(); });
 
 /* 7/12 (Paolo, voce 72): «Salva come azione» su un evento Outlook. Apre il pannello già compilato: Meeting, data e ora, titolo e luogo nella descrizione;
@@ -1400,7 +1412,7 @@ window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); }, daEvento: d
   annullata: function (id) { tutte(); return cache.some(function (x) { return x.id === id && x.ann; }); },   // 29/11: per il cestino
   ripristina: function (id, der) { tutte(); var ok = false; cache.forEach(function (x) { if ((x.id === id || (der || []).indexOf(x.id) >= 0) && x.ann) { mod(x, { ann: false }); ok = ok || x.id === id; } }); if (ok) ridisegnaTutto(); return ok; },
   etichettaDeal: etichettaDeal, ultimaAz: function (id) { return ultimaAz(id); }, inAgenda: function (id) { return inAgenda(id); },
-  elimina: function (id) { var a = azione(id); if (a) { mod(a, { ann: true }); riapriDa(a); } }, dettaglio: dettaglioAz, aggiornaTesto: function (id, testo) { var a = azione(id); if (!a) return false; mod(a, { testo: testo }); return true; }, blocco: blocco, prossima: prossima, tutte: tutte, perDeal: perDeal, nuova: apriPannello, fase: fase, tipi: TIPI, stato: function () { return ST; } };
+  elimina: function (id) { var a = azione(id); if (a) { mod(a, { ann: true }); riapriDa(a); } }, dettaglio: dettaglioAz, aggiornaTesto: function (id, testo) { var a = azione(id); if (!a) return false; mod(a, { testo: testo }); return true; }, blocco: blocco, prossima: prossima, tutte: tutte, perDeal: perDeal, nuova: apriPannello, fase: fase, tipi: TIPI, stato: function () { return ST; }, chiudiProgrammate: chiudiProgrammate };
 try { if (!localStorage.getItem("crm_azdata_v1")) { var sv = oggi() + " 23:00"; tutte().forEach(function (x) { if (x.esec === "pianificata" && !x.quando) mod(x, { quando: sv }); }); localStorage.setItem("crm_azdata_v1", "1"); } } catch (e) {}
 try { if (!localStorage.getItem("crm_azdata_v2")) { var nw = adesso(); tutte().forEach(function (x) { if (x.ann) return;
   if (x.dir === "in" && (x.esec === "pianificata" || x.quando > nw)) mod(x, { esec: "fatta", eseguita: x.eseguita || nw, quando: x.quando && x.quando <= nw ? x.quando : nw });
@@ -1435,6 +1447,7 @@ try { if (!localStorage.getItem("crm_azdata_v7")) { var G7 = { collegate: 0 };  
     if (!y) t7.forEach(function (z) { if (z.deal === x.deal && z.id !== x.id && (z.esec !== "fatta" || inAp(z)) && (!y || kx(z) < kx(y))) y = z; });   // nessuna azione successiva: va bene una già programmata (anche se datata prima)
     if (y) { mod(y, { lega: lega(y).concat(x.id) }); G7.collegate++; } });
   localStorage.setItem("crm_azdata_v7", JSON.stringify(G7)); } } catch (e) {}
+try { chiudiProgrammate(); } catch (e) {}   // 18/12: mail programmate già partite mentre il CRM era chiuso
 aggiornaScad(); API.ridisegna();
 try { localStorage.removeItem("crm_az_vista"); var ar = localStorage.getItem("crm_area"); if (ar === "azioni" || ar === "azioni2") mostra2(true); } catch (e) {}   // la vecchia sezione Azioni non esiste più: ne cancello lo stato salvato
 })();

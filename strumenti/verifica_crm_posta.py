@@ -81,7 +81,7 @@ with sync_playwright() as p:
         pg.click("#azPL [data-dirsw=out]"); pg.wait_for_timeout(500)
         # invio con un Outlook finto (la pagina offline non ha outlook.js): prima un errore di Outlook, poi l'invio riuscito
         pg.evaluate("""window.CRM_OUTLOOK={stato:function(){return {collegato:true,email:'io@prova.it'}},mandaMail:function(o){window._mail=o;window._nm=(window._nm||0)+1;
-          return window._ko?Promise.reject(new Error('Outlook dice no')):Promise.resolve({ok:true,inviata:new Date().toISOString()})}}; window._ko=true""")
+          return window._ko?Promise.reject(new Error('Outlook dice no')):Promise.resolve({ok:true,inviata:new Date().toISOString(),conversazione:'CONV-1',idInternet:'<id1@prova>'})}}; window._ko=true""")
         pg.fill("#azMA", "Mario <mario@esempio.it>; sbagliato@"); pg.click("#azMInvia"); pg.wait_for_timeout(200)
         chk("22 indirizzo scritto male: non parte e lo dice" + T, pg.evaluate("!window._nm") and "sbagliato@" in pg.inner_text("#azMErr"))
         pg.fill("#azMA", "Mario Bianchi <mario@esempio.it>; anna@esempio.it"); pg.fill("#azMCc", "capo@esempio.it")
@@ -131,6 +131,17 @@ with sync_playwright() as p:
         pg.fill("#azMPrQ", dom + "T10:30"); pg.click("#azMPrOk"); pg.wait_for_timeout(600)
         Pr = [a for a in pg.evaluate("CRM_AZ.perDeal(%s)" % J(d)) if a.get("oggetto") == "Programmata"]
         chk("37 Programma invio: a Outlook con modo e ora, azione DA FARE a quell'ora" + T, pg.evaluate("window._mail.modo") == "programma" and pg.evaluate("new Date(window._mail.quando).getHours()") == 10 and len(Pr) == 1 and Pr[0].get("esec") != "fatta" and Pr[0].get("quando", "")[:16] == dom + " 10:30")
+        po = Pr[0].get("posta") or {}
+        chk("38 nell'azione restano A, Cc, codici della conversazione e ora della programmata" + T, po.get("modo") == "programma" and po.get("prog") == dom + " 10:30" and [x["email"] for x in po.get("a", [])] == ["anna@esempio.it"] and po.get("conv") == "CONV-1" and po.get("idInt") == "<id1@prova>")
+        gdm = dom[8:10] + "/" + dom[5:7] + "/" + dom[:4]
+        chk("39 etichetta «PROGRAMMATA» con giorno e ora d'invio" + T, ("PROGRAMMATA " + gdm + " 10:30") in pg.evaluate("document.body.innerText").upper())
+        pg.evaluate("document.querySelectorAll('dialog[open]').forEach(function(x){x.close()})")
+        pg.evaluate("(function(){var a=CRM_AZ.perDeal(%s).filter(function(x){return x.oggetto==='Programmata'})[0]; a.posta.prog='2020-01-01 09:00'; a.quando='2020-01-01 09:00'})()" % J(d))
+        nch = pg.evaluate("CRM_AZ.chiudiProgrammate()")
+        Pr = [a for a in pg.evaluate("CRM_AZ.perDeal(%s)" % J(d)) if a.get("oggetto") == "Programmata"]
+        chk("40 passata l'ora d'invio l'azione diventa COMPLETATA da sola, a quell'ora" + T, nch == 1 and Pr[0].get("esec") == "fatta" and Pr[0].get("eseguita") == "2020-01-01 09:00" and pg.evaluate("CRM_AZ.chiudiProgrammate()") == 0)
+        Bz = [a for a in pg.evaluate("CRM_AZ.perDeal(%s)" % J(d)) if a.get("oggetto") == "Bozza di prova"]
+        chk("41 la bozza resta DA FARE, senza etichetta PROGRAMMATA" + T, Bz[0].get("esec") != "fatta" and (Bz[0].get("posta") or {}).get("modo") == "bozza" and not (Bz[0].get("posta") or {}).get("prog"))
         ctx.close()
     b.close()
 print(json.dumps({"ERR": ERR}, ensure_ascii=False))

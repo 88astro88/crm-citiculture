@@ -3,7 +3,7 @@
 # Pagina online con il finto Supabase: chi non è amministratore apre Impostazioni › «Esporta e importa»; il file ha i deal che vede, non di più;
 # il superamministratore trova D6 nella scheda dell'utenza.
 # Uso: py -3 prova_esporta.py [--schema prova]
-import sys, os, json, uuid, io
+import sys, os, json, uuid, io, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from playwright.sync_api import sync_playwright
 import openpyxl
@@ -55,9 +55,9 @@ try:
     c.run("update utenza set d6_esporta = 'tutto' where persona_id = (select id from utente where sigla = :s)", s=alt)
     come(AUTH[alt])
     t = prova("select crm_esporta_tutto()")
+    c.run("reset role")   # i deal si contano con i diritti pieni, non con quelli dell'utente
     nd = c.run("select count(*) from deal where eliminato_il is null")[0][0]
-    ok(isinstance(t, dict) and len(t["deal"]) == nd, "%s con «tutto»: crm_esporta_tutto dà tutti i %d deal" % (alt, nd))
-    c.run("reset role")
+    ok(isinstance(t, dict) and len(t["deal"]) == nd, "%s con «tutto»: crm_esporta_tutto dà tutti i %d deal (ricevuti: %s)" % (alt, nd, len(t["deal"]) if isinstance(t, dict) else str(t)[:300]))
     c.run("update utenza set d6_esporta = 'no' where persona_id = (select id from utente where sigla = :s)", s=alt)
     come(AUTH[alt])
     ok(prova("select crm_esporta_permesso()") == "no" and str(prova("select crm_esporta_registra('visibile', '{}')")).startswith("ERRORE"), "%s con «no»: niente esportazione" % alt)
@@ -76,7 +76,9 @@ try:
         ok(any("Esporta e importa" in v for v in voci), "%s: Impostazioni si apre con «Esporta e importa» (%s)" % (alt, voci))
         J("[].filter.call(document.querySelectorAll('.ctx button'),function(b){return /Esporta e importa/.test(b.textContent)})[0].click()"); pg.wait_for_timeout(500)
         with pg.expect_download(timeout=60000) as dl: pg.click("#exVai")
-        wb = openpyxl.load_workbook(dl.value.path())
+        f = os.path.join(tempfile.mkdtemp(), dl.value.suggested_filename); dl.value.save_as(f)   # openpyxl vuole l'estensione .xlsx
+        ok(f.endswith(".xlsx"), "file scaricato con nome .xlsx (%s)" % dl.value.suggested_filename)
+        wb = openpyxl.load_workbook(f)
         nd_file = wb["Deal"].max_row - 1
         ok(nd_file == vis, "%s: nel file i deal che vede (%d), non di più (database: %d)" % (alt, nd_file, vis))
         reg = visto.get("crm_esporta_registra") or []

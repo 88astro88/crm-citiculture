@@ -234,6 +234,7 @@ Tipo, direzione, data e ora (`quando`), deal, contatti, aziende (quella del deal
 10. **Eliminare** un'azione chiede il motivo; l'azione e le risposte o i fail nati da lei si annullano (`ann`) e vanno nel cestino; le azioni che gestiva tornano non gestite; il deal riceve le Revisioni «Azione annullata» e «Azione eliminata» (`eliminaAzione`). Nel pannello «Mostra annullate» le fa rivedere.
 11. Database: una Revisione non si modifica; la cancellazione vera di un'azione è solo del sistema o del suo autore nei 10 minuti dopo la creazione. Crea azioni chi ha il permesso «crea azioni» della parete; le elimina chi ha «elimina azioni» (responsabile e collaboratore).
 12. **Contatto dell'azione**: uno o più, da quattro scelte: Ultimo contatto, Contatti del deal, Contatti dell'azienda, + Nuovo (crea il contatto, lo lega all'azienda e al deal).
+14. **Mail di un collega**: un'azione con la mail mandata dal CRM (`posta`) la modificano, la cambiano di stato o di data e la eliminano solo chi l'ha mandata (l'autore) e il superadmin. Gli altri la vedono e ne registrano l'esito o il follow-up. La mail programmata, passata l'ora d'invio, diventa COMPLETATA da sola per chiunque abbia il CRM aperto (pagina `mailAltrui`; database `crm_controlla_mail_altrui`, migrazione 025).
 13. **Attesa massima**: facoltativa, da 1 a 998 giorni; spenta vale 999. Dice dopo quanti giorni un debito diventa «Azione ferma».
 
 ### 7.4 Stati calcolati
@@ -262,7 +263,7 @@ Un deal è **attivo** se non è in «Non assegnati», è aperto e non è in stan
    In ogni caso `eseguita` è il momento del clic; se è di un giorno successivo alla data dell'azione, nel dettaglio compare «Segnata COMPLETATA il …» (`compTardi`), salvo che l'azione sia già «Inserita retroattivamente».
 3. Una **nuova azione** (non ricevuta) può gestire le azioni non gestite del deal: blocco «Gestisce le azioni precedenti». Le spuntate vanno nel suo `lega`.
 4. Una **ricevuta** ha tre scelte: «Lascia in sospeso», «Follow-up» (apre la risposta in uscita già collegata, con «(Rispondi)») e «Fail».
-5. Esito di un'uscita completata: **Risposta** registra una ricevuta collegata (solo tipi di comunicazione, data non futura; si può cambiare lo stato del deal ma non metterlo Perso); **Fail** chiede il testo (obbligatorio, fino a 300 caratteri), che diventa il motivo: il deal va nello stato di fail (`apriRisposta`).
+5. Esito di un'uscita completata: due pulsanti, **Collega ▾** (menu con Risposta e Follow-up, ognuna con l'icona del tipo in entrata o in uscita) e **⛔ Fail**; «In attesa» non si scrive più, è lo stato di partenza. **Risposta** registra una ricevuta collegata (solo tipi di comunicazione, data non futura; si può cambiare lo stato del deal ma non metterlo Perso); **Fail** chiede il testo (obbligatorio, fino a 300 caratteri), che diventa il motivo: il deal va nello stato di fail (`apriRisposta`).
 6. Togliere una gestione (eliminare l'azione che gestiva, o riaprire un'azione gestita) rimette la precedente non gestita e scrive la Revisione «Azione annullata» o «Azione riaperta».
 7. Fail, Vinto e Standby non sono stati dell'azione: sono eventi del deal.
 

@@ -50,7 +50,7 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('#azP').close()"); pg.wait_for_timeout(300)
     a1 = pg.evaluate("CRM_AZ.perDeal(%s).filter(function(a){return !a.ann}).sort(function(x,y){return x.id<y.id?1:-1})[0].id" % J(pro[1]))
     pg.evaluate("CRM_AZ.nuova(%s)" % J(pro[1])); pg.wait_for_selector("#azP[open]"); pg.wait_for_timeout(300)
-    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=risposta]' % a1); pg.wait_for_selector("#rsD[open]")
+    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=collega]' % a1); pg.locator(".ctx > button", has_text="Risposta").click(); pg.wait_for_selector("#rsD[open]")
     R["tipi_risposta"] = pg.evaluate("[].map.call(document.querySelectorAll('#rsF [name=tipo] option'),function(o){return o.textContent}).every(function(t){return t.indexOf('(in entrata)')>0})")
     R["tipo_note_assenti"] = pg.evaluate("[].every.call(document.querySelectorAll('#rsF [name=tipo] option'),function(o){return o.textContent.indexOf('Nota')<0 && o.textContent.indexOf('Meeting')<0})")
     R["stato_proposto"] = pg.evaluate("document.querySelector('#rsF [name=stato]').value")

@@ -66,7 +66,7 @@ with sync_playwright() as p:
     pg.evaluate("document.querySelector('#sch').close()"); pg.wait_for_timeout(200)
     # 3) risposta annullata
     pg.evaluate("CRM_AZ.nuova(%s)" % J(pro[0])); pg.wait_for_selector("#azP[open]"); pg.wait_for_timeout(200)
-    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=risposta]' % a1); pg.wait_for_selector("#rsD[open]"); pg.click("#rsF button[type=submit]"); pg.wait_for_timeout(500)
+    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=collega]' % a1); pg.locator(".ctx > button", has_text="Risposta").click(); pg.wait_for_selector("#rsD[open]"); pg.click("#rsF button[type=submit]"); pg.wait_for_timeout(500)
     es = pg.evaluate("CRM_AZ.esitoDi(%s)" % J(a1)); R["esito_dopo_risposta"] = es
     rid = pg.evaluate("CRM_AZ.perDeal(%s).filter(function(a){return !a.ann && a.deriv==='risp'}).map(function(a){return a.id})[0]" % J(pro[0]))
     pg.evaluate("CRM_AZ.elimina(%s)" % J(rid)); pg.wait_for_timeout(300)

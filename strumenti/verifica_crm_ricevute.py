@@ -76,7 +76,7 @@ with sync_playwright() as p:
     # 6) Registra risposta (dall'uscita) crea una ricevuta da rispondere
     pg.evaluate("CRM_AZ.nuova(%s)" % J(d1)); pg.wait_for_selector("#azP[open]"); pg.click("#azAdd"); pg.click('#azPL [data-dirsw=out]'); pg.fill('#azPL [data-f=testo]', "Messaggio uscita"); pg.click("#azSalva"); pg.wait_for_timeout(400)
     ao = pg.evaluate("CRM_AZ.perDeal(%s).filter(function(a){return !a.ann && a.dir==='out' && a.testo==='Messaggio uscita'})[0].id" % J(d1))
-    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=risposta]' % ao); pg.wait_for_selector("#rsD[open]"); pg.fill("#rsF [name=testo]", "Risposta del cliente"); pg.click("#rsF button[type=submit]"); pg.wait_for_timeout(500)
+    pg.click('#azP .az-r[data-azr="%s"] [data-az-act=collega]' % ao); pg.locator(".ctx > button", has_text="Risposta").click(); pg.wait_for_selector("#rsD[open]"); pg.fill("#rsF [name=testo]", "Risposta del cliente"); pg.click("#rsF button[type=submit]"); pg.wait_for_timeout(500)
     rr = pg.evaluate("CRM_AZ.perDeal(%s).filter(function(a){return !a.ann && a.deriv==='risp'}).map(function(a){return [CRM_AZ.inAttesa(a.id)?'pianificata':'fatta',a.testo]})" % J(d1))
     chk("6 risposta registrata = ricevuta da rispondere", ["pianificata", "Risposta del cliente"] in rr)
     pg.evaluate("document.querySelector('#azP').close()"); pg.wait_for_timeout(200)

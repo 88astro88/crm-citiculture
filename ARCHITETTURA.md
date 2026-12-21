@@ -32,6 +32,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `anag.js` | Aree Contatti e Aziende: schede ricavate dai nomi scritti nei deal più le modifiche, legami azienda–contatto. Espone `CRM_ANAG`. |
 | `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, colonna della mail del pannello azione (`posta()`, elemento `#azM`), sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni; finestra «Deal incompleti» (`#diD`, creata dalla pagina) del menu della sigla. Espone `CRM_DS`. |
+| `posta.js` | Solo online: la posta di Outlook nel CRM (migrazione 026). Chiede a `ms-collega` di leggere la posta all'apertura e ogni 30 minuti; pulsante «Da collegare (n)» nell'area Azioni e riquadro nella scheda del deal; finestra `#poD` (Consigliate, Altre in entrata, Altre in uscita, Non tracciati); voce nel menu della sigla e nelle Impostazioni («Posta non tracciata»); sezione «Mail scartate» del cestino. Collega con `CRM_AZ.daPosta`. Espone `CRM_POSTA`. |
 | `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
@@ -50,7 +51,7 @@ Gli strumenti (`strumenti/`), le prove e le funzioni dei server `supabase/functi
 
 1. Fogli di stile come offline.
 2. In fondo al corpo: `config.js` → `db.js`.
-3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js`.
+3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js` → `posta.js`.
 
 **Dipendenze**
 

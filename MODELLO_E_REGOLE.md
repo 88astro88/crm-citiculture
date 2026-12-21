@@ -262,12 +262,24 @@ Un deal è **attivo** se non è in «Non assegnati», è aperto e non è in stan
    - trascinata su un altro giorno: vale quel giorno.
    In ogni caso `eseguita` è il momento del clic; se è di un giorno successivo alla data dell'azione, nel dettaglio compare «Segnata COMPLETATA il …» (`compTardi`), salvo che l'azione sia già «Inserita retroattivamente».
 3. Una **nuova azione** (non ricevuta) può gestire le azioni non gestite del deal: blocco «Gestisce le azioni precedenti». Le spuntate vanno nel suo `lega`.
-4. Una **ricevuta** ha tre scelte: «Lascia in sospeso», «Follow-up» (apre la risposta in uscita già collegata, con «(Rispondi)») e «Fail».
+4. Una **ricevuta** ha tre scelte: «Lascia in sospeso», «Rispondi» (apre la risposta in uscita già collegata, con «(Rispondi)») e «Fail».
 5. Esito di un'uscita completata: due pulsanti, **Collega ▾** (menu con Risposta e Follow-up, ognuna con l'icona del tipo in entrata o in uscita) e **⛔ Fail**; «In attesa» non si scrive più, è lo stato di partenza. **Risposta** registra una ricevuta collegata (solo tipi di comunicazione, data non futura; si può cambiare lo stato del deal ma non metterlo Perso); **Fail** chiede il testo (obbligatorio, fino a 300 caratteri), che diventa il motivo: il deal va nello stato di fail (`apriRisposta`).
 6. Togliere una gestione (eliminare l'azione che gestiva, o riaprire un'azione gestita) rimette la precedente non gestita e scrive la Revisione «Azione annullata» o «Azione riaperta».
 7. Fail, Vinto e Standby non sono stati dell'azione: sono eventi del deal.
 
 Database: un collegamento unisce due azioni **dello stesso deal** e un'azione non gestisce sé stessa.
+
+### 7.5.1 Posta letta da Outlook (migrazione 026)
+
+1. Il CRM legge la posta in arrivo e inviata di chi ha collegato Outlook: all'apertura (non più di una volta ogni 5 minuti, poi ogni 30 minuti a pagina aperta) e alle 8, 12, 15, 17 e 20 da solo. La prima volta gli ultimi 30 giorni. Ognuno vede solo la propria casella. Outlook non si tocca mai.
+2. Non si considerano: la posta interna (solo colleghi o il proprio dominio), le mail mandate dal CRM (stesso codice), quelle già nel CRM e quelle di indirizzi o domini «non tracciati».
+3. **Collegamento automatico**: stessa conversazione di una mail del deal, oppure stesso oggetto (senza RE, R, I, FWD, Inoltro… e spazi doppi) con almeno un interlocutore in comune; solo se il deal è uno solo e chi legge può crearvi azioni. Diventa un'azione Email completata del deal, con il testo, i contatti trovati per email e il collegamento alla mail a cui risponde (in entrata è una risposta).
+4. **Da collegare (consigliate)**: le altre che toccano un deal per oggetto, email di un contatto o dominio dell'azienda (fino a 8 deal proposti). I domini generici (gmail, libero, PEC…) non valgono; il solo dominio non collega mai da solo.
+5. **Altre**, in entrata e in uscita: il resto della posta, letto da Outlook quando si apre la scheda e non salvato; si collega anche da lì.
+6. Una mail collegata ha la catena per scollegarla: l'azione va nel cestino e la mail torna in «Da collegare». «Scarta» la manda nella sezione «Mail scartate» del cestino, da cui torna in «Da collegare» o si collega a un deal.
+7. «Non tracciare più» un indirizzo o un dominio: vale da quel momento (le collegate restano); l'elenco è di ognuno (il superadmin li vede tutti) e si gestisce da Impostazioni › Posta non tracciata.
+8. L'azienda ha il campo «Domini email»; valgono anche i domini delle sue email, del sito e delle email dei suoi contatti. Un deal la cui azienda non ha nessun dominio compare in «Deal incompleti» › «Azienda senza dominio».
+9. La prima mail di un deal mandata da Outlook non si gestisce: un deal nuovo si apre dal CRM.
 
 ### 7.6 Il pannello azione
 

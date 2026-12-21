@@ -21,6 +21,14 @@
 //                        "programma" {quando} = bozza con l'ora d'invio differito (PidTagDeferredSendTime) e poi «send»: Outlook la tiene
 //                        e la manda all'ora scelta. Anche «invia» passa dalla bozza (poi «send»), così ogni mail restituisce i codici della
 //                        conversazione (conversationId, internetMessageId) per agganciare le risposte.
+//   «posta» {forza}      21/12 (voce 76 punto 6, migrazione 026): legge la posta in arrivo e la posta inviata dall'ultima lettura (la prima volta
+//                        30 giorni) e la passa a crm_posta_registra, che collega da sola quella dei deal e mette in «Da collegare» le consigliate.
+//                        Senza «forza» non rilegge se l'ultima lettura ha meno di 5 minuti. Outlook non si tocca: solo lettura.
+//   «altre» {dir}        21/12: le ultime 50 mail in arrivo (dir "entrata") o inviate ("uscita") che il CRM non conosce: solo intestazioni, non si salvano.
+//   «prendi» {ms}        21/12: una mail scelta fra le «Altre»: si legge tutta e si salva in «Da collegare» (o si collega da sola, se tocca un deal).
+//   «giro_posta»         21/12: il giro programmato (pg_cron, ogni ora; la posta si legge alle 8, 12, 15, 17 e 20 di Roma) per tutte le persone
+//                        con Outlook collegato e i permessi della posta. Non c'è un utente: si presenta con la chiave «x-crm-giro», che sta
+//                        solo nella cassaforte del database (crm_posta_giro_ok).
 //   «scollega»           toglie token, collegamento ed eventi (e prova a togliere il calendario «CRM Citiculture» da Outlook).
 // Segreti (Supabase → Edge Functions → Secrets): MS_CLIENT_ID, MS_TENANT_ID, MS_CLIENT_SECRET. Il refresh token sta nella cassaforte
 // del database (Vault), letto con crm_ms_token: non passa mai dalla pagina, né da git, né dai documenti.
@@ -40,7 +48,8 @@ const MAIL_MAX = 3 * 1024 * 1024, MAIL_DEST_MAX = 100;
 const RITORNI = [/^https:\/\/crm-citiculture\.citiculture\.workers\.dev(\/|$)/, /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/];
 const MESI_PRIMA = 3, MESI_DOPO = 12, PAUSA_MIN = 5;
 const CAL_NOME = "CRM Citiculture", SITO = "https://crm-citiculture.citiculture.workers.dev", G = "https://graph.microsoft.com/v1.0";
-const TEMPO_MAX = 110e3;   // oltre, il giro si ferma: riprende dal punto giusto al giro dopo (si scrivono solo le differenze)
+const TEMPO_MAX = 110e3;
+const ORE_POSTA = [8, 12, 15, 17, 20], POSTA_GIORNI = 30, POSTA_PAGINE = 6, POSTA_SEL = "id,conversationId,internetMessageId,subject,from,toRecipients,ccRecipients,receivedDateTime,sentDateTime,bodyPreview,isDraft";   // oltre, il giro si ferma: riprende dal punto giusto al giro dopo (si scrivono solo le differenze)
 
 function risposta(stato: number, corpo: unknown): Response {
   return new Response(JSON.stringify(corpo), { status: stato, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -293,6 +302,25 @@ Deno.serve(async (req: Request) => {
     const url = Deno.env.get("SUPABASE_URL") || "", chiave = chiaveServizio();
     if (!url || !chiave) return risposta(500, { errore: "configurazione della funzione incompleta" });
     const admin = createClient(url, chiave, { auth: { persistSession: false, autoRefreshToken: false } });
+    const giro = req.headers.get("x-crm-giro");
+    if (giro) {   // 21/12: il giro programmato della posta (pg_cron), senza utente
+      const corpo = await req.json().catch(() => ({}));
+      const schema = SCHEMI.indexOf(corpo.schema) >= 0 ? corpo.schema : "public";
+      const dbg = admin.schema(schema);
+      const { data: ok } = await dbg.rpc("crm_posta_giro_ok", { p_chiave: giro });
+      if (!ok) return risposta(401, { errore: "chiave del giro non valida" });
+      const h = Number(new Date().toLocaleString("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", hour12: false }));
+      if (!corpo.forza && ORE_POSTA.indexOf(h) < 0) return risposta(200, { ok: true, saltato: true, ora: h });
+      const { data: l, error } = await dbg.rpc("crm_posta_utenti"); if (error) throw error;
+      const tutti: string[] = (l || []).map((x: any) => typeof x === "string" ? x : x.crm_posta_utenti || Object.values(x)[0]);
+      const esiti: Record<string, unknown>[] = [];
+      for (const u of tutti) {
+        if (Date.now() >= fine) { esiti.push({ rimandato: true }); continue; }
+        try { const at = await accessToken(dbg, u, PERMESSI_POSTA); esiti.push(await leggiPosta(dbg, u, at, fine)); }
+        catch (e) { esiti.push({ errore: String((e as Error)?.message || e) }); }
+      }
+      return risposta(200, { ok: true, persone: tutti.length, esiti });
+    }
     const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: chi, error: e1 } = await admin.auth.getUser(jwt);
     if (e1 || !chi?.user) return risposta(401, { errore: "accesso non valido: rientra nel CRM" });
@@ -351,6 +379,21 @@ Deno.serve(async (req: Request) => {
     if (corpo.azione === "mail") {
       const r = await mandaMail(db, auth, schema, corpo);
       return risposta(200, { ok: true, ...r });
+    }
+    if (corpo.azione === "posta" || corpo.azione === "altre" || corpo.azione === "prendi") {   // 21/12 (migrazione 026): gli errori della posta non toccano lo stato del calendario
+      try {
+        const { data: c } = await db.from("collegamento_microsoft").select("posta_letta_il, permessi").eq("auth_id", auth).maybeSingle();
+        if (!c) return risposta(200, { ok: true, collegato: false });
+        if (!/Mail\.ReadWrite/i.test(c.permessi || "")) return risposta(200, { ok: true, collegato: true, senzaPermessi: true });
+        if (corpo.azione === "posta") {
+          if (!corpo.forza && c.posta_letta_il && Date.now() - Date.parse(c.posta_letta_il) < PAUSA_MIN * 60e3) return risposta(200, { ok: true, collegato: true, saltato: true });
+          const at = await accessToken(db, auth, PERMESSI_POSTA);
+          return risposta(200, { ok: true, collegato: true, ...(await leggiPosta(db, auth, at, fine)) });
+        }
+        const at = await accessToken(db, auth, PERMESSI_POSTA);
+        if (corpo.azione === "altre") return risposta(200, { ok: true, collegato: true, mail: await altrePosta(db, auth, at, corpo.dir === "uscita" ? "uscita" : "entrata") });
+        return risposta(200, { ok: true, collegato: true, ...(await prendiPosta(db, auth, at, String(corpo.ms || ""))) });
+      } catch (e) { return risposta(e instanceof Avviso ? 409 : 400, { errore: String((e as Error)?.message || e) }); }
     }
     if (corpo.azione === "scollega") {
       try {   // il calendario «CRM Citiculture» se ne va con il collegamento (se Microsoft lo permette ancora)
@@ -437,4 +480,69 @@ async function mandaMail(db: any, auth: string, schema: string, c: any): Promise
   if (r.status === 401 || r.status === 403) throw new Avviso("Outlook non permette di mandare la posta (" + m + "): ricollega Outlook dal menu della sigla (Outlook › Ricollega). La mail è rimasta nelle Bozze");
   if (r.status === 429) throw new AvvisoModulo("Outlook è occupato: la mail non è partita (è rimasta nelle Bozze di Outlook), riprova fra qualche secondo");
   throw new AvvisoModulo("La mail non è partita (è rimasta nelle Bozze di Outlook): " + m);
+}
+
+/* ---- 21/12 (voce 76 punto 6, migrazione 026): la posta di Outlook nel CRM. Solo lettura: Outlook non si tocca. ---- */
+async function graphTesto(at: string, url: string): Promise<{ ok: boolean; status: number; j: any }> {   // come graph(), con il testo delle mail in chiaro (non HTML)
+  const h = { Authorization: "Bearer " + at, Prefer: 'outlook.body-content-type="text"' };
+  let r = await fetch(url.startsWith("http") ? url : G + url, { headers: h });
+  for (let k = 0; k < 3 && (r.status === 429 || r.status === 503); k++) {
+    await r.body?.cancel();
+    await new Promise((ok) => setTimeout(ok, Math.min(10, Number(r.headers.get("Retry-After")) || 2 * (k + 1)) * 1000));
+    r = await fetch(url.startsWith("http") ? url : G + url, { headers: h });
+  }
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401 || r.status === 403) throw new Avviso("Microsoft non dà il permesso di leggere la posta: ricollega Outlook dal menu della sigla (Outlook › Ricollega)");
+  return { ok: r.ok, status: r.status, j };
+}
+function indirizzo(x: any): { email: string; nome: string } { return { email: String(x?.emailAddress?.address || "").toLowerCase(), nome: String(x?.emailAddress?.name || "") }; }
+function messaggio(x: any, dir: string): Record<string, unknown> {
+  return { ms: x.id, conv: x.conversationId || "", idInt: x.internetMessageId || "", dir, da: indirizzo(x.from), a: (x.toRecipients || []).map(indirizzo),
+    cc: (x.ccRecipients || []).map(indirizzo), oggetto: String(x.subject || "").slice(0, 500), quando: (dir === "uscita" ? x.sentDateTime : x.receivedDateTime) || x.receivedDateTime,
+    anteprima: String(x.bodyPreview || "").slice(0, 500), testo: x.body && x.body.content ? String(x.body.content).slice(0, 20000) : undefined };
+}
+async function cartella(at: string, nome: string, dir: string, da: string, conTesto: boolean, pagine: number, fine: number): Promise<Record<string, unknown>[]> {
+  const campo = dir === "uscita" ? "sentDateTime" : "receivedDateTime", l: Record<string, unknown>[] = [];
+  let url: string | null = "/me/mailFolders/" + nome + "/messages?$top=50&$orderby=" + campo + " desc&$select=" + POSTA_SEL + (conTesto ? ",body" : "") +
+    (da ? "&$filter=" + encodeURIComponent(campo + " ge " + da) : "");
+  for (let g = 0; url && g < pagine && Date.now() < fine; g++) {
+    const r = await graphTesto(at, url);
+    if (!r.ok) throw new Error("Outlook non dà la posta (" + nome + "): " + (r.j?.error?.message || r.status));
+    for (const x of r.j.value || []) if (!x.isDraft) l.push(messaggio(x, dir));
+    url = r.j["@odata.nextLink"] || null;
+  }
+  return l;
+}
+async function leggiPosta(db: any, auth: string, at: string, fine: number): Promise<Record<string, unknown>> {
+  const { data: c } = await db.from("collegamento_microsoft").select("posta_letta_il").eq("auth_id", auth).maybeSingle();
+  const da = new Date(c?.posta_letta_il ? Date.parse(c.posta_letta_il) - 2 * 3600e3 : Date.now() - POSTA_GIORNI * 864e5).toISOString().slice(0, 19) + "Z";
+  const l = (await cartella(at, "inbox", "entrata", da, true, POSTA_PAGINE, fine)).concat(await cartella(at, "sentitems", "uscita", da, true, POSTA_PAGINE, fine));
+  l.sort((a: any, b: any) => String(a.quando).localeCompare(String(b.quando)));   // dalla più vecchia: una risposta trova già collegata la mail a cui risponde
+  let collegate = 0, daCollegare = 0;
+  for (let i = 0; i < l.length || i === 0; i += 25) {
+    const pezzo = l.slice(i, i + 25), ultimo = i + 25 >= l.length;
+    const { data, error } = await db.rpc("crm_posta_registra", { p_auth: auth, p_lista: pezzo, p_forza: false, p_letta: ultimo });
+    if (error) throw error;
+    if (data?.errore) throw new Avviso(String(data.errore));
+    collegate += data?.collegate || 0; daCollegare += data?.da_collegare || 0;
+  }
+  return { lette: l.length, collegate, daCollegare };
+}
+async function altrePosta(db: any, auth: string, at: string, dir: string): Promise<unknown> {
+  const l = await cartella(at, dir === "uscita" ? "sentitems" : "inbox", dir, "", false, 1, Date.now() + 30e3);
+  const { data, error } = await db.rpc("crm_posta_altre", { p_auth: auth, p_lista: l });
+  if (error) throw error;
+  return data || [];
+}
+async function prendiPosta(db: any, auth: string, at: string, ms: string): Promise<Record<string, unknown>> {
+  if (!ms || ms.length > 400) throw new AvvisoModulo("Mail non indicata");
+  const r = await graphTesto(at, "/me/messages/" + encodeURIComponent(ms) + "?$select=" + POSTA_SEL + ",body");
+  if (!r.ok) throw new AvvisoModulo("Outlook non trova più questa mail: " + (r.j?.error?.message || r.status));
+  const { data: c } = await db.from("collegamento_microsoft").select("email_microsoft").eq("auth_id", auth).maybeSingle();
+  const mio = String(c?.email_microsoft || "").toLowerCase(), da = String(r.j?.from?.emailAddress?.address || "").toLowerCase();
+  const m = messaggio(r.j, mio && da === mio ? "uscita" : "entrata");
+  const { data, error } = await db.rpc("crm_posta_registra", { p_auth: auth, p_lista: [m], p_forza: true, p_letta: false });
+  if (error) throw error;
+  if (data?.errore) throw new Avviso(String(data.errore));
+  return { id: data?.id || null, collegate: data?.collegate || 0 };
 }

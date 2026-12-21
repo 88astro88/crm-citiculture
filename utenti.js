@@ -237,7 +237,8 @@ if (rIo) rIo.addEventListener("click", function (e) {
   if (!isSuper() && !(ACC && ACC.registro() === "nessuno")) v.push({ icon: "clock", label: "Il mio registro", hint: "le mie azioni e quelle sulle mie cose", run: apriReg });   // 30/11 notte
   if (isSuper()) v.push({ icon: "persone", label: "Vedi come…", hint: window.CRM_DB ? "in una scheda nuova, sola visualizzazione" : "senza password", sub: att.map(function (x) { return { label: x.sigla + " · " + x.nome, run: function () { vediCome(x); } }; }) });
   if (window.CRM_DS && CRM_DS.apriIncompleti) { var nI = CRM_DS.contaIncompleti(); v.push({ icon: "alert", label: "Deal incompleti", hint: nI ? String(nI) : "nessuno", run: CRM_DS.apriIncompleti }); }   // 11/12 (Paolo): senza azienda, contatto, pipeline o responsabile
-  if (window.CRM_OUTLOOK) { var vo = CRM_OUTLOOK.voce(); if (vo) v.push(vo); }   // 4/12 (voce 72): calendario Outlook; dal 7/12 per tutti (Paolo)
+  if (window.CRM_OUTLOOK) { var vo = CRM_OUTLOOK.voce(); if (vo) v.push(vo); }
+  if (window.CRM_POSTA) { var vp = CRM_POSTA.voce(); if (vp) v.push(vp); }   // 21/12 (voce 76 punto 6): posta di Outlook da collegare ai deal   // 4/12 (voce 72): calendario Outlook; dal 7/12 per tutti (Paolo)
   v.push("-", { icon: "x", label: "Esci", run: esci });
   openMenu(e, { text: u.nome, tag: (ACC ? ACC.nomeProfilo() : nomeTipo(u)).toUpperCase() }, v);
 });
@@ -249,7 +250,8 @@ if (rImp) rImp.addEventListener("click", function (e) {
     ACC && isSuper() ? { icon: "alert", label: "Eccezioni", hint: ACC.eccAperte() ? String(ACC.eccAperte()) + " da vedere" : "", run: ACC.apriEccezioni } : null,   // 2/12 (voce 64)
     ACC && isSuper() ? { icon: "eye", label: "Da controllare", hint: "contatti e aziende cambiati da altri", run: ACC.apriControllo } : null,   // 2/12 notte: solo consultazione
     isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
-    window.CRM_OUTLOOK && CRM_OUTLOOK.vocePosta ? CRM_OUTLOOK.vocePosta() : null,   // 14/12 (Paolo, voce 80): mail dal CRM accesa o spenta per tutti
+    window.CRM_OUTLOOK && CRM_OUTLOOK.vocePosta ? CRM_OUTLOOK.vocePosta() : null,
+    window.CRM_POSTA ? CRM_POSTA.voceImp() : null,   // 21/12: indirizzi e domini da non tracciare   // 14/12 (Paolo, voce 80): mail dal CRM accesa o spenta per tutti
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },
     isSuper() ? { icon: "clock", label: "Registro", hint: "chi ha fatto cosa", run: apriReg } : { icon: "clock", label: "Il mio registro", hint: "dal menu della sigla", run: apriReg }
   ].filter(Boolean));
@@ -476,8 +478,8 @@ function disegnaCest() {
       return "<tr><td>" + esc(TIPI[x.tipo] || x.tipo) + "</td><td>" + esc(x.t || x.rif) + "</td><td>" + esc(itDT(x.q)) + "</td><td>" + esc(chiTesto(x.u) || "—") + '</td><td class="reg-v">' + esc(x.m || "—") + "</td><td>" +
         (x.stato === "cestino" ? "Nel cestino" : "Ripristinato il " + esc(itDT(x.rq)) + (chiTesto(x.ru) ? " da " + esc(chiTesto(x.ru)) : "")) + "</td><td>" +
         (x.stato === "cestino" ? '<button type="button" class="small" data-rip="' + esc(x.id) + '">' + icon("undo", "ic sm") + " Ripristina</button>" : "") + "</td></tr>"; }).join("") || '<tr><td colspan="7" class="hint">Il cestino è vuoto.</td></tr>') +
-    "</tbody></table></div>";
-  $("#cesB").innerHTML = h;
+    "</tbody></table></div>" + (window.CRM_POSTA ? '<div id="cesPosta"></div>' : "");   // 21/12: «Mail scartate» (posta.js)
+  $("#cesB").innerHTML = h; if (window.CRM_POSTA) CRM_POSTA.cestino($("#cesPosta"));
 }
 /* 2/12 notte (Paolo): il cestino lo svuota solo il superadmin, e svuotare è un'eliminazione DEFINITIVA (crm_svuota_cestino, 015) */
 function svuotaCest() {

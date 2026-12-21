@@ -1760,7 +1760,7 @@ disegna(true);
 /* ---- punto di aggancio per le aree Contatti e Aziende (anag.js): letture, apertura della scheda di un deal e alcune scritture (stato, standby, campi, durata degli stati): elenco completo in ARCHITETTURA.md */
 window.CRM_API = { segnoFiltri: segnoFiltri, scheda: function (id) { scheda(id); }, setCampo: function (id, k, v) { var d = byId(id); if (d) { setCampo(d, k, v); disegna(); } },   // 30/11 (011): per le prove
    pipCd: function (p) { return (PP.def[p] && PP.def[p].cd) || ""; },   // 30/11: chi ha creato la pipeline
-  tuttiDeals: function () { return deals.concat(nascosti); },   // 29/11: anche quelli che l'utente non vede (per Contatti e Aziende)
+  tuttiDeals: function () { return deals.concat(nascosti); }, dealAperto: function () { return dlg.open ? aperto : null; }   /* 21/12: il deal della scheda aperta (posta.js) */,   // 29/11: anche quelli che l'utente non vede (per Contatti e Aziende)
   eliminato: function (id) { return elim.some(function (x) { return x.id === id; }); }, ripristinaDeal: ripristinaDeal,
   /* 29/11 sera, area «Da sistemare» (dasistemare.js): operazioni su più deal insieme; ognuna restituisce l'annullamento */
   colloca: function (ids, p, s) {

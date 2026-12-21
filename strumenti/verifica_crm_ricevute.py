@@ -38,7 +38,7 @@ with sync_playwright() as p:
     sel = '#azP .az-r[data-azr="%s"]' % i1
     pg.evaluate("(function(){var b=document.querySelector('#azSto'); if(b && b.getAttribute('aria-expanded')==='false') b.click();})()")
     chk("badge Attende risposta", "ATTENDE RISPOSTA" in pg.evaluate("document.querySelector(%s).innerText" % J(sel)))
-    chk("tre voci, Lascia in sospeso attiva", pg.evaluate("(function(){var b=document.querySelectorAll(%s+' .az-es3 button');return [].map.call(b,function(x){return x.innerText+':'+x.classList.contains('on')}).join('|')})()" % J(sel)) == "Lascia in sospeso:true|Follow-up:false|⛔ Fail:false")
+    chk("tre voci, Lascia in sospeso attiva", pg.evaluate("(function(){var b=document.querySelectorAll(%s+' .az-es3 button');return [].map.call(b,function(x){return x.innerText+':'+x.classList.contains('on')}).join('|')})()" % J(sel)) == "Lascia in sospeso:true|Rispondi:false|⛔ Fail:false")
     chk("nessun 'in ritardo' sulla ricevuta", "In ritardo" not in pg.evaluate("document.querySelector(%s).innerText" % J(sel)))
     pg.evaluate("document.querySelector('#azP').close()"); pg.wait_for_timeout(200)
     pg.click("#rAzioni"); pg.click("#bAz2A"); pg.wait_for_timeout(500)

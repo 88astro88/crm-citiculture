@@ -24,7 +24,7 @@ var KA = "crm_auth", KS = "crm_sessione";
 var VC = (function () { var v = ""; try { v = new URLSearchParams(location.search).get("vedicome") || ""; } catch (e) {} return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : ""; })();
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
-var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js"];   /* 4/12: outlook.js = calendario Outlook (voce 72) */
+var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "posta.js"];   /* 21/12: posta.js = posta di Outlook nel CRM (voce 76 punto 6) */   /* 4/12: outlook.js = calendario Outlook (voce 72) */
 /* 2/12 (voce 64): se il database ha il modello nuovo degli accessi (migrazioni 013-015) si carica anche accessi.js, prima di utenti.js */
 var ACC = null;
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */
@@ -219,7 +219,7 @@ function costruisci(T, io) {
   T.azienda.forEach(function (a) {
     var k = a.nome; if (a.eliminato_il) { anag.canc.az.push(k); return; } if (anag.az[k]) avvisi.push("due aziende con lo stesso nome: " + k);
     var rr = rec.a[a.id] || [], sito = rr.filter(function (r) { return r.tipo === "sito" && r.principale; })[0], i0 = (ind[a.id] || [])[0] || {}, v = val.a[a.id] || {};
-    anag.az[k] = { k: k, nome: a.nome, tipo: a.tipo || "", settore: a.settore || "", dimensione: a.dimensione || "", fatturato: a.fatturato || "",
+    anag.az[k] = { k: k, nome: a.nome, domini: (a.domini || []).join(", "), tipo: a.tipo || "", settore: a.settore || "", dimensione: a.dimensione || "", fatturato: a.fatturato || "",
       sito: sito ? sito.valore : "", citta: i0.citta || "", prov: i0.provincia || "", cap: i0.cap || "", indirizzo: i0.via || "", paese: i0.paese || "",
       origine: a.origine || "", resp: nomeU(a.responsabile_id), desc: a.descrizione || "", note: a.note || "", etich: a.etichetta || "", lotto: a.lotto || "",
       aff: a.affidabilita || "", fonte: a.fonte || "", pert: v.pertinenza || 0, pot: v.potenziale || 0, racc: v.raggiungibilita || 0,
@@ -440,7 +440,7 @@ function righe() {
     if (a.indirizzo || a.cap || a.citta || a.prov || a.paese) R.indirizzo["a:" + k] = { azienda_id: o, via: nz(a.indirizzo), cap: nz(a.cap), citta: nz(a.citta), provincia: nz(a.prov), paese: nz(a.paese) };
     if (a.pert || a.pot || a.racc) R.valutazione["a:" + k] = { azienda_id: o, contatto_id: null, pertinenza: +a.pert || null, potenziale: +a.pot || null, raggiungibilita: +a.racc || null };
     (a.prog || []).forEach(function (g) { if (g.pip) R.azienda_progetto[k + "|" + g.pip] = { azienda_id: o, pipeline_id: { r: "pipeline", k: g.pip }, stato: g.stato || "candidata", motivo: nz(g.motivo) }; });
-    return { nome: a.nome || k, tipo: nz(a.tipo), settore: nz(a.settore), dimensione: nz(a.dimensione), fatturato: nz(a.fatturato), origine: nz(a.origine),
+    return { nome: a.nome || k, domini: String(a.domini || "").split(/[\s,;]+/).map(function (x) { return x.trim().toLowerCase().replace(/^.*@/, "").replace(/^www\./, ""); }).filter(Boolean), tipo: nz(a.tipo), settore: nz(a.settore), dimensione: nz(a.dimensione), fatturato: nz(a.fatturato), origine: nz(a.origine),
       responsabile_id: rU(a.resp), descrizione: nz(a.desc), note: nz(a.note), etichetta: nz(a.etich), lotto: data(a.lotto), affidabilita: nz(a.aff), fonte: nz(a.fonte),
       eliminato_il: null, eliminato_da: null, eliminato_motivo: null };
   };

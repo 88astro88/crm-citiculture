@@ -104,13 +104,24 @@ if (dlg) {
 /* ---- 11/12 (Paolo): «Deal incompleti». Solo consultazione: deal senza azienda, senza contatto, senza pipeline, senza responsabile.
    Gli amministratori vedono tutti i deal; gli altri i propri (responsabile, team o creati da loro). Un clic sul titolo apre il deal. */
 var DI = { tab: "az", q: "" }, diD = null;
-var TABI = { az: "Senza azienda", ct: "Senza contatto", pip: "Senza pipeline", resp: "Senza responsabile" };
+var TABI = { az: "Senza azienda", ct: "Senza contatto", pip: "Senza pipeline", resp: "Senza responsabile", dom: "Azienda senza dominio" };
+/* 21/12 (Paolo, voce 76 punto 6): il dominio dell'azienda serve per agganciare la posta di Outlook ai deal. Un deal con azienda ma senza nessun
+   dominio utile (scritto nella scheda dell'azienda, sito, email dell'azienda o dei contatti del deal; i domini generici come gmail.com o le PEC non contano)
+   finisce in «Azienda senza dominio». */
+var GEN_DOM = /^(gmail|googlemail|libero|hotmail|outlook|live|msn|yahoo|ymail|icloud|me|virgilio|tiscali|alice|tin|fastwebnet|aruba|email|inwind|iol|gmx|protonmail|proton|mail|aol|web|orange|free|wanadoo)\.[a-z.]+$|(^|\.)(pec|legalmail|cert)\./;
+function domOk(x) { var d = String(x || "").trim().toLowerCase().split("@").pop().replace(/^[a-z]+:\/\//, "").replace(/^www\./, "").split(/[\/?#:]/)[0]; return !!d && d.indexOf(".") > 0 && !GEN_DOM.test(d); }
+function haDominio(d) {
+  var A = window.CRM_ANAG && CRM_ANAG.stato ? CRM_ANAG.stato() : null, c = []; if (!A) return true;
+  (d.az || []).forEach(function (k) { var r = A.az[k]; if (!r) return; c = c.concat(String(r.domini || "").split(/[\s,;]+/), [r.sito], (r.rec || []).filter(function (y) { return /^(email|email_gen|sito)$/.test(y.t); }).map(function (y) { return y.v; })); });
+  (d.ct || []).forEach(function (k) { var r = A.ct[k]; if (!r) return; c = c.concat((r.rec || []).filter(function (y) { return /^(email|email_gen)$/.test(y.t); }).map(function (y) { return y.v; })); });
+  return c.some(domOk);
+}
 function diAdmin() { return UT.isAdmin ? UT.isAdmin() : UT.isSuper(); }
 function diMio(d) { var u = UT.io && UT.io(); if (!u) return false; return d.resp === u.nome || (d.collab || []).indexOf(u.nome) >= 0 || (d.creato_da && d.creato_da === u.id); }
 function diBase() { return diAdmin() ? API.tuttiDeals() : API.deals().filter(diMio); }
 function diGruppi() {
   var ds = diBase(), vuoto = function (l) { return !(l || []).filter(Boolean).length; };
-  return { az: ds.filter(function (d) { return vuoto(d.az); }), ct: ds.filter(function (d) { return vuoto(d.ct); }), pip: ds.filter(function (d) { return UT.nonAssegnato(d); }), resp: ds.filter(senzaResp) };
+  return { az: ds.filter(function (d) { return vuoto(d.az); }), ct: ds.filter(function (d) { return vuoto(d.ct); }), pip: ds.filter(function (d) { return UT.nonAssegnato(d); }), resp: ds.filter(senzaResp), dom: ds.filter(function (d) { return !vuoto(d.az) && !haDominio(d); }) };
 }
 function diConta() { var g = diGruppi(), u = {}; Object.keys(g).forEach(function (k) { g[k].forEach(function (d) { u[d.id] = 1; }); }); return Object.keys(u).length; }
 function diApri() {
@@ -131,7 +142,7 @@ function diDisegna() {
   if (!diD) return;
   var g = diGruppi(), q = DI.q.toLowerCase(), l = g[DI.tab].filter(function (d) { return !q || testoD(d).indexOf(q) >= 0; });
   var h = '<div class="seg ds-tab" role="tablist">' + Object.keys(TABI).map(function (k) { return '<button type="button" role="tab" data-di-tab="' + k + '" class="' + (DI.tab === k ? "on" : "") + '" aria-selected="' + (DI.tab === k) + '">' + esc(TABI[k]) + ' <span class="n">' + g[k].length + "</span></button>"; }).join("") + "</div>";
-  h += '<p class="hint">' + (diAdmin() ? "Tutti i deal del CRM." : "I tuoi deal: quelli di cui sei responsabile, nel team, o creati da te.") + " Clic sul titolo per aprire il deal e completarlo." +
+  h += '<p class="hint">' + (diAdmin() ? "Tutti i deal del CRM." : "I tuoi deal: quelli di cui sei responsabile, nel team, o creati da te.") + " Clic sul titolo per aprire il deal e completarlo." + (DI.tab === "dom" ? " Il dominio (per esempio azienda.it) si scrive nella scheda dell'azienda, in «Domini email»: serve per agganciare la posta di Outlook ai deal." : "") +
     ((DI.tab === "pip" || DI.tab === "resp") && (UT.puoDaSistemare ? UT.puoDaSistemare() : UT.isSuper()) ? ' Per sistemarne molti insieme: <button type="button" class="link" data-di-ds>Da sistemare</button>.' : "") + "</p>";
   h += '<div class="reg-f"><label class="grow">Cerca<input type="search" data-di="q" value="' + esc(DI.q) + '" placeholder="deal, azienda, contatto, responsabile…"></label></div>';
   h += '<div class="reg-w"><table class="reg-t ds-t"><thead><tr><th>Deal</th><th>Azienda</th><th>Contatti</th><th>Responsabile</th><th>Pipeline e stato</th><th>Creato</th></tr></thead><tbody>' +

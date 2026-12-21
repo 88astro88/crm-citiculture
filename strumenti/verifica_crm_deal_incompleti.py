@@ -22,7 +22,7 @@ with sync_playwright() as p:
           var tutti=[].concat(g.az,g.ct,g.pip,g.resp);
           return {az:g.az.length,atteso:atteso,altrui:adm?0:tutti.filter(function(d){return !mio(d)}).length,righe:document.querySelectorAll('#diB tbody tr').length,tabs:[].map.call(document.querySelectorAll('#diB [data-di-tab]'),function(b){return b.textContent})}})()""")
         print(ut, adm, r)
-        chk(ut + " 2 quattro schede con i conteggi", len(r["tabs"]) == 4 and r["tabs"][0].startswith("Senza azienda"))
+        chk(ut + " 2 cinque schede con i conteggi (21/12: + «Azienda senza dominio»)", len(r["tabs"]) == 5 and r["tabs"][0].startswith("Senza azienda") and any(t.startswith("Azienda senza dominio") for t in r["tabs"]))
         chk(ut + " 3 «Senza azienda» conta i deal giusti", r["az"] == r["atteso"] and (r["righe"] == min(r["az"], 500) or (r["az"] == 0 and r["righe"] == 1)))
         chk(ut + " 4 chi non amministra vede solo i suoi", adm or r["altrui"] == 0)
         if SHOT: diD = pg.locator("#diD"); diD.screenshot(path=os.path.join(SHOT, "incompleti_%s.png" % ut))

@@ -13,6 +13,7 @@ var P_MAIL = '<path d="M3 3.5h13a1 1 0 011 1v8a1 1 0 01-1 1H3a1 1 0 01-1-1v-8a1 
   P_PERS = '<circle cx="8" cy="6" r="3"/><path d="M2 15a6 6 0 0112 0"/><path d="M18 4.5v6M15 7.5h6"/>', P_CHAT = '<path d="M3 3h18v13H10l-4 4v-4H3z"/>',
   P_TEL = '<path d="M5 6h3l1.5 4-2 1.2a9 9 0 004.3 4.3L13 13.5l4 1.5v3a1.5 1.5 0 01-1.5 1.5A13 13 0 013.5 7.5 1.5 1.5 0 015 6z"/>', P_PLANE = '<path d="M21 3L3 10.5l7 2.5 2.5 7z"/><path d="M10 13L21 3"/>';
 Object.assign(ICONS, {
+  link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',   // 21/12: mail collegata al deal (catena)
   filter: '<path d="M3 5h18l-7 8v6l-4 2v-8z"/>',   // tendina dei filtri dell'area Azioni (29/11)
   bolt: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -95,6 +96,27 @@ function fase(a) {
 function mailAltrui(a) { if (!a || !a.posta || !a.autore || !window.CRM_UT || !CRM_UT.ioId) return false; if (CRM_UT.isSuper && CRM_UT.isSuper()) return false; return a.autore !== CRM_UT.ioId(); }
 function chiMail(a) { var u = window.CRM_UT && CRM_UT.byId ? CRM_UT.byId(a.autore) : null; return u && u.nome ? u.nome : "un collega"; }
 function msgMail(a) { return "Questa mail l\u2019ha mandata " + chiMail(a) + " dalla sua casella: la modifica o la elimina solo chi l\u2019ha mandata"; }
+/* 21/12 (voce 76 punto 6, posta.js, migrazione 026): una mail letta da Outlook e collegata al deal (posta.ms). Si scollega con la catena
+   (solo chi ne ha la casella, e il superadmin): l'azione esce dal deal e la mail torna in «Posta da collegare». */
+function mailLetta(a) { return !!(a && a.posta && a.posta.ms); }
+function normOgg(s) { var t = String(s || "").trim().toLowerCase(), p; do { p = t; t = t.replace(/^(re|r|ri|rif|fw|fwd|i|inoltro|inoltra|aw|wg|sv|vs|tr|antw|rv|enc|odp|fs|res)\s*(\[\d+\]|\(\d+\))?\s*[:：]\s*/, "").trim(); } while (t !== p); return t.replace(/\s+/g, " "); }
+function daPosta(p, did) {   // collega al deal una mail di «Posta da collegare»: Email COMPLETATA alla data della mail, con il testo; lega la mail a cui risponde
+  var d = deal(did); if (!d || !p || !p.ms) return null; if (roA(did)) { toast(MSG_ROA); return null; }
+  var dir = p.dir === "uscita" ? "out" : "in", q = String(p.quando || adesso()).slice(0, 16), norm = normOgg(p.oggetto);
+  var em = [(p.da || {}).email].concat((p.a || []).map(function (x) { return x.email; }), (p.cc || []).map(function (x) { return x.email; })).filter(Boolean).map(function (x) { return String(x).toLowerCase(); });
+  var cts = (d.ct || []).filter(function (k) { var m = window.CRM_ANAG && CRM_ANAG.email ? String(CRM_ANAG.email(k) || "").toLowerCase() : ""; return m && em.indexOf(m) >= 0; });
+  var g = perDeal(did).filter(function (x) { return !x.ann && x.tipo === "email" && x.esec === "fatta" && x.dir === (dir === "in" ? "out" : "in") && String(x.quando) <= q && !gestita(x) &&
+    ((p.conv && x.posta && x.posta.conv === p.conv) || (norm && normOgg(x.oggetto) === norm)); }).sort(function (a, b) { return String(b.quando).localeCompare(String(a.quando)); })[0];
+  var io = window.CRM_UT && CRM_UT.io ? CRM_UT.io() : null;
+  var r = aggiungi({ tipo: "email", dir: dir, quando: q, deal: did, ct: cts, az: d.az || [], assegnata: io ? io.nome : (d.resp || ""), testo: p.testo || p.anteprima || "", oggetto: p.oggetto || "",
+    esec: "fatta", eseguita: adesso(), lega: g ? [g.id] : [], deriv: g && dir === "in" ? "risp" : "",
+    posta: { modo: "letta", ms: p.ms, conv: p.conv || "", idInt: p.idInt || "", da: p.da || {}, a: p.a || [], cc: p.cc || [] } });
+  ridisegnaTutto(); return r;
+}
+function scollega(a) {
+  if (!mailLetta(a)) return; if (mailAltrui(a)) { toast(msgMail(a)); return; } if (roA(a.deal)) { toast(MSG_ROA); return; }
+  opera("Mail scollegata dal deal: torna in «Posta da collegare» (in Outlook resta dov'è)", function () { derivati(a).forEach(function (x) { if (x.deriv === "failnota") mod(x, { ann: true }); }); mod(a, { ann: true }); riapriDa(a); });
+}
 function mailProg(a) { return !a.ann && a.esec !== "fatta" && !!(a.posta && a.posta.prog); }   // 18/12 (Paolo): mail programmata da Outlook, non ancora partita
 function progr(a) { return !a.ann && a.dir !== "in" && a.esec !== "fatta" && !!a.quando && a.quando.slice(0, 10) > oggi(); }   // programmata: da fare, con data dopo oggi = già gestita (è in agenda)
 function inAp(a) { return !a.ann && a.dir === "in" && !gestita(a) && dealAttivo(a.deal); }   // ricevuta ancora «In attesa di risposta»
@@ -270,6 +292,7 @@ function agisci(act, id) {
   else if (act === "ripristina") opera("Azione di nuovo DA FARE", function () { mod(a, { esec: "pianificata", eseguita: "" }); });
   else if (act === "risposta" || act === "fail") { if (esitoDi(a) !== "risposta" && esitoDi(a) !== "fail") apriRisposta(a, act); }
   else if (act === "modifica") apriForm({ id: id });
+  else if (act === "scollega") scollega(a);
 }
 
 /* ---- menu del tasto destro sulle azioni (29/11): tessere di Agenda, Settimana e Mese, righe «Ultime azioni» della scheda deal.
@@ -372,7 +395,7 @@ function partiB(a) {   // pezzi dei comandi di un'azione: st = interruttore DA F
   var sw = function (act, lab, on) { return '<button type="button" class="az-swb" role="switch" aria-checked="' + (on ? "true" : "false") + '" data-az-act="' + act + '" data-az-id="' + esc(a.id) + '"' + (mA ? ' disabled title="' + esc(hM) + '"' : "") + ">" + (lab === "COMPLETATA" ? '<span class="az-swo">DA FARE</span>' : "") + '<i></i><span class="az-swo">' + lab + "</span></button>"; };
   if (a.dir === "in") {   // ricevuta: Lascia in sospeso (di partenza) · Follow-up · Fail
     var ap = inAp(a), cd = chiusaDi(a);
-    r.st = '<span class="az-es3" role="group" aria-label="Cosa fare con la ricevuta">' + [["inattesa", "Lascia in sospeso", ap, ""], ["followup", "Follow-up", cd === "followup", ""], ["infail", "\u26D4 Fail", cd === "fail", "f"]].map(function (x) { return '<button type="button" class="' + x[3] + (x[2] ? " on" : "") + '" data-az-act="' + x[0] + '" data-az-id="' + esc(a.id) + '" aria-pressed="' + x[2] + '"' + (!ap || x[0] === "inattesa" ? " disabled" : "") + ">" + x[1] + "</button>"; }).join("") + "</span>";
+    r.st = '<span class="az-es3" role="group" aria-label="Cosa fare con la ricevuta">' + [["inattesa", "Lascia in sospeso", ap, ""], ["followup", "Rispondi", cd === "followup", ""], ["infail", "\u26D4 Fail", cd === "fail", "f"]].map(function (x) { return '<button type="button" class="' + x[3] + (x[2] ? " on" : "") + '" data-az-act="' + x[0] + '" data-az-id="' + esc(a.id) + '" aria-pressed="' + x[2] + '"' + (!ap || x[0] === "inattesa" ? " disabled" : "") + ">" + x[1] + "</button>"; }).join("") + "</span>";
   }
   else if (f === "pianificata" || f === "da_confermare") r.st = sw("fatta", "COMPLETATA", false);
   else if (f === "fatta") {
@@ -382,6 +405,7 @@ function partiB(a) {   // pezzi dei comandi di un'azione: st = interruttore DA F
         '<button type="button" class="az-col' + (es1 === "risposta" ? " on" : "") + '" data-az-act="collega" data-az-id="' + esc(a.id) + '" aria-haspopup="menu"' + (fermo1 ? " disabled" : "") + ">" + (es1 === "risposta" ? "Risposta" : "Collega \u25BE") + "</button>" +
         '<button type="button" class="f' + (es1 === "fail" ? " on" : "") + '" data-az-act="fail" data-az-id="' + esc(a.id) + '" aria-pressed="' + (es1 === "fail") + '"' + (fermo1 ? " disabled" : "") + ">\u26D4 Fail</button></span>"; }
   }
+  if (mailLetta(a) && !mA) r.es += '<button type="button" class="small icon ghost az-link" data-az-act="scollega" data-az-id="' + esc(a.id) + '" title="Mail collegata da Outlook: scollegala dal deal (torna in «Posta da collegare»)" aria-label="Scollega la mail dal deal">' + icon("link", "ic sm") + "</button>";   // 21/12: catena
   r.ed = mA ? "" : b("modifica", icon("edit", "ic sm"), "icon ghost").replace('class="small icon ghost"', 'class="small icon ghost" title="Modifica" aria-label="Modifica"');
   return r;
 }
@@ -1416,7 +1440,7 @@ function daEvento(e) {
 }
 window.CRM_AZ = { ridisegna: function () { if (az2On) disegna2(); }, daEvento: daEvento, fineEvento: fineEvento, cercaDeal: cercaDeal, etDeal: function (id) { var d = deal(id); return d ? etDeal(d) : ""; },   /* 8/12: barra di ricerca dei deal (anche per outlook.js) */
   scegliDeal: function (id, sel) { var b = document.querySelector((sel || "#azPL") + " .dl-s"); if (b) dlScegli(b, id); }, daEventi: function () { var m = {}; tutte().forEach(function (x) { if (x.olEv && !x.ann) m[x.olEv] = x.id; }); return m; },   /* 7/12: eventi Outlook già diventati azioni */   /* 4/12 (voce 72): per outlook.js, quando arrivano gli eventi */
-  dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
+  daPosta: daPosta, normOgg: normOgg, dealBar: dealBox, gestisci: gestisciDeal, manca: function (id) { var a = azione(id); return !!a && manca(a); }, gestita: function (id) { var a = azione(id); return !!a && gestita(a); }, chiusaDi: function (id) { var a = azione(id); return a ? chiusaDi(a) : ""; }, esitoDi: function (id) { var a = azione(id); return a ? esitoDi(a) : ""; }, inAttesa: function (id) { var a = azione(id); return !!a && inAp(a); }, inUscita: function (id) { return perDeal(id).filter(function (a) { return !a.ann && a.dir === "out" && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   forzatura: creaForz, standbyScheda: standbyScheda,
   contattati: function (id) { return perDeal(id).filter(function (a) { var t = T[a.tipo]; return !a.ann && t && comm(t) && (a.dir === "out" || a.dir === "in") && a.esec === "fatta"; }).sort(ordDesc).map(function (a) { return etichetta(a) + " del " + fmt(a.quando); }); },
   notaFail: function (dealId, testo) { var d = deal(dealId), n = aggiungi({ tipo: "nota", dir: "", quando: adesso(), deal: dealId, ct: d ? d.ct : [], az: d ? d.az : [], testo: testo, esec: "fatta", eseguita: adesso(), deriv: "failnota" }); return n.id; },

@@ -26,7 +26,7 @@ var CONS = ["Privacy", "Marketing", "Newsletter", "Terzi"];
 var VAL = [["pert", "Pertinenza", "quanto è in linea con ciò che facciamo e con chi cerchiamo"], ["pot", "Potenziale", "quanto può valere se va a buon fine"], ["racc", "Raggiungibilità", "quanto è facile arrivarci e ottenere una risposta"]];
 
 function splitNome(k) { var p = String(k).trim().split(/\s+/); if (p.length < 2) return [p[0] || "", ""]; var c = p.pop(); return [p.join(" "), c]; }
-function vuotaAz(k) { return { k: k, nome: k, tipo: "", settore: "", dimensione: "", fatturato: "", sito: "", citta: "", prov: "", cap: "", indirizzo: "", paese: "", origine: "", resp: "", desc: "", note: "", etich: "", lotto: "", aff: "", fonte: "", pert: 0, pot: 0, racc: 0, rec: [], prog: [] }; }
+function vuotaAz(k) { return { k: k, nome: k, domini: "", tipo: "", settore: "", dimensione: "", fatturato: "", sito: "", citta: "", prov: "", cap: "", indirizzo: "", paese: "", origine: "", resp: "", desc: "", note: "", etich: "", lotto: "", aff: "", fonte: "", pert: 0, pot: 0, racc: 0, rec: [], prog: [] }; }
 function vuotaCt(k) { var p = splitNome(k); return { k: k, nome: p[0], cognome: p[1], saluto: "", nascita: "", lingue: "", origine: "", resp: "", desc: "", note: "", etich: "", prio: "", aff: "", fonte: "", cerca: false, nonRe: false, nonReM: "", pert: 0, pot: 0, racc: 0, rec: [], rap: [], cons: {} }; }
 function nomeDi(t, r) { return t === "az" ? (r.nome || "") : ((r.nome || "") + " " + (r.cognome || "")).trim(); }
 
@@ -222,7 +222,7 @@ function schedaH(t, r) {
   var u = API.utenti().map(function (x) { return x.nome; }), k = r.k, h = "";
   if (t === "az") {
     h += '<div class="anag-sec"><h4>Anagrafica</h4>' + campo("nome", "Nome", r.nome) + '<p class="hint" id="nomeNota"' + (r.nome !== r.k && !r._bozza ? "" : " hidden") + ">Nei deal compare come «" + esc(r.k) + "».</p>" + '<div class="due">' + sel("tipo", "Tipo", TIPI_AZ, r.tipo) + sel("dimensione", "Dimensione", DIM, r.dimensione) + "</div>" +
-      '<div class="due">' + campo("settore", "Settore", r.settore) + campo("fatturato", "Fatturato (€)", r.fatturato, "number", ' min="0" step="any"') + "</div>" + campo("sito", "Sito web", r.sito) + campo("indirizzo", "Indirizzo", r.indirizzo) +
+      '<div class="due">' + campo("settore", "Settore", r.settore) + campo("fatturato", "Fatturato (€)", r.fatturato, "number", ' min="0" step="any"') + "</div>" + campo("sito", "Sito web", r.sito) + campo("domini", "Domini email (es. azienda.it; più di uno separati da virgola)", r.domini || "") + campo("indirizzo", "Indirizzo", r.indirizzo) +
       '<div class="tre">' + campo("cap", "CAP", r.cap) + campo("citta", "Città", r.citta) + campo("prov", "Prov.", r.prov) + "</div>" + campo("paese", "Paese", r.paese) + "</div>" + blocVal(r);
   } else {
     h += '<div class="anag-sec"><h4>Anagrafica</h4><div class="due">' + campo("nome", "Nome", r.nome) + campo("cognome", "Cognome", r.cognome) + '</div><p class="hint" id="nomeNota"' + (nomeDi("ct", r) !== r.k && !r._bozza ? "" : " hidden") + ">Nei deal compare come «" + esc(r.k) + "».</p>" +

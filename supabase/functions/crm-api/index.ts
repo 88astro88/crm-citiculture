@@ -1,5 +1,5 @@
 // CRM Citiculture — API e MCP (21/12/2026, voce 81; migrazione 029). Funzione dei server di Supabase «crm-api».
-// Paolo, 21/12: «prepara il lavoro ma non pubblicare niente».
+// Paolo, 21/12: le chiavi le crea solo il superamministratore; con la chiave si può anche eliminare (nel cestino) e cambiare lo stato di un deal.
 //
 // Due modi di chiamarla, con la stessa chiave personale (si crea nel CRM: Impostazioni › «Chiavi API e MCP»):
 //   API     POST .../functions/v1/crm-api          corpo JSON {op, ...argomenti}         risposta JSON {ok, ...} o {errore}
@@ -11,7 +11,7 @@
 // Come lavora: crm_api_accesso controlla la chiave, l'utenza, D7 e il tetto giornaliero, e conta la chiamata. Poi, in una transazione,
 // la funzione si presenta al database COME quell'account (ruolo authenticated, request.jwt.claims): valgono le regole riga per riga della
 // pagina, le scritture passano da crm_salva come quelle della pagina, e il registro le firma a nome di chi possiede la chiave.
-// Operazioni a elenco chiuso (OPS qui sotto): niente accesso libero alle tabelle.
+// Operazioni a elenco chiuso (OPS qui sotto): niente accesso libero alle tabelle. Eliminare = nel cestino, come dalla pagina.
 // Collegamento al database: SUPABASE_DB_URL (lo dà Supabase alle funzioni). Impostazione nel pannello: «Verify JWT» SPENTO.
 import postgres from "npm:postgres@3.4.5";
 
@@ -21,7 +21,7 @@ const CORS = {
   "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
 };
 const SCHEMI = ["public", "prova", "collaudo"];
-const VERSIONE = "1";
+const VERSIONE = "2";
 type Tx = postgres.TransactionSql;
 type Arg = Record<string, unknown>;
 class Errore extends Error {}
@@ -199,6 +199,49 @@ const OPS: Record<string, Op> = {
       return { codice: testo(a.codice).toUpperCase(), stato: "completata" };
     } },
 
+  cambia_stato: { scrive: true, d: "Cambia lo stato di un deal nella sua pipeline (per esempio Attivati, Vinto, Perso). Per chiudere (vinto o perso) serve il motivo, per il vinto anche la cifra (anche 0); per riaprire un deal chiuso serve il motivo, che resta nello storico come «Revisione».",
+    p: { deal: ["string", "Codice del deal, DL-…", true], stato: ["string", "Nome dello stato nella pipeline del deal (vedi «pipeline»)", true],
+         motivo: ["string", "Perché: obbligatorio per chiudere e per riaprire"], importo: ["number", "Cifra in euro, per il vinto"] },
+    f: async (tx, a, io) => {
+      const d = await dealId(tx, a.deal);
+      const x = (await one(tx, "select d.versione, d.stato_id, s.tipo, s.nome from deal d join pipeline_stato s on s.id = d.stato_id where d.id = $1", [d.id]))!;
+      const n = await one(tx, "select id, nome, tipo from pipeline_stato where pipeline_id = $1 and lower(nome) = lower($2)", [d.pipeline_id, testo(a.stato)])
+        || no("Stato «" + testo(a.stato) + "» non c'è nella pipeline di questo deal. Stati: " + (await one(tx, "select string_agg(nome, ', ' order by ordine) n from pipeline_stato where pipeline_id = $1", [d.pipeline_id]))!.n);
+      if (n.id === x.stato_id) return { deal: d.codice, stato: n.nome, nota: "era già in questo stato" };
+      const mot = testo(a.motivo), ora = new Date().toISOString(), v: Arg = { stato_id: n.id, stato_dal: ora }, ops: unknown[] = [];
+      if (x.tipo !== "aperto" && !mot) no("Per " + (n.tipo === "aperto" ? "riaprire" : "cambiare l'esito di") + " un deal " + (x.tipo === "vinto" ? "vinto" : "perso") + " serve il motivo");
+      if (n.tipo === "aperto") {
+        if (x.tipo !== "aperto") Object.assign(v, { chiusura_motivo: null, chiusura_importo: null, chiusa_il: null, stato_prima_chiusura_id: null, chiusura_azione_id: null });
+      } else {
+        if (!mot) no("Per chiudere il deal serve il motivo");
+        const imp = a.importo == null || a.importo === "" ? null : Number(a.importo);
+        if (n.tipo === "vinto" && (imp == null || isNaN(imp))) no("Per il vinto serve la cifra in euro (anche 0)");
+        Object.assign(v, { chiusura_motivo: mot.slice(0, 300), chiusa_il: ora, chiusura_importo: n.tipo === "vinto" ? imp : null, standby: false, standby_motivo: null });
+        if (x.tipo === "aperto") v.stato_prima_chiusura_id = x.stato_id;
+      }
+      if (x.tipo !== "aperto")   // come la pagina (registraForz): la forzatura di un deal chiuso resta nello storico come «Revisione»
+        ops.push({ t: "azione", op: "ins", v: { tipo: "forz", quando: ora, deal_id: d.id, autore: io, assegnata_a: io, stato: "completata", completata_il: ora, origine: "sistema",
+          revisione_casistica: "chiuso", revisione_da: "«" + x.nome + "»", revisione_a: "«" + n.nome + "»", modalita: "Da «" + x.nome + "» a «" + n.nome + "»", descrizione: mot,
+          oggetto: n.tipo === "aperto" ? (x.tipo === "vinto" ? "Deal riaperto dopo la vittoria" : "Deal riaperto dopo il fail") : "Esito cambiato su deal chiuso" } });
+      ops.unshift({ t: "deal", op: "upd", id: d.id, ver: x.versione, v });
+      await salva(tx, ops);
+      return { deal: d.codice, stato: n.nome, prima: x.nome };
+    } },
+
+  elimina: { scrive: true, d: "Mette nel cestino del CRM un deal, un'azione, un contatto o un'azienda (si può ripristinare dal cestino). Serve il motivo.",
+    p: { codice: ["string", "Codice: DL-…, AC-…, CT-… o AZ-…", true], motivo: ["string", "Perché lo elimini (resta nel cestino)", true] },
+    f: async (tx, a, io) => {
+      const c = testo(a.codice).toUpperCase(), mot = testo(a.motivo); if (!mot) no("Serve il motivo dell'eliminazione");
+      const T: Record<string, [string, string]> = { "DL-": ["deal", "eliminato"], "AC-": ["azione", "eliminata"], "CT-": ["contatto", "eliminato"], "AZ-": ["azienda", "eliminato"] };
+      const [tab, pre] = T[c.slice(0, 3)] || no("Il codice comincia con DL-, AC-, CT- o AZ-");
+      const del = tab === "azione" ? "not eliminata" : "eliminato_il is null";
+      const x = await one(tx, `select id, versione from ${tab} where codice = $1 and ${del}`, [c]) || no(c + " non trovato, non visibile o già nel cestino");
+      const ora = new Date().toISOString(), v: Arg = tab === "azione" ? { eliminata: true } : {};
+      v[pre + "_il"] = ora; v[pre + "_da"] = io; v[pre + "_motivo"] = mot.slice(0, 300);
+      await salva(tx, [{ t: tab, op: "upd", id: x.id, ver: x.versione, v }]);
+      return { codice: c, cestino: true };
+    } },
+
   crea_contatto: { scrive: true, d: "Crea un contatto, collegato alla sua azienda e (se dato) a un deal. Se l'email c'è già nel CRM non lo crea e restituisce il contatto esistente.",
     p: { nome: ["string", "Nome"], cognome: ["string", "Cognome (serve almeno nome o cognome)"], azienda: ["string", "Codice dell'azienda, AZ-…"], ruolo: ["string", "Ruolo in azienda"],
          email: ["string", "Email"], cellulare: ["string", "Cellulare"], telefono: ["string", "Telefono"], linkedin: ["string", "Indirizzo del profilo LinkedIn"],
@@ -311,7 +354,7 @@ function strumenti() {
     name: nome, description: o.d + (o.scrive ? " Scrive nel CRM a tuo nome (resta nel registro)." : ""),
     inputSchema: { type: "object", properties: Object.fromEntries(Object.entries(o.p).map(([k, [t, d]]) => [k, { type: t, description: d }])),
       required: Object.entries(o.p).filter(([, x]) => x[2]).map(([k]) => k), additionalProperties: false },
-    annotations: { readOnlyHint: !o.scrive, destructiveHint: false },
+    annotations: { readOnlyHint: !o.scrive, destructiveHint: nome === "elimina" || nome === "cambia_stato" },
   }));
 }
 async function mcp(msg: Record<string, unknown>, chiave: string, schema: string) {

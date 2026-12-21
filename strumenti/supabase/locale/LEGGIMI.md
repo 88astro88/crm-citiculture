@@ -15,4 +15,4 @@ Lo script ricrea da capo il database locale `crm_api_prova`:
 3. `2_permessi.sql`: come fa `applica_migrazioni.py` su uno schema nuovo (funzioni con il loro `search_path`, permessi a `authenticated`, `crm_api_accesso` tolta);
 4. `3_dati.sql`: tre persone (PA superadmin, LB e CM utenti; LB con D7), tre pipeline, due deal (DL-000001 di PA con LB a supporto, DL-000002 di CM), un'azienda, un contatto, un'azione.
 
-Poi crea una chiave per PA e una per LB, avvia la funzione sulla porta 8000 e controlla 28 cose: permessi (LB vede il deal a cui è a supporto ma non ci scrive, non vede quello di CM), scritture e registro, doppioni evitati, server MCP, D7 spento, tetto giornaliero, chiave revocata.
+Poi PA (superadmin) crea una chiave per sé e una per LB, avvia la funzione sulla porta 8000 e controlla 43 cose: permessi (LB vede il deal a cui è a supporto ma non ci scrive né lo elimina, non vede quello di CM; LB non crea chiavi), scritture e registro, doppioni evitati, cambio di stato (motivo, cifra, «Revisione» alla riapertura), eliminazione nel cestino, server MCP, D7 spento, tetto giornaliero, chiave revocata.

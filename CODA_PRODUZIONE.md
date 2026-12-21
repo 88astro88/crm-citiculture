@@ -46,7 +46,7 @@ Stato al **4/12/2026 sera**.
 | 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
 | 2 | Miglioramento | 64 | Modello accessi, passo 8: riconciliazione e pulizia | Obbligatorio, ma «dopo qualche giorno di uso vero». |
 | 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
-| 2 | Miglioramento | 81 | ~~Export in Excel~~ online il 21/12; **API e MCP pronti sul ramo, non pubblicati** (21/12: aspettano l'ok di Paolo e tre decisioni, voce 81); poi **import** (con la voce 33: assegnazione forzata) | Decisioni di Paolo del 21/12 nella voce 81. |
+| 2 | Miglioramento | 81 | ~~Export in Excel~~ online il 21/12; **API e MCP** (21/12: decisi da Paolo, «attiva tutto»; voce 81); poi **import** (con la voce 33: assegnazione forzata) | Decisioni di Paolo del 21/12 nella voce 81. |
 | 2 | Possibilità | 68 | San Luigi e Politecnico | Da decidere: tocca 347 deal. |
 | 2 (proposta) | Correzione | — | Casi dubbi sui deal (`CASI_DUBBI_DEAL.md`): 8 deal forse nella pipeline sbagliata, 23 deal senza nessuna informazione | Da rivedere insieme. |
 | 2 (proposta) | Correzione | AI | 49 azioni con «data presunta» (40 completate, 9 da fare) | Le date vere le sa chi ha lavorato il deal. |

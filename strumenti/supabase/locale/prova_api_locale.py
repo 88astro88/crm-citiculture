@@ -13,10 +13,17 @@ def psql(sql, db=DB):
     r = subprocess.run(["psql", "-U", "postgres", "-d", db, "-v", "ON_ERROR_STOP=1", "-At", "-q"], input=sql, capture_output=True, text=True)
     if r.returncode: raise SystemExit("psql: " + r.stderr[-800:])
     return r.stdout.strip()
-def chiave(sigla, nome):
+def come(sigla, sql):   # una chiamata come l'account di sigla (ruolo authenticated)
     a = psql("select z.auth_id from prova.utenza z join prova.utente u on u.id = z.persona_id where u.sigla = '%s'" % sigla)
-    return psql("set search_path to prova; begin; set local role authenticated;\nselect set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\":\"authenticated\"}', true) \\gset\n"
-                "select set_config('request.headers', '{}', true) \\gset\nselect crm_api_chiave_nuova('%s')->>'chiave';\ncommit;" % (a, nome))
+    r = subprocess.run(["psql", "-U", "postgres", "-d", DB, "-At", "-q"], capture_output=True, text=True,
+                       input="set search_path to prova; begin; set local role authenticated;\nselect set_config('request.jwt.claims', '{\"sub\":\"%s\",\"role\":\"authenticated\"}', true) \\gset\n"
+                             "select set_config('request.headers', '{}', true) \\gset\n%s;\ncommit;" % (a, sql))
+    return r.stdout.strip(), r.stderr.strip()
+def chiave(sigla, nome):   # la crea il superamministratore (PA) per la persona di sigla
+    z = psql("select z.id from prova.utenza z join prova.utente u on u.id = z.persona_id where u.sigla = '%s'" % sigla)
+    out, err = come("PA", "select crm_api_chiave_nuova('%s', %s)->>'chiave'" % (nome, z))
+    if not out.startswith("crm_"): raise SystemExit("chiave non creata: " + err)
+    return out
 def post(corpo, k, via="/?schema=prova"):
     q = urllib.request.Request(URL + via, data=json.dumps(corpo).encode(), headers={"Content-Type": "application/json", "Authorization": "Bearer " + k})
     try:
@@ -40,7 +47,7 @@ try:
         try: urllib.request.urlopen(URL, timeout=2); break
         except Exception: time.sleep(0.5)
     with urllib.request.urlopen(URL, timeout=10) as r: g = json.loads(r.read())
-    chk("1 GET: elenco delle 14 operazioni", g.get("ok") and len(g["operazioni"]) == 14)
+    chk("1 GET: elenco delle 16 operazioni", g.get("ok") and len(g["operazioni"]) == 16)
     st, r = post({"op": "chi_sono"}, "crm_" + "0" * 64)
     chk("2 chiave sconosciuta: rifiutata", st == 400 and not r["ok"] and "non valida" in r["errore"])
     r = api(KLB, "chi_sono"); chk("3 chi_sono con la chiave di LB", r["ok"] and r["risultato"]["sigla"] == "LB")
@@ -70,11 +77,31 @@ try:
     chk("20 MCP initialize", st == 200 and r["result"]["serverInfo"]["name"] == "crm-citiculture")
     st, r = post({"jsonrpc": "2.0", "method": "notifications/initialized"}, KPA, "/mcp?schema=prova"); chk("21 MCP notifica: 202 senza corpo", st == 202)
     st, r = post({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}, KPA, "/mcp?schema=prova")
-    chk("22 MCP tools/list: 14 strumenti, sola lettura segnata", len(r["result"]["tools"]) == 14 and [t for t in r["result"]["tools"] if t["name"] == "cerca"][0]["annotations"]["readOnlyHint"])
+    chk("22 MCP tools/list: 16 strumenti, sola lettura segnata", len(r["result"]["tools"]) == 16 and [t for t in r["result"]["tools"] if t["name"] == "cerca"][0]["annotations"]["readOnlyHint"])
     st, r = post({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "deal", "arguments": {"codice": dl}}}, KPA, "/mcp?schema=prova")
     chk("23 MCP tools/call", not r["result"]["isError"] and dl in r["result"]["content"][0]["text"])
     st, r = post({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "deal", "arguments": {"codice": "DL-999999"}}}, KPA, "/mcp?schema=prova")
     chk("24 MCP errore come isError", r["result"]["isError"])
+    # chiavi: solo il superamministratore
+    out, err = come("LB", "select crm_api_chiave_nuova('mia', (select id from utenza where persona_id = (select id from utente where sigla = 'LB')))")
+    chk("29 LB non può crearsi una chiave", "solo il superamministratore" in err)
+    out, _ = come("LB", "select crm_api_chiavi()"); chk("30 LB non vede le chiavi", json.loads(out)["chiavi"] == [])
+    out, _ = come("PA", "select crm_api_chiavi()"); j = json.loads(out); chk("31 PA vede tutte le chiavi e le utenze", len(j["chiavi"]) == 2 and len(j["utenze"]) == 3)
+    # stato del deal ed eliminazione
+    r = api(KPA, "cambia_stato", deal=dl, stato="Perso"); chk("32 chiudere senza motivo: rifiutato", not r["ok"] and "motivo" in r["errore"])
+    r = api(KPA, "cambia_stato", deal=dl, stato="Vinto", motivo="Firmato"); chk("33 vinto senza cifra: rifiutato", not r["ok"] and "cifra" in r["errore"])
+    r = api(KPA, "cambia_stato", deal=dl, stato="Perso", motivo="Non interessati"); chk("34 Perso con motivo", r["ok"] and r["risultato"]["stato"] == "Perso")
+    chk("35 nel database: motivo e stato di prima", psql("set search_path to prova; select d.chiusura_motivo || '|' || s.nome from deal d join pipeline_stato s on s.id = d.stato_prima_chiusura_id where d.codice = '%s'" % dl) == "Non interessati|Prospect")
+    r = api(KPA, "cambia_stato", deal=dl, stato="Prospect"); chk("36 riaprire senza motivo: rifiutato", not r["ok"])
+    r = api(KPA, "cambia_stato", deal=dl, stato="Attivati", motivo="Ci hanno richiamato"); chk("37 riaperto con motivo, «Revisione» nello storico", r["ok"]
+        and psql("set search_path to prova; select count(*) from azione a join deal d on d.id = a.deal_id where d.codice = '%s' and a.tipo = 'forz'" % dl) == "1"
+        and psql("set search_path to prova; select coalesce(chiusura_motivo, 'vuoto') from deal where codice = '%s'" % dl) == "vuoto")
+    r = api(KPA, "cambia_stato", deal=dl, stato="Vinto", motivo="Firmato", importo=1200); chk("38 Vinto con cifra", r["ok"])
+    r = api(KPA, "elimina", codice=ac1); chk("39 eliminare senza motivo: rifiutato", not r["ok"])
+    r = api(KPA, "elimina", codice=ac1, motivo="Doppione"); chk("40 azione nel cestino", r["ok"] and psql("set search_path to prova; select eliminata_motivo from azione where codice = '%s'" % ac1) == "Doppione")
+    r = api(KLB, "elimina", codice="DL-000001", motivo="prova"); chk("41 LB a supporto non elimina il deal", not r["ok"] and "permesso" in r["errore"].lower())
+    r = api(KPA, "elimina", codice=dl, motivo="Prova finita"); chk("42 deal nel cestino", r["ok"] and psql("set search_path to prova; select eliminato_motivo from deal where codice = '%s'" % dl) == "Prova finita")
+    r = api(KPA, "deal", codice=dl); chk("43 il deal eliminato non si legge più", not r["ok"])
     # permessi e tetto
     psql("set search_path to prova; update utenza set d7_api = false where persona_id = (select id from utente where sigla = 'LB')")
     r = api(KLB, "chi_sono"); chk("25 D7 spento: la chiave di LB non entra più", not r["ok"] and "D7" in r["errore"])

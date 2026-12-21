@@ -156,7 +156,7 @@ function valoriPreset(p) {
     a2_future: q({ admin: "modifica" }, "nessuno"), a3_non_assegnati: q({ admin: "modifica" }, "nessuno"), a4_crea_deal: q({ admin: "tutte" }, "visibili"), a5_elimina_deal: true,
     b1_pipeline: q({ admin: "modifica", freelance: "proprie" }, "nessuna"), b2_categorie: q({ admin: "assegna" }, "no"),
     c1_anag_vede: q({ utente: "accesso", freelance: "accesso" }, "tutte"), c2_anag_modifica: q({ utente: "proprie", freelance: "accesso" }, "tutte"),   // 2/12 notte: Freelance «accesso»
-    c3_anag_crea: true, c4_anag_elimina: q({ admin: "tutti", referente: "tutti", freelance: "propri" }, "no"), d2_registro: "proprio", d3_cestino_autori: p === "admin", d4_cestino_ripristina: true, d6_esporta: "visibile", d7_api: false };   // 21/12 (028): esporta ciò che vede
+    c3_anag_crea: true, c4_anag_elimina: q({ admin: "tutti", referente: "tutti", freelance: "propri" }, "no"), d2_registro: "proprio", d3_cestino_autori: p === "admin", d4_cestino_ripristina: true, d6_esporta: "visibile", d7_api: false, d8_importa: false };   // 21/12 (028): esporta ciò che vede
 }
 var LIV4 = [["nessuno", "no"], ["vede", "vede"], ["modifica", "modifica"], ["gestisce", "gestisce"]], ANAG3 = [["proprie", "i propri"], ["accesso", "quelli dei deal che vede"], ["tutte", "tutti"]];
 var INT = [
@@ -176,9 +176,10 @@ var INT = [
   ["D · Registro e cestino"],
   ["d2_registro", "D2 · Registro", [["nessuno", "nessuno"], ["proprio", "il proprio"], ["tutto", "tutto"]]],
   ["d3_cestino_autori", "D3 · Nel cestino vede chi ha eliminato"], ["d4_cestino_ripristina", "D4 · Ripristina dal cestino"],
-  ["E · Esportazione e API"],
+  ["E · Esportazione, importazione, API e MCP"],
   ["d6_esporta", "D6 · Esporta in Excel", [["no", "no"], ["visibile", "ciò che vede"], ["tutto", "tutto il CRM"]]],
-  ["d7_api", "D7 · Chiavi API e MCP (programmi e assistenti a suo nome)"]];   // 21/12 (Paolo, migrazione 028): «tutto» lo dà solo il superadmin; D7 (029) spento di base
+  ["d8_importa", "D8 · Importa da Excel (in arrivo)"],
+  ["d7_api", "D7 · API e MCP: le sue chiavi funzionano (le crea il superadmin)"]];   // 21/12 (Paolo, 028 e 029): «tutto» lo dà solo il superadmin; D7 e D8 spenti di base
 var CAMPI = INT.filter(function (x) { return x.length > 1; }).map(function (x) { return x[0]; });
 var PU = { sel: "", bozza: null };
 function persone() { return window.CRM_UT && CRM_UT._U ? CRM_UT._U() : []; }

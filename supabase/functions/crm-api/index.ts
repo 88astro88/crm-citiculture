@@ -324,8 +324,11 @@ async function esegui(chiave: string, schema: string, op: string, arg: Arg) {
   if (!/^crm_[0-9a-f]{64}$/.test(chiave)) no("Chiave mancante o scritta male (crm_…)");
   const sql = postgres(DB_URL, { prepare: false, max: 1, idle_timeout: 5, connect_timeout: 10 });
   try {
-    await sql.unsafe(`set search_path to ${schema}`);
-    const acc = (await sql.unsafe("select crm_api_accesso($1) a", [chiave]))[0].a as { errore?: string; auth: string; persona: number };
+    // tutto dentro transazioni (con il pooler di Supabase un «set» fuori da una transazione può finire su un'altra connessione)
+    const acc = await sql.begin(async (tx) => {
+      await tx.unsafe(`set local search_path to ${schema}`);
+      return (await tx.unsafe("select crm_api_accesso($1) a", [chiave]))[0].a as { errore?: string; auth: string; persona: number };
+    });
     if (acc.errore) no(acc.errore);
     return await sql.begin(async (tx) => {
       await tx.unsafe(`set local search_path to ${schema}`);

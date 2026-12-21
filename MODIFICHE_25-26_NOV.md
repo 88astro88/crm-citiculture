@@ -466,3 +466,4 @@ Voci della lista lavori tra parentesi. Tutte ricontrollate sul codice il 29/11.
 - 21/12 (Paolo): migrazione 025 applicata su `prova` e `public`: anche il database rifiuta la modifica e l'eliminazione della mail di un collega.
 - 21/12 (Paolo): nelle comunicazioni ricevute il pulsante «Follow-up» si chiama «Rispondi».
 - 21/12 (Paolo): la posta di Outlook entra nel CRM (voce 76 punto 6): collegamento automatico per conversazione o per oggetto e interlocutore, «Da collegare» (consigliate e altre), catena per scollegare, «Scarta» nel cestino, «Posta non tracciata», campo «Domini email» dell'azienda e scheda «Azienda senza dominio» in «Deal incompleti». Migrazione 026 su `prova` e `public`, `ms-collega` v14, nuovo `posta.js`.
+- 21/12: prima lettura vera (2 caselle, 44 collegate, 69 da collegare); 36 mail inviate erano già registrate a mano e sono state raddoppiate: migrazione 027 (le già registrate si agganciano), applicata su `prova` e `public`, doppioni tolti.

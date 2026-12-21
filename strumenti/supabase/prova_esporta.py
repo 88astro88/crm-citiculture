@@ -92,8 +92,10 @@ try:
         cod = J("CRM_UT.perSigla(%s).id" % json.dumps(alt))
         J("CRM_ACC.apriUtenti()"); pg.wait_for_timeout(300); pg.click('#accUtD [data-pu="%s"]' % cod); pg.wait_for_timeout(300)
         ok(J("(document.querySelector('#puZ [name=d6_esporta]')||{}).value") == "visibile", "superadmin: D6 «ciò che vede» nella scheda di %s" % alt)
-        pg.select_option("#puZ [name=d6_esporta]", "tutto"); pg.click("#puZ button[type=submit]"); pg.wait_for_timeout(1500)
-        ok(c.run("select d6_esporta from utenza where persona_id = (select id from utente where sigla = :s)", s=alt)[0][0] == "tutto", "superadmin: D6 «tutto» salvato per %s" % alt)
+        if not J("document.querySelector('#puZ [name=email]').value"): pg.fill("#puZ [name=email]", "prova.esporta@example.com")   # nello schema di prova l'utenza può non avere email: la scheda la chiede
+        pg.select_option("#puZ [name=d6_esporta]", "tutto"); pg.click("#puZ button[type=submit]"); pg.wait_for_timeout(2500)
+        e_sch = J("(document.querySelector('#puZErr')||{}).textContent||''")
+        ok(c.run("select d6_esporta from utenza where persona_id = (select id from utente where sigla = :s)", s=alt)[0][0] == "tutto", "superadmin: D6 «tutto» salvato per %s (errore nella scheda: «%s», rifiuti %s)" % (alt, e_sch, visto.get("rifiuti")))
         ok(not err, "nessun errore nella pagina %s" % err)
         br.close()
 except Exception as e:

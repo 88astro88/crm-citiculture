@@ -156,7 +156,7 @@ function valoriPreset(p) {
     a2_future: q({ admin: "modifica" }, "nessuno"), a3_non_assegnati: q({ admin: "modifica" }, "nessuno"), a4_crea_deal: q({ admin: "tutte" }, "visibili"), a5_elimina_deal: true,
     b1_pipeline: q({ admin: "modifica", freelance: "proprie" }, "nessuna"), b2_categorie: q({ admin: "assegna" }, "no"),
     c1_anag_vede: q({ utente: "accesso", freelance: "accesso" }, "tutte"), c2_anag_modifica: q({ utente: "proprie", freelance: "accesso" }, "tutte"),   // 2/12 notte: Freelance «accesso»
-    c3_anag_crea: true, c4_anag_elimina: q({ admin: "tutti", referente: "tutti", freelance: "propri" }, "no"), d2_registro: "proprio", d3_cestino_autori: p === "admin", d4_cestino_ripristina: true };
+    c3_anag_crea: true, c4_anag_elimina: q({ admin: "tutti", referente: "tutti", freelance: "propri" }, "no"), d2_registro: "proprio", d3_cestino_autori: p === "admin", d4_cestino_ripristina: true, d6_esporta: "visibile" };   // 21/12 (028): esporta ciò che vede
 }
 var LIV4 = [["nessuno", "no"], ["vede", "vede"], ["modifica", "modifica"], ["gestisce", "gestisce"]], ANAG3 = [["proprie", "i propri"], ["accesso", "quelli dei deal che vede"], ["tutte", "tutti"]];
 var INT = [
@@ -175,7 +175,9 @@ var INT = [
   ["c3_anag_crea", "C3 · Crea"], ["c4_anag_elimina", "C4 · Elimina (nel cestino)", [["no", "no"], ["propri", "i propri"], ["tutti", "tutti"]]],
   ["D · Registro e cestino"],
   ["d2_registro", "D2 · Registro", [["nessuno", "nessuno"], ["proprio", "il proprio"], ["tutto", "tutto"]]],
-  ["d3_cestino_autori", "D3 · Nel cestino vede chi ha eliminato"], ["d4_cestino_ripristina", "D4 · Ripristina dal cestino"]];
+  ["d3_cestino_autori", "D3 · Nel cestino vede chi ha eliminato"], ["d4_cestino_ripristina", "D4 · Ripristina dal cestino"],
+  ["E · Esportazione"],
+  ["d6_esporta", "D6 · Esporta in Excel", [["no", "no"], ["visibile", "ciò che vede"], ["tutto", "tutto il CRM"]]]];   // 21/12 (Paolo, migrazione 028): «tutto» lo dà solo il superadmin
 var CAMPI = INT.filter(function (x) { return x.length > 1; }).map(function (x) { return x[0]; });
 var PU = { sel: "", bozza: null };
 function persone() { return window.CRM_UT && CRM_UT._U ? CRM_UT._U() : []; }

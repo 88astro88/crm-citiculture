@@ -6,9 +6,9 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 61 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 63 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
-| **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 17 |
+| **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 18 |
 
 Le prove non lasciano tracce nei dati veri: quelle offline lavorano in un browser vuoto, quelle online in una transazione del database che alla fine si annulla.
 
@@ -31,7 +31,7 @@ Due modi; ogni prova ne usa uno solo:
 
 | Modo | Prove | Come funziona |
 |---|---|---|
-| **Elenco dei falliti** | 30 | La prova fa i suoi controlli (di solito con una funzione `chk(nome, condizione)`) e alla fine stampa `FALLITI: [...]` con i nomi dei controlli non tornati (vuoto se va tutto bene). Il controllo «nessun errore in console» sta di solito nell'elenco. |
+| **Elenco dei falliti** | 31 | La prova fa i suoi controlli (di solito con una funzione `chk(nome, condizione)`) e alla fine stampa `FALLITI: [...]` con i nomi dei controlli non tornati (vuoto se va tutto bene). Il controllo «nessun errore in console» sta di solito nell'elenco. |
 | **Riepilogo con valori attesi** | 25 | La prova stampa solo ciò che ha letto (righe `chiave = valore`, oppure un oggetto JSON, uno per tema). I valori attesi stanno nel dizionario `ATTESI` dentro `strumenti/esegui_prove.py`, insieme al modo di leggere il riepilogo (`kv`, `js`, `j1`, `jl`, `testo`). |
 
 ### 1.3 Gli esiti dati da `esegui_prove.py`
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 61 prove offline
+## 4. Le 63 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -196,12 +196,13 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 |---|---|---|
 | `anagrafiche` | A | Aree Contatti e Aziende: scheda, collegamenti ai deal, tre voti e totale, salvataggio dei campi, nuova azienda, elimina e annulla, bozza scartata, gruppi dei contatti, area ricordata, riga unica a 1200 px; nell'area Azioni deal nascosto nelle liste laterali. |
 
-### 4.8 Utenti e «Da sistemare» (2)
+### 4.8 Utenti, «Da sistemare» ed esportazione (3)
 
 | Nome | E | Cosa controlla |
 |---|---|---|
 | `utenti` | F | Accesso offline (`utenti.js`): pagina di accesso, password salvate solo come impronta, utente senza password, password sbagliata e giusta, «Esci»; PA vede tutto; LB vede i suoi deal e, con la visibilità concessa, quelli di AC e i non assegnati; deal a supporto in sola lettura; Impostazioni secondo il ruolo; firma delle azioni e registro; cestino con «chi l'ha fatto» secondo il ruolo; ripristino. |
 | `da_sistemare` | F | Area «Da sistemare»: tre gruppi e numero sulla rotellina; Colloca con Annulla; deal senza responsabile nascosto a chi non vede i non assegnati, poi riassegnato; data a un'azione (futura su una completata: non spostata, con spiegazione); conferma della data presunta; eliminazione in blocco nel cestino con motivo. |
+| `esporta` | F | Esportazione in Excel (`esporta.js`, caricato a mano con un `CRM_DB` finto, senza rete; il file scaricato si apre con openpyxl): voce «Esporta e importa» nelle Impostazioni; finestra con quattro fogli spuntati e la pipeline; superadmin senza scelta «ciò che vedo / tutto»; file `CRM_Citiculture_export_….xlsx` con i fogli Info, Deal, Contatti, Aziende, Azioni, Istruzioni, Valori ammessi; deal eliminati fuori; nome con caratteri speciali, pipeline, stato, responsabile, azienda, contatto, cifra come numero, ultima e prossima azione; contatti anche senza deal con email e cellulare; aziende con dominio, email generica, città e legami; azioni con data e ora di Roma e «Gestisce»; Istruzioni e Valori ammessi pieni; riga d'intestazione bloccata e filtro; registro con ambito e righe; una pipeline senza chiusi e senza Azioni; nessun foglio scelto; modello vuoto; D6 «tutto» (scelta, dati da `crm_esporta_tutto`, nessuna seconda riga di registro), «ciò che vedo» (tabelle rilette e registro), «no» (niente pulsante, rifiuto anche chiamando `esporta`). |
 
 ### 4.9 Aspetto e finestre (2)
 
@@ -226,11 +227,12 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `anag.js` | `anagrafiche`, `nuovo_contatto`, `contatti_sel`, `nuovo_deal_contatto_nuovo` | `prova_recapito_principale`, `prova_scheda_contatti` |
 | `utenti.js` | `utenti`, `da_sistemare`, `pipeline_permessi` | `prova_accessi`, `prova_vedi_come_pagina`, `esegui_online.py` su `menu_deal`, `da_sistemare` |
 | `dasistemare.js` | `da_sistemare` | `esegui_online.py` su `da_sistemare` |
-| `accessi.js` (solo online) | — | `prova_accessi_pagina`, `prova_team_deal` |
+| `accessi.js` (solo online) | — | `prova_accessi_pagina`, `prova_team_deal`, `prova_esporta` |
+| `esporta.js` (solo online) | `esporta` | `prova_esporta` |
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 61 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 63 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 
@@ -241,7 +243,7 @@ Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte
 - **Niente resta scritto.** Ogni prova si collega al database (`strumenti/supabase/db.py`, `collega()`), sceglie uno schema (`set search_path`), apre una transazione e alla fine la **annulla** (`rollback`): lo schema resta com'era.
 - **Gli schemi.** `prova` e `collaudo` sono copie di lavoro con tutte le migrazioni; `public` sono i dati veri. Alcune prove lavorano di partenza su `public`, sempre dentro la transazione annullata: leggono i dati veri ma non lasciano nulla. Gli schemi sono descritti in `VERSIONE_ONLINE.md` §4.
 - **Entrare «come» un utente.** Per ogni persona la prova crea, dentro la transazione, un'identità di Supabase Auth finta (`db.dai_accesso`: scrive `auth_id` sulla persona e sulla sua utenza; se la persona non ha un'utenza, gliene crea una col preset Utente). Poi interroga il database con il ruolo `authenticated` e quell'identità: valgono le **regole riga per riga vere** e la **`crm_salva` vera**.
-- **Il finto Supabase.** Le prove della pagina aprono `CRM_online.html` della stessa cartella (generata da `strumenti/supabase/genera_online.py`: è `CRM.html` con `config.js` e `db.js` al posto di `crm_dati.js` e delle parti) con `?schema=…&utente=…`. Le chiamate della pagina a Supabase non escono dal PC: Playwright le intercetta e le serve `strumenti/supabase/finto_supabase.py` (`servitore`) interrogando lo schema come l'utente scelto. Serve le letture delle tabelle; le funzioni che scrivono `crm_salva`, `crm_veto`, `crm_sblocca`, `crm_svuota_cestino` (il loro effetto resta fino alla fine della transazione); le funzioni di sola lettura (`crm_deal_altri`, `crm_cestino_ripristini`, `crm_registro_mio` e le altre senza argomenti); risponde in finto ad Auth e alle funzioni dei server (`/functions/v1/`). Passa anche l'intestazione `x-crm-vedi-come`. Una tabella che lo schema non ha riceve 404, come da Supabase.
+- **Il finto Supabase.** Le prove della pagina aprono `CRM_online.html` della stessa cartella (generata da `strumenti/supabase/genera_online.py`: è `CRM.html` con `config.js` e `db.js` al posto di `crm_dati.js` e delle parti) con `?schema=…&utente=…`. Le chiamate della pagina a Supabase non escono dal PC: Playwright le intercetta e le serve `strumenti/supabase/finto_supabase.py` (`servitore`) interrogando lo schema come l'utente scelto. Serve le letture delle tabelle; le funzioni che scrivono `crm_salva`, `crm_veto`, `crm_sblocca`, `crm_svuota_cestino`, `crm_esporta_registra`, `crm_esporta_tutto` (il loro effetto resta fino alla fine della transazione; oggetti ed elenchi negli argomenti passano come JSON); le funzioni di sola lettura (`crm_deal_altri`, `crm_cestino_ripristini`, `crm_registro_mio` e le altre senza argomenti); risponde in finto ad Auth e alle funzioni dei server (`/functions/v1/`). Passa anche l'intestazione `x-crm-vedi-come`. Una tabella che lo schema non ha riceve 404, come da Supabase.
 - **Esito.** Ogni `prova_*.py` stampa una riga `OK` / `NO` per controllo e una riga finale (`ESITO: OK` oppure `ESITO: N problemi`, o un riepilogo equivalente); diverse scrivono anche `esito_<prova>.txt` in `strumenti/supabase/` (fuori da git).
 - **Si lanciano a mano, in primo piano, una alla volta**: `py -3 strumenti/supabase/prova_<nome>.py [--schema <schema>]`.
 
@@ -278,6 +280,7 @@ Colonna **Su**: D = solo database; P = pagina online con il finto Supabase. **Sc
 | `prova_sposta_chiuso.py` | P | `public` | Spostare un deal in un'altra pipeline: un perso resta perso senza chiedere il motivo; un aperto che arriva Perso chiede il motivo; arrivo in Standby con motivo obbligatorio; un perso verso uno stato aperto si riapre; voci Vinto e Perso nella finestra. |
 | `prova_team_deal.py` | P | `public` | Team del deal: due campi (Collaboratori, A supporto) con caselle, niente tendina per persona; riepilogo; una persona in un solo ruolo; salvataggio nel database. |
 | `prova_recapito_principale.py` | P | `public` | Scheda di un contatto: secondo indirizzo email aggiunto e reso principale, poi di nuovo il primo; il database accetta e tiene un solo principale. Su `prova` non trova un contatto adatto. |
+| `prova_esporta.py` | P | `prova` | Esportazione (migrazione 028): colonna D6, tutte le utenze a «visibile»; superadmin «tutto», `crm_esporta_tutto` con i deal e senza `auth_id`, riga «esportazione» nel registro; un utente: «visibile», `crm_esporta_tutto` e «registra tutto» rifiutate, non si dà «tutto» da sé; con «tutto» riceve tutti i deal; con «no» niente. Pagina come quell'utente: Impostazioni con «Esporta e importa», nel file esattamente i deal che vede, registro scritto. Pagina come superadmin: D6 nella scheda dell'utenza, «tutto» salvato. |
 | `prova_outlook_scrittura.py` | P | `prova` | Outlook in scrittura (migrazione 018) con un utente non superamministratore collegato (collegamento ed eventi finti nella transazione; funzioni Microsoft finte): voce del menu, «+ Evento», pulsante sdoppiato; «Salva come azione» da un evento con un invitato che è un contatto (Meeting DA FARE, contatto e deal proposti, `outlook_evento` nel database); evento non più doppio; chiamata `task` dopo il salvataggio; `crm_ms_task` come servizio (numero atteso, segno di completata, esclusa l'azione nata dal proprio evento) e rifiutata alla pagina. |
 | `prova_confronto.py [SIGLA] [--cestino]` | P | `prova` (fisso) | Confronta `CRM.html` caricata con un'esportazione del browser e `CRM_online.html`: deal, azioni, pipeline, schede, legami, cestino. Richiede `strumenti/supabase/import/crm_esportazione_*.json` (fuori da git, dati personali): senza quel file si ferma subito. |
 | `prova_regole.py` | D | `prova` | Regole riga per riga del modello di accesso precedente. **Su uno schema con le migrazioni 013–015 scrive «NON SI APPLICA» e si ferma**: oggi tutti gli schemi le hanno. |

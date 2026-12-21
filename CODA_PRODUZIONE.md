@@ -46,7 +46,7 @@ Stato al **4/12/2026 sera**.
 | 2 | Correzione | 73.5 | Segnalazione del 3/12 sulla scheda del deal che esce dai margini (riprodurla) | Serve la schermata con lo zoom. |
 | 2 | Miglioramento | 64 | Modello accessi, passo 8: riconciliazione e pulizia | Obbligatorio, ma «dopo qualche giorno di uso vero». |
 | 2 | Miglioramento | — | «Password dimenticata» e Site URL di Supabase | Servono quando i colleghi usano il CRM da soli. |
-| 2 | Miglioramento | 33 | Import ed export, con l'assegnazione forzata (niente azioni senza data né deal senza pipeline) | Prima vanno prese le decisioni (sezione C). |
+| 2 | Miglioramento | 81 | ~~Export in Excel~~ costruito il 21/12 sul ramo, da provare su `prova` e pubblicare con l'ok di Paolo; poi **import** (con la voce 33: assegnazione forzata), poi API e MCP | Decisioni di Paolo del 21/12 nella voce 81. |
 | 2 | Possibilità | 68 | San Luigi e Politecnico | Da decidere: tocca 347 deal. |
 | 2 (proposta) | Correzione | — | Casi dubbi sui deal (`CASI_DUBBI_DEAL.md`): 8 deal forse nella pipeline sbagliata, 23 deal senza nessuna informazione | Da rivedere insieme. |
 | 2 (proposta) | Correzione | AI | 49 azioni con «data presunta» (40 completate, 9 da fare) | Le date vere le sa chi ha lavorato il deal. |
@@ -100,7 +100,7 @@ Le schede qui sotto danno lo stato di ogni voce.
 | 68 | **Deal San Luigi validi anche per il Politecnico** | Tre strade: una pipeline sola con un criterio; una copia del deal («Duplica»); una regola nuova (deal in più pipeline, oppure «vale anche per»). |
 | — | **«Da gestire»: azioni completate importate senza follow-up** | Domanda dell'1/12, con tre strade: gestite se dopo c'è un'altra azione; tutte gestite; lasciare così. Nel frattempo la ricarica da Mokapen dell'1/12 ha **collegato in catena** le azioni di ogni deal: ogni completata è gestita dalla successiva, quindi «Manca follow-up» resta solo sull'ultima. Da confermare se basta. |
 | — | **Domanda di collegamento quando si crea o si modifica un'azione** (all'ultima, a una dell'elenco, a tutte le precedenti) | Sospesa da Paolo il 3/12 («non sviluppare, aspetta»). Da decidere: domanda obbligatoria, oppure riquadro sempre visibile anche in modifica. |
-| — | **Import ed export** | Rimandato il 4/12. Domande già pronte: cosa si esporta (elenco filtrato in Excel, scheda del deal, copia completa, report per pipeline); cosa si importa (contatti e aziende da Excel, aggiornamenti Mokapen, punto pipeline, deal in blocco); chi lo può fare. |
+| — | ~~**Import ed export**~~ | ~~Rimandato il 4/12.~~ **Deciso da Paolo il 21/12** (voce 81): un Excel con Deal, Contatti, Aziende, Azioni; export per tutti su ciò che vedono, «tutto» solo se lo dà il superadmin; l'import usa lo stesso file. |
 | 72 | **Outlook**: permessi, contenuto della posta, persone fuori dal CRM, informativa | `INTEGRAZIONE_OUTLOOK.md` §4. |
 | 73.5 | **Telefono**: tutto, consultazione più azioni rapide, o sola lettura? App installabile? Tablet? | `ADATTIVITA_E_MOBILE.md` §4. |
 | 38 / 45 | **Personalizzazione** per amministratore o utente (filtri, viste preferite) | Più avanti, dopo il resto. |

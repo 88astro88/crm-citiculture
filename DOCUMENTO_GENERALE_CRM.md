@@ -221,7 +221,7 @@ Non sono costruiti. Il **Vivaio** è un'icona spenta in cima alla colonna delle 
 
 ### 3.5 Impostazioni e finestre di servizio
 
-**Menu Impostazioni**, versione online:
+**Menu Impostazioni**, versione online. La rotellina si apre per tutti: chi non è superadmin né Admin vi trova solo «Esporta e importa» (e «Indirizzi non tracciati» se ha la posta di Outlook).
 
 | Voce | Cosa apre | Chi la vede |
 |---|---|---|
@@ -229,7 +229,7 @@ Non sono costruiti. Il **Vivaio** è un'icona spenta in cima alla colonna delle 
 | **Persone e accessi** | Persone, utenze, preset, pipeline assegnate, persone per cui agisce, password | Superadmin |
 | **Eccezioni** (con «N da vedere») | Ruoli dati oltre il profilo, con Vista / Veto / Sblocca | Superadmin |
 | **Da controllare** | Modifiche ed eliminazioni di contatti e aziende fatte da altri | Superadmin |
-| **Esporta dati** | Un file `.json` con le chiavi `crm_…` di questo browser, nella cartella Download | Superadmin |
+| **Esporta e importa** («Excel») | Finestra per scaricare un Excel con i dati e il modello vuoto per l'importazione (sotto) | Tutti (offline: «Esporta dati», il file `.json` del browser, solo superadmin) |
 | **Team** | Spenta, «in arrivo» | Superadmin e Admin |
 | **Registro** | Chi ha fatto cosa, tutto | Superadmin |
 | **Il mio registro** | Le proprie righe del registro | Admin (gli altri lo hanno nel menu della sigla) |
@@ -241,6 +241,8 @@ Per Referente, Utente e Freelance la rotellina è spenta.
 **Registro**: tabella Quando, Chi, Cosa, Dove, Prima, Dopo; filtri Chi (solo nel Registro completo), Cosa, Dal, Al, Cerca. Mostra le ultime 300 voci di quelle lette all'apertura del CRM.
 
 **Da sistemare**: tre schede, «Deal senza pipeline», «Deal senza responsabile», «Azioni senza data» (anche quelle con la DATA PRESUNTA), ognuna con il numero e una frase che spiega. Ricerca, spunte e «Seleziona tutti quelli in elenco». Per i deal: **Colloca** (pipeline e stato), **Assegna** (responsabile), **Elimina…** (con motivo). Per le azioni: **Dai questa data** (data e ora; con una data futura le azioni già COMPLETATE non si spostano, e il messaggio lo spiega) e **Conferma la data presunta**. Ogni operazione mostra il messaggio con «Annulla». Clic sul titolo di un deal = la sua scheda.
+
+**Esporta e importa** (solo online): riquadro **Esporta** con i fogli da mettere (Deal, Contatti, Aziende, Azioni, tutti spuntati), la **Pipeline** (Tutte o una), «Anche i deal vinti e persi» (spuntata) e **Scarica Excel**. Chi ha D6 «tutto il CRM» sceglie anche tra «Ciò che vedo» e «Tutto il CRM»; con D6 «no» il riquadro dice «Non hai il permesso di esportare: chiedilo al superamministratore.». Il file `CRM_Citiculture_export_<data>_<ora>.xlsx` ha sette fogli: **Info** (chi, quando, scelte, righe), **Deal**, **Contatti**, **Aziende**, **Azioni** (una riga per scheda, legate dai codici DL-, CT-, AZ-, AC-), **Istruzioni** (regole generali e, per ogni colonna, cosa contiene, se serve all'importazione, un esempio) e **Valori ammessi** (pipeline, stati, tipi di azione, persone e gli altri elenchi). Date AAAA-MM-GG e ore HH:MM di Roma; più valori nella stessa cella separati da «; ». Con una pipeline scelta, contatti e aziende sono solo quelli dei suoi deal; le azioni sono sempre quelle dei deal esportati; deal, azioni, aziende e contatti eliminati non ci sono. Sotto il pulsante, il nome del file e quante righe per foglio. Riquadro **Importa**: l'importazione non c'è ancora; **Scarica il modello vuoto** dà lo stesso file senza righe (`CRM_Citiculture_modello_import.xlsx`), pensato anche per farlo compilare a un'AI. Ogni esportazione va nel registro (Cosa «Esportazioni in Excel», Dove «Excel › ciò che vede» o «tutto il CRM», Dopo le righe per foglio).
 
 **Persone e accessi**: a sinistra le persone (Sigla, Nome, Utenza, Stato), a destra la persona (Nome e cognome, Sigla) e la sua utenza (Email per entrare, Preset, utenza attiva, password, pipeline assegnate, persone per cui agisce). Messaggi: «Persona salvata.», «Utenza creata. Ora imposta la password per farla entrare.», «Utenza salvata. Le regole nuove valgono dal suo prossimo accesso.», «Accesso al CRM creato per …», «Password nuova impostata per …».
 

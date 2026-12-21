@@ -33,6 +33,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `azioni.js` | Registro delle azioni, pannello azione, area Azioni (Agenda, Settimana, Mese), risposte e fail, colonna della mail del pannello azione (`posta()`, elemento `#azM`), sistemazioni dei dati delle azioni. Espone `CRM_AZ`. |
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni; finestra «Deal incompleti» (`#diD`, creata dalla pagina) del menu della sigla. Espone `CRM_DS`. |
 | `posta.js` | Solo online: la posta di Outlook nel CRM (migrazione 026). Chiede a `ms-collega` di leggere la posta all'apertura e ogni 30 minuti; pulsante «Da collegare (n)» nell'area Azioni e riquadro nella scheda del deal; finestra `#poD` (Consigliate, Altre in entrata, Altre in uscita, Non tracciati); voce nel menu della sigla e nelle Impostazioni («Posta non tracciata»); sezione «Mail scartate» del cestino. Collega con `CRM_AZ.daPosta`. Espone `CRM_POSTA`. |
+| `esporta.js` | Solo online: esportazione in Excel (migrazione 028). Finestra «Esporta e importa» (`#exD`, creata dalla pagina) dalle Impostazioni, per tutti; permesso D6 da `crm_esporta_permesso`; con «ciò che vede» rilegge le tabelle con `CRM_DB.leggi` (le regole di chi è entrato), con «tutto» chiama `crm_esporta_tutto`; scrive il file `.xlsx` a mano (ZIP senza compressione e SpreadsheetML, `xlsx`), fogli Info, Deal, Contatti, Aziende, Azioni, Istruzioni, Valori ammessi; le colonne e le loro spiegazioni stanno in `COLONNE`; registro con `crm_esporta_registra`. «Scarica il modello vuoto» per l'importazione. Espone `CRM_ESPORTA`. |
 | `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
@@ -51,7 +52,7 @@ Gli strumenti (`strumenti/`), le prove e le funzioni dei server `supabase/functi
 
 1. Fogli di stile come offline.
 2. In fondo al corpo: `config.js` → `db.js`.
-3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js` → `posta.js`.
+3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js` → `posta.js` → `esporta.js`.
 
 **Dipendenze**
 
@@ -154,9 +155,9 @@ Offline tutto sta nel browser e si entra con persona e password (impronta PBKDF2
 | Visibilità e modifica dei deal | `nonAssegnato`, `pipConcessa`, `vede`, `liberoPer`, `controllati`, `appena`, `modifica` |
 | Registro (offline) | `DATI` (chiavi registrate), `TAB` (nomi delle tabelle, online), `diff`, `breve`, `chiave`, `annota`; aggancio a `Storage.prototype.setItem` |
 | Cestino | `C` (`crm_cestino`), `cestina`, `annullaCest`, `haRif`, `chiTesto`, `vedeVoce`, `vivo`, `ripristina`, `svuotaCest` |
-| Colonna delle aree e menu | `disegnaIo`; menu della sigla (Messaggi, Cambia password, Il mio registro, Vedi come…, Esci); menu Impostazioni (Da sistemare, Persone e accessi, Eccezioni, Da controllare, Esporta dati, Team inerte, Registro) |
+| Colonna delle aree e menu | `disegnaIo`; menu della sigla (Messaggi, Cambia password, Il mio registro, Vedi come…, Esci); menu Impostazioni (Da sistemare, Persone e accessi, Eccezioni, Da controllare, Esporta e importa, Team inerte, Registro); online la rotellina si apre per tutti e a chi non è superadmin né Admin mostra solo «Esporta e importa» e la voce della posta |
 | Password e accesso | `hex`, `unhex`, `impronta`, `nuovaPw`, `controllaPw`, `apriLogin`, `apriPw`, `esci`, `cambia`, `vediCome` |
-| Esporta dati | `esporta` (file `crm_esportazione_<data>_<ora>.json` con tutte le chiavi `crm_…`) |
+| Esporta dati | `esporta` (offline: file `crm_esportazione_<data>_<ora>.json` con tutte le chiavi `crm_…`); online la voce è quella di `esporta.js` |
 | Finestre | `apriUt`/`disegnaUt` (`#utD`), `apriReg`/`disegnaReg`/`nomeRif` (`#regD`), `apriCest`/`disegnaCest` (`#cesD`) |
 
 ### 4.3 `accessi.js` (solo online)
@@ -393,7 +394,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 
 `apri()` (apre la finestra, se permesso), `conta()` (elementi da sistemare), `gruppi()` (`{pip, resp, data}`); per «Deal incompleti»: `apriIncompleti()`, `contaIncompleti()` (deal distinti con almeno una mancanza), `incompleti()` (`{az, ct, pip, resp}`: tutti i deal per chi amministra, gli altri solo i propri).
 
-### 5.6 `CRM_DB` (`db.js`, 22 voci, solo online)
+### 5.6 `CRM_DB` (`db.js`, 23 voci, solo online)
 
 | Voce | Cosa fa |
 |---|---|
@@ -406,6 +407,7 @@ In `azioni.js`: `daEvento(e)` apre il pannello con `PN.olEv`, `tpre` (testo), `e
 | `attendiSalvataggio()` | Promessa: fine dei salvataggi in corso. |
 | `salvaAcc(ops)` | Scritture di `accessi.js` (utenze, messaggi, eccezioni) in una `crm_salva` a sé. |
 | `rpc(nome, arg)` | Chiama una funzione del database. |
+| `leggi(tabella, ordine)` | Rilegge una tabella intera (a pagine di 1.000) con le regole di chi è entrato; per `esporta.js`. |
 | `funzione(nome, corpo)` | Chiama una funzione dei server di Supabase (`/functions/v1/`) con l'accesso di chi è entrato. |
 | `idDi(t, chiave)` | Id del database di una riga della pagina. |
 | `ricarica()` | Mostra l'avviso «clic per ricaricare». |

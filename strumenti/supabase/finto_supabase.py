@@ -16,7 +16,7 @@ ORDINI = {"utente": "id", "utente_visibilita": "utente_id", "utente_pipeline": "
           # 2/12 (voce 64): tabelle del modello nuovo degli accessi; se lo schema non le ha, la risposta è 404 come in Supabase
           "utenza": "id", "utenza_persona": "utenza_id,persona_id", "pipeline_accesso": "utenza_id,pipeline_id", "ruolo_parete": "ruolo,permesso",
           "messaggio": "id desc", "eccezione": "id desc"}
-SCRIVONO = ("crm_salva", "crm_veto", "crm_sblocca", "crm_svuota_cestino")   # funzioni che scrivono: il loro effetto resta (dentro la transazione della prova)
+SCRIVONO = ("crm_salva", "crm_veto", "crm_sblocca", "crm_svuota_cestino", "crm_esporta_registra", "crm_esporta_tutto")   # 21/12: le esportazioni scrivono il registro   # funzioni che scrivono: il loro effetto resta (dentro la transazione della prova)
 SESSIONE = "localStorage.setItem('crm_auth', JSON.stringify({access_token:'f',refresh_token:'f',expires_at:4102444800,email:'x@x'}))"
 
 
@@ -26,6 +26,14 @@ def identita(c, crea=True):
     for i, s in c.run("select id, sigla from utente"):   # 2/12 (voce 64): col modello nuovo anche l'utenza (db.dai_accesso)
         a[s] = str(uuid.uuid4()); dai_accesso(c, a[s], i, crea)
     return a
+
+
+def argomenti(corpo):   # 21/12: argomenti per nome; oggetti ed elenchi viaggiano come testo JSON (vedi segnaposto)
+    return {k: (json.dumps(v) if isinstance(v, (dict, list)) else v) for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
+
+
+def segnaposto(k, v):
+    return "%s => cast(:%s as jsonb)" % (k, k) if isinstance(v, str) and v[:1] in "[{" else "%s => :%s" % (k, k)
 
 
 def servitore(c, AUTH, stato, visto=None):
@@ -53,12 +61,12 @@ def servitore(c, AUTH, stato, visto=None):
                     if f == "crm_salva":
                         r = c.run("select crm_salva(cast(:j as jsonb))", j=json.dumps(corpo.get("ops", [])))[0][0]; c.run("release savepoint q"); visto.setdefault("salva", []).append(corpo)
                     elif f in SCRIVONO:   # con argomenti per nome (crm_veto, crm_sblocca)
-                        arg = {k: v for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
-                        r = c.run("select %s(%s)" % (f, ", ".join("%s => :%s" % (k, k) for k in arg)), **arg)[0][0]; c.run("release savepoint q"); visto.setdefault(f, []).append(corpo)
+                        arg = argomenti(corpo)
+                        r = c.run("select %s(%s)" % (f, ", ".join(segnaposto(k, v) for k, v in arg.items())), **arg)[0][0]; c.run("release savepoint q"); visto.setdefault(f, []).append(corpo)
                     elif f in ("crm_deal_altri", "crm_cestino_ripristini", "crm_registro_mio"): r = c.run("select coalesce(json_agg(x), '[]') from %s() x" % f)[0][0]; c.run("rollback to savepoint q")
                     else:   # 7/12: con argomenti per nome se la pagina li manda (crm_outlook_eventi)
-                        arg = {k: v for k, v in corpo.items() if re.match(r"^[a-z_]+$", k)}
-                        r = c.run("select %s(%s)" % (f, ", ".join("%s => :%s" % (k, k) for k in arg)), **arg)[0][0]; c.run("rollback to savepoint q")
+                        arg = argomenti(corpo)
+                        r = c.run("select %s(%s)" % (f, ", ".join(segnaposto(k, v) for k, v in arg.items())), **arg)[0][0]; c.run("rollback to savepoint q")
                     c.run("reset role")
                 except Exception as e:
                     c.run("rollback to savepoint q"); c.run("reset role"); a0 = e.args[0] if e.args else e

@@ -24,7 +24,7 @@ var KA = "crm_auth", KS = "crm_sessione";
 var VC = (function () { var v = ""; try { v = new URLSearchParams(location.search).get("vedicome") || ""; } catch (e) {} return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : ""; })();
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
-var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "posta.js"];   /* 21/12: posta.js = posta di Outlook nel CRM (voce 76 punto 6) */   /* 4/12: outlook.js = calendario Outlook (voce 72) */
+var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "posta.js", "esporta.js"];   /* 21/12: esporta.js = esportazione in Excel (migrazione 028) */   /* 21/12: posta.js = posta di Outlook nel CRM (voce 76 punto 6) */   /* 4/12: outlook.js = calendario Outlook (voce 72) */
 /* 2/12 (voce 64): se il database ha il modello nuovo degli accessi (migrazioni 013-015) si carica anche accessi.js, prima di utenti.js */
 var ACC = null;
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */
@@ -297,6 +297,11 @@ function costruisci(T, io) {
   var valore = function (campo, v) { if (v == null || v === "") return ""; var f = FK[campo]; return f && /^\d+$/.test(v) ? (f(+v) || v) : breve(v); };
   var reg = (T.registro || []).slice().reverse().map(function (r) {
     var rif = String(r.record_id), riga = null;
+    if (r.tabella === "esportazione") {   // 21/12 (migrazione 028): un'esportazione in Excel
+      var rie = {}; try { rie = JSON.parse(r.valore_dopo || "{}"); } catch (e) {}
+      var conti = rie.righe ? Object.keys(rie.righe).map(function (k) { return k + " " + rie.righe[k]; }).join(", ") : (rie.fogli || []).join(", ");
+      return { q: romaS(r.quando), u: r.da_super ? "@super" : codU(r.utente_id), k: "esportazione", p: "Excel › " + (r.campo === "tutto" ? "tutto il CRM" : "ciò che vede") + (rie.pipeline && rie.pipeline !== "tutte" ? " › " + rie.pipeline : ""), a: "", b: conti || "(esportato)" };
+    }
     if (rifDi[r.tabella] && /^\d+$/.test(rif)) rif = rifDi[r.tabella](+rif) || rif;
     else { try { riga = JSON.parse(rif); } catch (e) {} }
     if (riga) { var cap = ["deal_id", "azione_id", "azienda_id", "contatto_id", "utente_id"].filter(function (k) { return riga[k] != null; });
@@ -770,7 +775,7 @@ function avvia() {
 
 window.CRM_DB = { esci: esci, verifica: verifica, cambiaPassword: cambiaPassword, impostaAccesso: impostaAccesso, schema: SCHEMA, versione: VERSIONE, solaLettura: !!VC, vediCome: VC, _costruisci: costruisci,
   /* 2/12 (voce 64): per accessi.js */
-  attendiSalvataggio: attendiSalvataggio, salvaAcc: salvaAcc, rpc: rpc, funzione: funzione,   /* 4/12: funzione per outlook.js (voce 72) */ idDi: function (t, k) { return (ID[t] || {})[k] || null; }, ricarica: function () { statoSalva("altri"); },
+  attendiSalvataggio: attendiSalvataggio, salvaAcc: salvaAcc, rpc: rpc, funzione: funzione, leggi: function (t, ordine) { return tutta(t, ordine || TABELLE[t] || "id"); },   /* 21/12: per esporta.js, una tabella letta di nuovo con le regole di chi è entrato */   /* 4/12: funzione per outlook.js (voce 72) */ idDi: function (t, k) { return (ID[t] || {})[k] || null; }, ricarica: function () { statoSalva("altri"); },
   /* per le prove: stato del salvataggio e salvataggio immediato */
   salvataggio: function () { return { salvati: salvati, inSospeso: inSospeso(), bloccato: SV.bloccato, inCorso: SV.inCorso }; },
   salvaOra: function () { clearTimeout(SV.timer); SV.timer = 0; salva(); }, _codici: function () { return Object.assign({}, CODICI); }, _righe: function () { return righe(); }, _differenze: function () { return differenze(BASE, righe()); } };

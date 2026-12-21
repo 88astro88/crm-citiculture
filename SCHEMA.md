@@ -120,6 +120,7 @@ Nelle tabelle dei campi: **Obbl.** = non può essere vuoto (sì) o ha un valore 
 | `d2_registro` | text | (proprio) | Registro: `nessuno`, `proprio`, `tutto` |
 | `d3_cestino_autori` | boolean | (no) | Nel cestino vede chi ha eliminato (lo usa solo la pagina) |
 | `d4_cestino_ripristina` | boolean | (no) | Ripristina dal cestino (oggi non applicato: vedi §5.6) |
+| `d6_esporta` | text | (visibile) | Esporta in Excel: `no`, `visibile` (ciò che vede), `tutto` (migrazione 028) |
 | `creato_da`, `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
 
 - I valori di ogni preset li scrive `crm_applica_preset` (script e prove) e, nella pagina, `valoriPreset` di `accessi.js` (stessi valori). Il significato dei livelli: `MODELLO_E_REGOLE.md`.
@@ -328,7 +329,7 @@ Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge 
 
 | Tabella | Campi | Note |
 |---|---|---|
-| `registro` | `id`, `quando`, `utente_id` (persona), `tabella`, `record_id` (id, o la riga intera per le tabelle di collegamento), `operazione` (`crea`, `modifica`, `elimina`), `campo`, `valore_prima`, `valore_dopo` | Lo scrive solo `crm_registra`. Non si modifica né si cancella. Il superamministratore lo legge direttamente (le ultime 6000 righe); gli altri passano da `crm_registro_mio` |
+| `registro` | `id`, `quando`, `utente_id` (persona), `tabella`, `record_id` (id, o la riga intera per le tabelle di collegamento), `operazione` (`crea`, `modifica`, `elimina`), `campo`, `valore_prima`, `valore_dopo` | Lo scrive `crm_registra`; le esportazioni in Excel le scrive `crm_esporta_registra` (`tabella` = `esportazione`, `record_id` = data e ora di Roma, `campo` = `visibile` o `tutto`, `valore_dopo` = JSON con fogli, pipeline, chiusi, righe). Non si modifica né si cancella. Il superamministratore lo legge direttamente (le ultime 6000 righe); gli altri passano da `crm_registro_mio` |
 | `import_lotto` | `id`, `fonte`, `file`, `eseguito_il`, `eseguito_da`, `righe_lette`, `righe_nuove`, `righe_aggiornate`, `righe_scartate`, `note` | Una riga per importazione (`importa.py`, `ricarica_mokapen.py`) |
 | `import_mappa` | `fonte`, `tabella`, `id_esterno`, `record_id`, `lotto_id` | Riconosce un record già importato (es. `id_esterno` = `mokapen:<id>`) |
 | `schema_migrazione` | `numero`, `nome`, `applicata_il` | La crea e la scrive `applica_migrazioni.py`; nessuna regola: dalla pagina non si legge |
@@ -367,6 +368,9 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 | `crm_svuota_cestino()` | Cancella per sempre deal, azioni, aziende e contatti eliminati, con ciò che vi è legato; resta il registro | Pagina, solo superamministratore |
 | `crm_accesso_impostato(email, auth, da, creato)` | Collega l'account creato o aggiornato all'utenza con quell'email e lo scrive nel registro | Solo funzione dei server `crm-accessi` (chiave di servizio) |
 | `crm_applica_preset(utenza, preset)` | Scrive gli interruttori di un preset | Migrazione 014, script delle prove (`db.py`); non chiamabile dalla pagina |
+| `crm_esporta_permesso()` | Permesso di esportare di chi è entrato: `no`, `visibile`, `tutto` (superadmin `tutto`, «Vedi come» `no`) (028) | Pagina (`esporta.js`) |
+| `crm_esporta_registra(ambito, riepilogo)` | Scrive l'esportazione nel registro; rifiuta senza permesso o con «tutto» senza D6 «tutto» (028) | Pagina (`esporta.js`) |
+| `crm_esporta_tutto(riepilogo)` | Solo con D6 «tutto»: tutte le righe non eliminate delle tabelle dell'esportazione, in un JSON `{tabella: [righe]}` (senza `utente.auth_id` né `azione.posta`); scrive da sé il registro (028) | Pagina (`esporta.js`) |
 | `crm_outlook_stato()` | Stato del proprio collegamento a Outlook (collegato, email, nome, ultimo aggiornamento, errore); mai il token | Pagina (`outlook.js`) |
 | `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON (dalla 020 con `cal` e `anche`) | Pagina (`outlook.js`) |
 | `crm_outlook_calendari()` | I propri calendari Outlook (020) | Pagina (`outlook.js`) |
@@ -538,6 +542,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 020 | `020_outlook_calendari.sql` | 11/12 (su `prova` e `collaudo` il 10/12) | Più calendari Outlook: tabella `calendario_outlook`, `evento_outlook.calendario` e `anche`, `crm_ms_calendari`, `crm_ms_calendario_esito`, `crm_outlook_calendari`, `crm_outlook_calendario_imposta`; `crm_ms_salva_eventi`, `crm_outlook_eventi`, `crm_ms_scollega` riscritte |
 | 021 | `021_outlook_calendari_correzione.sql` | 11/12 | `crm_ms_calendari` non si ferma quando il calendario «CRM Citiculture» non è registrato (prova e collaudo); lo riconosce anche dal nome |
 | 022 | `022_impostazioni_generali.sql` | 14/12 | `impostazione_generale` (la legge chi è entrato; nessuna scrittura diretta), `crm_impostazioni()` (tutte, in un oggetto) e `crm_imposta(chiave, valore)` (solo il superamministratore, non in «Vedi come», solo chiavi conosciute). Prima chiave: `posta_attiva`, spenta |
+| 028 | `028_esporta.sql` | non ancora (scritta il 21/12) | Esportazione in Excel: `utenza.d6_esporta` (`no`, `visibile` di partenza, `tutto`), `crm_esporta_permesso`, `crm_esporta_registra` (riga «esportazione» nel registro), `crm_esporta_tutto` |
 | 027 | `027_posta_gia_registrata.sql` | 21/12 | `crm_posta_gia`: la mail letta da Outlook che nel deal c'è già come azione Email scritta a mano (stesso verso, stesso oggetto, un interlocutore in comune, entro 36 ore) si aggancia a quell'azione invece di raddoppiarla; l'azione prende i codici della conversazione. Applicata su `prova` e `public` (in `public` tolti i 36 doppioni della prima lettura) |
 | 026 | `026_posta_tracciata.sql` | 21/12 | La posta di Outlook nel CRM: `azienda.domini`, `collegamento_microsoft.posta_letta_il`, tabelle `posta` e `posta_esclusa`, funzioni `crm_posta_*` (registra, altre, lista, stato, esclusi, escludi, riammetti, utenti, giro_ok), trigger `azione_posta`; in `public` il giro programmato `crm_giro_posta` (pg_cron ogni ora, la funzione legge alle 8, 12, 15, 17, 20) con la chiave nel Vault. Applicata su `prova` e `public` |
 | 025 | `025_mail_del_collega.sql` | 21/12 | Trigger `azione_mail_altrui`: la mail mandata dal CRM da un collega non si modifica né si elimina (possono l'autore e il superadmin; la programmata passa a completata da sola). Applicata su `prova` e `public` |

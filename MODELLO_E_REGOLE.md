@@ -448,6 +448,7 @@ Il preset è il **punto di partenza**; il superadmin può cambiare ogni interrut
 | D2 registro | nessuno · proprio · tutto |
 | D3 nel cestino vede chi ha eliminato | sì / no |
 | D4 ripristina dal cestino | sì / no |
+| D6 esporta in Excel | no · ciò che vede · tutto il CRM |
 
 | Preset | A1 | A4 | B1 | B2 | C1 / C2 | C4 | Altro |
 |---|---|---|---|---|---|---|---|
@@ -457,7 +458,9 @@ Il preset è il **punto di partenza**; il superadmin può cambiare ogni interrut
 | **Utente** | nessuna | visibili | nessuna | no | accesso / proprie | no | |
 | **Freelance** | assegnate | visibili | proprie | no | accesso | propri | |
 
-Per tutti: A5 sì, C3 sì, D2 «proprio» (superadmin «tutto»), D4 sì (`crm_applica_preset`).
+Per tutti: A5 sì, C3 sì, D2 «proprio» (superadmin «tutto»), D4 sì (`crm_applica_preset`), D6 «ciò che vede» (preimpostazione della colonna; nella pagina anche cambiando preset).
+
+**D6, esportazione** (decisione di Paolo del 21/12, supera «Esporta dati: solo superadmin, fisso» dell'1/12): ognuno esporta in Excel ciò che vede; il superadmin può spegnerlo a una persona o darle «tutto il CRM», e solo lui può darlo (le utenze le scrive solo lui). Il superadmin esporta sempre tutto. In «Vedi come» non si esporta. Ogni esportazione va nel registro. Più avanti il permesso potrà valere per singoli oggetti o campi.
 
 ### 11.7 Pipeline assegnate
 

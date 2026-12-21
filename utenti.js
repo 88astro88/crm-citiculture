@@ -157,7 +157,7 @@ var TAB = { deal: "Deal", deal_collaboratore: "A supporto dei deal", deal_aziend
   azione: "Azioni", azione_contatto: "Contatti delle azioni", azione_azienda: "Aziende delle azioni", azione_collegamento: "Collegamenti tra azioni",
   azienda: "Aziende", contatto: "Contatti", azienda_contatto: "Legami azienda-contatto", recapito: "Recapiti", indirizzo: "Indirizzi", valutazione: "Valutazioni",
   rapporto_social: "Rapporti social", consenso: "Consensi", azienda_progetto: "Aziende per pipeline", pipeline: "Pipeline", pipeline_stato: "Stati delle pipeline",
-  pipeline_categoria: "Categorie", utente: "Utenti", utente_visibilita: "Visibilità degli utenti" };
+  pipeline_categoria: "Categorie", utente: "Utenti", utente_visibilita: "Visibilità degli utenti", esportazione: "Esportazioni in Excel" };
 function annota(k, prima, dopo) {
   if (window.CRM_DB) return;   // online: niente righe locali, il registro vero è nel database
   var a, b; try { a = prima == null ? null : JSON.parse(prima); } catch (e) { a = prima; } try { b = dopo == null ? null : JSON.parse(dopo); } catch (e) { b = dopo; }
@@ -207,7 +207,7 @@ function disegnaIo() {
   rIo.title = u ? u.nome + " · " + (ACC ? ACC.nomeProfilo() : nomeTipo(u)) + " (clic: password, il mio registro, esci)" : "Scegli chi sei";
   rIo.setAttribute("aria-label", rIo.title);
   if (rImp) {
-    if (isAdmin() || puoDaSistemare()) { rImp.removeAttribute("aria-disabled"); rImp.title = "Impostazioni"; }
+    if (isAdmin() || puoDaSistemare() || window.CRM_DB) { rImp.removeAttribute("aria-disabled"); rImp.title = "Impostazioni"; }   // 21/12: online per tutti (Esporta e importa)
     else { rImp.setAttribute("aria-disabled", "true"); rImp.title = "Impostazioni: solo per l'amministratore"; }
   }
 }
@@ -243,13 +243,16 @@ if (rIo) rIo.addEventListener("click", function (e) {
   openMenu(e, { text: u.nome, tag: (ACC ? ACC.nomeProfilo() : nomeTipo(u)).toUpperCase() }, v);
 });
 if (rImp) rImp.addEventListener("click", function (e) {
-  if (!isAdmin() && !puoDaSistemare()) return;
+  if (!isAdmin() && !puoDaSistemare() && !window.CRM_DB) return;
+  var tutti = isAdmin() || puoDaSistemare();   // 21/12 (Paolo): chi non è amministratore vede solo «Esporta e importa» e le voci per tutti
+  var exV = window.CRM_ESPORTA ? CRM_ESPORTA.voce() : null;
+  if (!tutti) { openMenu(e, "Impostazioni", [exV, window.CRM_POSTA ? CRM_POSTA.voceImp() : null].filter(Boolean).concat(exV ? [] : [{ icon: "alert", label: "Niente da impostare", disabled: true }])); return; }
   openMenu(e, "Impostazioni", [
     puoDaSistemare() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
     (ACC ? isSuper() : isAdmin()) ? { icon: "persone", label: "Persone e accessi", run: apriUt } : null,
     ACC && isSuper() ? { icon: "alert", label: "Eccezioni", hint: ACC.eccAperte() ? String(ACC.eccAperte()) + " da vedere" : "", run: ACC.apriEccezioni } : null,   // 2/12 (voce 64)
     ACC && isSuper() ? { icon: "eye", label: "Da controllare", hint: "contatti e aziende cambiati da altri", run: ACC.apriControllo } : null,   // 2/12 notte: solo consultazione
-    isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null,
+    exV || (isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null),   // 21/12: online «Esporta e importa» (esporta.js); offline il file del browser di prima
     window.CRM_OUTLOOK && CRM_OUTLOOK.vocePosta ? CRM_OUTLOOK.vocePosta() : null,
     window.CRM_POSTA ? CRM_POSTA.voceImp() : null,   // 21/12: indirizzi e domini da non tracciare   // 14/12 (Paolo, voce 80): mail dal CRM accesa o spenta per tutti
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },

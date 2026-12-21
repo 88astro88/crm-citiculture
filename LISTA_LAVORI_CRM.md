@@ -368,6 +368,11 @@ D. **Da controllare**: la prova `barra_filtri` fallisce al controllo 3c (Mese, b
 - ~~Secondo stato «Attivati» e preselezione con le azioni di contatto~~
 - ~~Tessera «Nessuna azione» in Agenda per i deal senza azioni (esclusi Prospect e copie)~~ (poi tolta il 28/11 sera, voce P)
 
+81. **Import, export, API e MCP** (Paolo, 21/12: «prossimo step»). Ordine deciso da Paolo: prima l'export, poi l'import; API e MCP dopo.
+    - **21/12, decisioni di Paolo sull'export**: sezione nelle Impostazioni di ogni utente; un solo Excel con un foglio per Deal, Contatti, Aziende e Azioni (niente CSV); «non fare troppi modelli»; permesso per utente acceso o spento, di partenza «su ciò che vede», e solo il superadmin può dare «su tutto» (più avanti il permesso potrà valere per oggetti e campi); ogni export nel registro; il formato suggerito per gli import deve essere facile da compilare con un'AI fuori dal CRM. Supera la regola dell'1/12 «Esporta dati: solo superadmin, fisso» (voce 64, D6).
+    - **21/12, costruito sul ramo `claude/project-thread-ui1ieg`** (non ancora in `main`): migrazione **028** (`utenza.d6_esporta`, `crm_esporta_permesso`, `crm_esporta_registra`, `crm_esporta_tutto`), `esporta.js` (finestra «Esporta e importa», file .xlsx scritto a mano con i fogli Info, Deal, Contatti, Aziende, Azioni, Istruzioni, Valori ammessi; «Scarica il modello vuoto»), D6 nella scheda dell'utenza (`accessi.js`), Impostazioni aperta a tutti online (`utenti.js`), `CRM_DB.leggi` e riga di registro «Esportazioni in Excel» (`db.js`). Prove: `verifica_crm_esporta` (offline, 22 su 22), `prova_esporta` (database e pagina, da lanciare su `prova`).
+    - **Da fare**: applicare la 028 su `prova` e lanciare `prova_esporta` ed `esegui_online.py` sulle prove toccate; mostrare a Paolo; con il suo ok, 028 su `public` e push su `main`. Poi l'**import** (stesso file: codice = aggiorna, vuoto = nuovo; assegnazione forzata della voce 33), poi API e MCP.
+
 ## Punti miei
 
 A. ~~Badge SENZA FOLLOW-UP anche sulla tessera in Fatte? (non più attuale)~~

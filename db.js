@@ -24,7 +24,7 @@ var KA = "crm_auth", KS = "crm_sessione";
 var VC = (function () { var v = ""; try { v = new URLSearchParams(location.search).get("vedicome") || ""; } catch (e) {} return /^[A-Za-z0-9_-]{1,40}$/.test(v) ? v : ""; })();
 /* «Password dimenticata?»: acceso da config.js (recuperoPassword); nelle prove automatiche anche con ?recupero=1 */
 var RECUPERO = !!CFG.recuperoPassword || (!!navigator.webdriver && /[?&]recupero=1/.test(location.search));
-var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "posta.js", "esporta.js"];   /* 21/12: esporta.js = esportazione in Excel (migrazione 028) */   /* 21/12: posta.js = posta di Outlook nel CRM (voce 76 punto 6) */   /* 4/12: outlook.js = calendario Outlook (voce 72) */
+var PARTI = ["stile/stile-paolo.js", "utenti.js", "crm.js", "anag.js", "azioni.js", "dasistemare.js", "outlook.js", "posta.js", "esporta.js", "chiavi.js"];   /* 21/12: chiavi.js = chiavi API e MCP (migrazione 029) */   /* 21/12: esporta.js = esportazione in Excel (migrazione 028) */   /* 21/12: posta.js = posta di Outlook nel CRM (voce 76 punto 6) */   /* 4/12: outlook.js = calendario Outlook (voce 72) */
 /* 2/12 (voce 64): se il database ha il modello nuovo degli accessi (migrazioni 013-015) si carica anche accessi.js, prima di utenti.js */
 var ACC = null;
 /* chiavi dei dati (ARCHITETTURA.md §10): servite dalla memoria, mai dal browser */

@@ -449,6 +449,7 @@ Il preset è il **punto di partenza**; il superadmin può cambiare ogni interrut
 | D3 nel cestino vede chi ha eliminato | sì / no |
 | D4 ripristina dal cestino | sì / no |
 | D6 esporta in Excel | no · ciò che vede · tutto il CRM |
+| D7 chiavi API e MCP | sì / no |
 
 | Preset | A1 | A4 | B1 | B2 | C1 / C2 | C4 | Altro |
 |---|---|---|---|---|---|---|---|
@@ -458,9 +459,11 @@ Il preset è il **punto di partenza**; il superadmin può cambiare ogni interrut
 | **Utente** | nessuna | visibili | nessuna | no | accesso / proprie | no | |
 | **Freelance** | assegnate | visibili | proprie | no | accesso | propri | |
 
-Per tutti: A5 sì, C3 sì, D2 «proprio» (superadmin «tutto»), D4 sì (`crm_applica_preset`), D6 «ciò che vede» (preimpostazione della colonna; nella pagina anche cambiando preset).
+Per tutti: A5 sì, C3 sì, D2 «proprio» (superadmin «tutto»), D4 sì (`crm_applica_preset`), D6 «ciò che vede» (preimpostazione della colonna; nella pagina anche cambiando preset), D7 no.
 
 **D6, esportazione** (decisione di Paolo del 21/12, supera «Esporta dati: solo superadmin, fisso» dell'1/12): ognuno esporta in Excel ciò che vede; il superadmin può spegnerlo a una persona o darle «tutto il CRM», e solo lui può darlo (le utenze le scrive solo lui). Il superadmin esporta sempre tutto. In «Vedi come» non si esporta. Ogni esportazione va nel registro. Più avanti il permesso potrà valere per singoli oggetti o campi.
+
+**D7, chiavi API e MCP** (migrazione 029): chi ha D7 si crea fino a 5 chiavi personali con cui un programma o un assistente (per esempio Claude, attraverso il server MCP) lavora nel CRM **a suo nome e con i suoi permessi**: vede ciò che vede lui, scrive solo dove può scrivere lui, e ogni scrittura va nel registro come sua. Spento per tutti di partenza; il superadmin lo ha sempre e lo concede. Ogni chiave fa al massimo 2.000 chiamate al giorno; si revoca dalla stessa finestra. Le operazioni sono fisse (leggere, cercare, agenda, creare azioni, contatti, aziende e deal in Prospect, completare azioni, aggiungere recapiti): niente cancellazioni né cambi di stato.
 
 ### 11.7 Pipeline assegnate
 

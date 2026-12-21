@@ -6,7 +6,7 @@ Le prove dicono se il programma fa ancora ciò che deve dopo una modifica. Sono 
 
 | Tipo | Dove | Che cosa apre | Quante |
 |---|---|---|---|
-| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 63 |
+| **Prove offline** | `strumenti/verifica_crm_<nome>.py` | `CRM.html` con i dati di `crm_dati.js`, nel browser | 64 |
 | **Prove offline sulla pagina online** | le stesse, lanciate da `strumenti/supabase/esegui_online.py` | `CRM_online.html` collegata a uno schema di prova del database | — |
 | **Prove del database e della pagina online** | `strumenti/supabase/prova_<nome>.py` | il database (come un certo utente) e/o `CRM_online.html` | 18 |
 
@@ -100,7 +100,7 @@ PYTHONIOENCODING=utf-8 py -3 strumenti/esegui_prove.py "$PWD" [nome ...]
 3. **Mai `pkill -f esegui_prove`**: chiude anche la shell che l'ha lanciato.
 4. Ogni prova ha al massimo 110 secondi; un gruppo dura la somma delle sue prove. Lanciarle **a gruppi di nomi** e dare alla chiamata un tempo massimo sufficiente (lo strumento Bash di Claude arriva a 10 minuti).
 
-## 4. Le 63 prove offline
+## 4. Le 64 prove offline
 
 Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `esegui_prove.py`. «(2 temi)» = gira in tema chiaro e scuro.
 
@@ -196,13 +196,14 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 |---|---|---|
 | `anagrafiche` | A | Aree Contatti e Aziende: scheda, collegamenti ai deal, tre voti e totale, salvataggio dei campi, nuova azienda, elimina e annulla, bozza scartata, gruppi dei contatti, area ricordata, riga unica a 1200 px; nell'area Azioni deal nascosto nelle liste laterali. |
 
-### 4.8 Utenti, «Da sistemare» ed esportazione (3)
+### 4.8 Utenti, «Da sistemare», esportazione e chiavi (4)
 
 | Nome | E | Cosa controlla |
 |---|---|---|
 | `utenti` | F | Accesso offline (`utenti.js`): pagina di accesso, password salvate solo come impronta, utente senza password, password sbagliata e giusta, «Esci»; PA vede tutto; LB vede i suoi deal e, con la visibilità concessa, quelli di AC e i non assegnati; deal a supporto in sola lettura; Impostazioni secondo il ruolo; firma delle azioni e registro; cestino con «chi l'ha fatto» secondo il ruolo; ripristino. |
 | `da_sistemare` | F | Area «Da sistemare»: tre gruppi e numero sulla rotellina; Colloca con Annulla; deal senza responsabile nascosto a chi non vede i non assegnati, poi riassegnato; data a un'azione (futura su una completata: non spostata, con spiegazione); conferma della data presunta; eliminazione in blocco nel cestino con motivo. |
 | `esporta` | F | Esportazione in Excel (`esporta.js`, caricato a mano con un `CRM_DB` finto, senza rete; il file scaricato si apre con openpyxl): voce «Esporta e importa» nelle Impostazioni; finestra con quattro fogli spuntati e la pipeline; superadmin senza scelta «ciò che vedo / tutto»; file `CRM_Citiculture_export_….xlsx` con i fogli Info, Deal, Contatti, Aziende, Azioni, Istruzioni, Valori ammessi; deal eliminati fuori; nome con caratteri speciali, pipeline, stato, responsabile, azienda, contatto, cifra come numero, ultima e prossima azione; contatti anche senza deal con email e cellulare; aziende con dominio, email generica, città e legami; azioni con data e ora di Roma e «Gestisce»; Istruzioni e Valori ammessi pieni; riga d'intestazione bloccata e filtro; registro con ambito e righe; una pipeline senza chiusi e senza Azioni; nessun foglio scelto; modello vuoto; D6 «tutto» (scelta, dati da `crm_esporta_tutto`, nessuna seconda riga di registro), «ciò che vedo» (tabelle rilette e registro), «no» (niente pulsante, rifiuto anche chiamando `esporta`). |
+| `chiavi` | F | Chiavi API e MCP (`chiavi.js`, caricato a mano con un `CRM_DB` finto, senza rete): voce nelle Impostazioni solo con D7; finestra con gli indirizzi dell'API e del server MCP (con `?schema=`), colonna Persona per il superadmin; nuova chiave senza nome rifiutata; chiave creata mostrata una volta, anche nell'indirizzo MCP, e sparita alla riapertura; revoca con conferma; con 5 attive «Nuova chiave» spenta; senza D7 messaggio e nessuna voce |
 
 ### 4.9 Aspetto e finestre (2)
 
@@ -229,10 +230,11 @@ Colonna **E**: `F` = dichiara l'elenco dei falliti, `A` = valori attesi in `eseg
 | `dasistemare.js` | `da_sistemare` | `esegui_online.py` su `da_sistemare` |
 | `accessi.js` (solo online) | — | `prova_accessi_pagina`, `prova_team_deal`, `prova_esporta` |
 | `esporta.js` (solo online) | `esporta` | `prova_esporta` |
+| `chiavi.js` (solo online) | `chiavi` | — (la funzione `crm-api` si prova con un database locale, `strumenti/supabase/locale/prova_api_locale.py`, vedi `strumenti/supabase/locale/LEGGIMI.md`) |
 | `db.js`, `config.js` (solo online) | — | `esegui_online.py` su un gruppo di prove, `prova_due`, `prova_accessi` |
 | `stile/`, `crm.css`, `crm-colori.css` | `temi`, `livelli`, `navigazione`, `progresso_ricerca`, `bacheca_scrub` (più la verifica degli stili, `STILI.md`) | — |
 | Una migrazione del database | — | `prova_scritture`, `prova_modello_accessi`, `prova_vedi_come`, `prova_due`, e le prove della pagina che usano la parte toccata |
-| Prima di chiudere una sessione di lavoro | tutte e 63 | quelle della parte toccata |
+| Prima di chiudere una sessione di lavoro | tutte e 64 | quelle della parte toccata |
 
 Prima di pubblicare (cioè prima del `git push` su `main`): le prove della parte toccata, offline e online.
 

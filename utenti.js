@@ -245,14 +245,14 @@ if (rIo) rIo.addEventListener("click", function (e) {
 if (rImp) rImp.addEventListener("click", function (e) {
   if (!isAdmin() && !puoDaSistemare() && !window.CRM_DB) return;
   var tutti = isAdmin() || puoDaSistemare();   // 21/12 (Paolo): chi non è amministratore vede solo «Esporta e importa» e le voci per tutti
-  var exV = window.CRM_ESPORTA ? CRM_ESPORTA.voce() : null;
-  if (!tutti) { openMenu(e, "Impostazioni", [exV, window.CRM_POSTA ? CRM_POSTA.voceImp() : null].filter(Boolean).concat(exV ? [] : [{ icon: "alert", label: "Niente da impostare", disabled: true }])); return; }
+  var exV = window.CRM_ESPORTA ? CRM_ESPORTA.voce() : null, chV = window.CRM_CHIAVI ? CRM_CHIAVI.voce() : null;   // 21/12 (029): chiavi API e MCP, per chi ha D7
+  if (!tutti) { openMenu(e, "Impostazioni", [exV, chV, window.CRM_POSTA ? CRM_POSTA.voceImp() : null].filter(Boolean).concat(exV ? [] : [{ icon: "alert", label: "Niente da impostare", disabled: true }])); return; }
   openMenu(e, "Impostazioni", [
     puoDaSistemare() ? { icon: "alert", label: "Da sistemare", hint: window.CRM_DS ? String(CRM_DS.conta()) : "", run: function () { if (window.CRM_DS) CRM_DS.apri(); } } : null,
     (ACC ? isSuper() : isAdmin()) ? { icon: "persone", label: "Persone e accessi", run: apriUt } : null,
     ACC && isSuper() ? { icon: "alert", label: "Eccezioni", hint: ACC.eccAperte() ? String(ACC.eccAperte()) + " da vedere" : "", run: ACC.apriEccezioni } : null,   // 2/12 (voce 64)
     ACC && isSuper() ? { icon: "eye", label: "Da controllare", hint: "contatti e aziende cambiati da altri", run: ACC.apriControllo } : null,   // 2/12 notte: solo consultazione
-    exV || (isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null),   // 21/12: online «Esporta e importa» (esporta.js); offline il file del browser di prima
+    exV || (isSuper() ? { icon: "save", label: "Esporta dati", hint: "per il database", run: esporta } : null), chV,   // 21/12: online «Esporta e importa» (esporta.js); offline il file del browser di prima
     window.CRM_OUTLOOK && CRM_OUTLOOK.vocePosta ? CRM_OUTLOOK.vocePosta() : null,
     window.CRM_POSTA ? CRM_POSTA.voceImp() : null,   // 21/12: indirizzi e domini da non tracciare   // 14/12 (Paolo, voce 80): mail dal CRM accesa o spenta per tutti
     { icon: "team", label: "Team", disabled: true, hint: "in arrivo" },

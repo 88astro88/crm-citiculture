@@ -121,6 +121,7 @@ Nelle tabelle dei campi: **Obbl.** = non può essere vuoto (sì) o ha un valore 
 | `d3_cestino_autori` | boolean | (no) | Nel cestino vede chi ha eliminato (lo usa solo la pagina) |
 | `d4_cestino_ripristina` | boolean | (no) | Ripristina dal cestino (oggi non applicato: vedi §5.6) |
 | `d6_esporta` | text | (visibile) | Esporta in Excel: `no`, `visibile` (ciò che vede), `tutto` (migrazione 028) |
+| `d7_api` | boolean | false | Chiavi API e MCP: può crearsi chiavi personali per la funzione dei server `crm-api` (il superadmin sempre) (migrazione 029) |
 | `creato_da`, `creato_il`, `aggiornato_il`, `versione` | | | Comuni |
 
 - I valori di ogni preset li scrive `crm_applica_preset` (script e prove) e, nella pagina, `valoriPreset` di `accessi.js` (stessi valori). Il significato dei livelli: `MODELLO_E_REGOLE.md`.
@@ -333,6 +334,7 @@ Tutte si cancellano insieme alla loro azienda o al loro contatto. Pagina: legge 
 | `import_lotto` | `id`, `fonte`, `file`, `eseguito_il`, `eseguito_da`, `righe_lette`, `righe_nuove`, `righe_aggiornate`, `righe_scartate`, `note` | Una riga per importazione (`importa.py`, `ricarica_mokapen.py`) |
 | `import_mappa` | `fonte`, `tabella`, `id_esterno`, `record_id`, `lotto_id` | Riconosce un record già importato (es. `id_esterno` = `mokapen:<id>`) |
 | `schema_migrazione` | `numero`, `nome`, `applicata_il` | La crea e la scrive `applica_migrazioni.py`; nessuna regola: dalla pagina non si legge |
+| `api_chiave` | `id`, `utenza_id`, `nome`, `impronta` (sha256 della chiave, unica), `inizio` (primi 10 caratteri), `creata_il`, `usata_il`, `revocata_il`, `giorno`, `chiamate_giorno`, `chiamate_totali` | Chiavi API e MCP (029): la chiave intera non si salva. Nessuna regola: si legge e si scrive solo con le funzioni `crm_api_*` |
 
 ### 3.7 Calendario Outlook (migrazioni 017 e 018)
 
@@ -371,6 +373,11 @@ Quasi tutte sono `SECURITY DEFINER` (girano con i diritti del proprietario, cos�
 | `crm_esporta_permesso()` | Permesso di esportare di chi è entrato: `no`, `visibile`, `tutto` (superadmin `tutto`, «Vedi come» `no`) (028) | Pagina (`esporta.js`) |
 | `crm_esporta_registra(ambito, riepilogo)` | Scrive l'esportazione nel registro; rifiuta senza permesso o con «tutto» senza D6 «tutto» (028) | Pagina (`esporta.js`) |
 | `crm_esporta_tutto(riepilogo)` | Solo con D6 «tutto»: tutte le righe non eliminate delle tabelle dell'esportazione, in un JSON `{tabella: [righe]}` (senza `utente.auth_id` né `azione.posta`); scrive da sé il registro (028) | Pagina (`esporta.js`) |
+| `crm_api_permesso()` | Vero se chi è entrato ha D7 o è superadmin (in «Vedi come» falso) (029) | Pagina (`chiavi.js`) |
+| `crm_api_chiave_nuova(nome)` | Crea una chiave (`crm_` + 64 caratteri esadecimali) e ne salva l'impronta; al massimo 5 attive per utenza; riga `api_chiave` nel registro; restituisce `{id, nome, chiave, inizio}` (029) | Pagina (`chiavi.js`) |
+| `crm_api_chiavi()` | Le proprie chiavi (il superadmin tutte, con `persona` e `mia`), con le chiamate di oggi e totali (029) | Pagina (`chiavi.js`) |
+| `crm_api_chiave_revoca(id)` | Revoca una chiave propria (il superadmin qualsiasi); riga nel registro (029) | Pagina (`chiavi.js`) |
+| `crm_api_accesso(chiave)` | Solo per la funzione dei server (tolta ad `authenticated`): controlla chiave, utenza attiva, D7, tetto di 2.000 chiamate al giorno (Roma) e conta la chiamata; restituisce `{auth, persona, utenza, chiave}` o `{errore}` (029) | `crm-api` |
 | `crm_outlook_stato()` | Stato del proprio collegamento a Outlook (collegato, email, nome, ultimo aggiornamento, errore); mai il token | Pagina (`outlook.js`) |
 | `crm_outlook_eventi(da, a)` | I propri eventi Outlook tra due giorni, in ora di Roma, in un solo valore JSON (dalla 020 con `cal` e `anche`) | Pagina (`outlook.js`) |
 | `crm_outlook_calendari()` | I propri calendari Outlook (020) | Pagina (`outlook.js`) |
@@ -473,6 +480,7 @@ L'eliminazione nel cestino (impostare `eliminato_il`) è una modifica: la regola
 | `import_lotto`, `import_mappa` | Superamministratore | Nessuno dalla pagina (gli script) |
 | `azione_tipo` | Tutti | Nessuno |
 | `schema_migrazione` | Nessuno (nessuna regola) | Nessuno |
+| `api_chiave` | Nessuno (nessuna regola) | Nessuno dalla pagina (le funzioni `crm_api_*`) |
 | `collegamento_microsoft`, `evento_outlook` (`outlook_task`: nessuno) | Solo il proprietario (`auth_id = auth.uid()`) | Nessuno dalla pagina (le funzioni dei server) |
 | `accesso_microsoft_in_corso` | Nessuno (nessuna regola) | Nessuno dalla pagina |
 
@@ -543,6 +551,7 @@ Tutte applicate su `public`, `prova` e `collaudo`; le registra `schema_migrazion
 | 021 | `021_outlook_calendari_correzione.sql` | 11/12 | `crm_ms_calendari` non si ferma quando il calendario «CRM Citiculture» non è registrato (prova e collaudo); lo riconosce anche dal nome |
 | 022 | `022_impostazioni_generali.sql` | 14/12 | `impostazione_generale` (la legge chi è entrato; nessuna scrittura diretta), `crm_impostazioni()` (tutte, in un oggetto) e `crm_imposta(chiave, valore)` (solo il superamministratore, non in «Vedi come», solo chiavi conosciute). Prima chiave: `posta_attiva`, spenta |
 | 028 | `028_esporta.sql` | 21/12 (prima su `prova`) | Esportazione in Excel: `utenza.d6_esporta` (`no`, `visibile` di partenza, `tutto`), `crm_esporta_permesso`, `crm_esporta_registra` (riga «esportazione» nel registro), `crm_esporta_tutto` |
+| 029 | `029_api.sql` | non ancora applicata | Chiavi API e MCP: `utenza.d7_api` (spento di partenza), tabella `api_chiave`, `crm_api_permesso`, `crm_api_chiave_nuova`, `crm_api_chiavi`, `crm_api_chiave_revoca`, `crm_api_accesso` |
 | 027 | `027_posta_gia_registrata.sql` | 21/12 | `crm_posta_gia`: la mail letta da Outlook che nel deal c'è già come azione Email scritta a mano (stesso verso, stesso oggetto, un interlocutore in comune, entro 36 ore) si aggancia a quell'azione invece di raddoppiarla; l'azione prende i codici della conversazione. Applicata su `prova` e `public` (in `public` tolti i 36 doppioni della prima lettura) |
 | 026 | `026_posta_tracciata.sql` | 21/12 | La posta di Outlook nel CRM: `azienda.domini`, `collegamento_microsoft.posta_letta_il`, tabelle `posta` e `posta_esclusa`, funzioni `crm_posta_*` (registra, altre, lista, stato, esclusi, escludi, riammetti, utenti, giro_ok), trigger `azione_posta`; in `public` il giro programmato `crm_giro_posta` (pg_cron ogni ora, la funzione legge alle 8, 12, 15, 17, 20) con la chiave nel Vault. Applicata su `prova` e `public` |
 | 025 | `025_mail_del_collega.sql` | 21/12 | Trigger `azione_mail_altrui`: la mail mandata dal CRM da un collega non si modifica né si elimina (possono l'autore e il superadmin; la programmata passa a completata da sola). Applicata su `prova` e `public` |

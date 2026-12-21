@@ -34,6 +34,7 @@ Cosa trovi qui: i file del programma, l'ordine in cui si caricano, i moduli e le
 | `dasistemare.js` | Finestra «Da sistemare» (deal senza pipeline o senza responsabile, azioni senza data) e il numero sulla rotellina delle Impostazioni; finestra «Deal incompleti» (`#diD`, creata dalla pagina) del menu della sigla. Espone `CRM_DS`. |
 | `posta.js` | Solo online: la posta di Outlook nel CRM (migrazione 026). Chiede a `ms-collega` di leggere la posta all'apertura e ogni 30 minuti; pulsante «Da collegare (n)» nell'area Azioni e riquadro nella scheda del deal; finestra `#poD` (Consigliate, Altre in entrata, Altre in uscita, Non tracciati); voce nel menu della sigla e nelle Impostazioni («Posta non tracciata»); sezione «Mail scartate» del cestino. Collega con `CRM_AZ.daPosta`. Espone `CRM_POSTA`. |
 | `esporta.js` | Solo online: esportazione in Excel (migrazione 028). Finestra «Esporta e importa» (`#exD`, creata dalla pagina) dalle Impostazioni, per tutti; permesso D6 da `crm_esporta_permesso`; con «ciò che vede» rilegge le tabelle con `CRM_DB.leggi` (le regole di chi è entrato), con «tutto» chiama `crm_esporta_tutto`; scrive il file `.xlsx` a mano (ZIP senza compressione e SpreadsheetML, `xlsx`), fogli Info, Deal, Contatti, Aziende, Azioni, Istruzioni, Valori ammessi; le colonne e le loro spiegazioni stanno in `COLONNE`; registro con `crm_esporta_registra`. «Scarica il modello vuoto» per l'importazione. Espone `CRM_ESPORTA`. |
+| `chiavi.js` | Solo online: chiavi API e MCP (migrazione 029, funzione dei server `crm-api`). Voce «Chiavi API e MCP» nelle Impostazioni (`CRM_CHIAVI.voce()`, solo con D7 o per il superadmin, da `crm_api_permesso`); finestra `#chD` (creata dalla pagina) con gli indirizzi dell'API e del server MCP (`<url>/functions/v1/crm-api`, `/mcp`, `?schema=` fuori da `public`), le proprie chiavi (il superadmin tutte, con la persona), «Nuova chiave» (`crm_api_chiave_nuova`, al massimo 5 attive: la chiave intera si mostra solo allora, anche dentro l'indirizzo MCP per i connettori di claude.ai) e «Revoca» (`crm_api_chiave_revoca`). Pubblico: `CRM_CHIAVI` {`apri`, `voce`, `permesso`}. |
 | `outlook.js` | Solo online: calendario Outlook. Voce «Collega Outlook» / «Outlook» nel menu della sigla (per ogni utente), «Nuovo evento» nel calendario principale, «Salva come azione», richiesta di aggiornare il calendario «CRM Citiculture» dopo i salvataggi; eventi del proprio calendario in Settimana e Mese. Espone `CRM_OUTLOOK`. §4.9. |
 | `stile/stile-paolo.css` | Base dello stile: token, temi, componenti comuni (finestre a livello 50, menu, avviso). |
 | `crm-colori.css` | Colori con un significato nel CRM (etichette, Revisione, colonne…). |
@@ -52,7 +53,7 @@ Gli strumenti (`strumenti/`), le prove e le funzioni dei server `supabase/functi
 
 1. Fogli di stile come offline.
 2. In fondo al corpo: `config.js` → `db.js`.
-3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js` → `posta.js` → `esporta.js`.
+3. `db.js`, dopo l'accesso e la lettura del database, aggiunge uno alla volta (in ordine, `async = false`): `stile/stile-paolo.js` → `accessi.js` (solo se esiste la tabella `utenza`) → `utenti.js` → `crm.js` → `anag.js` → `azioni.js` → `dasistemare.js` → `outlook.js` → `posta.js` → `esporta.js` → `chiavi.js`.
 
 **Dipendenze**
 
@@ -158,6 +159,7 @@ Offline tutto sta nel browser e si entra con persona e password (impronta PBKDF2
 | Colonna delle aree e menu | `disegnaIo`; menu della sigla (Messaggi, Cambia password, Il mio registro, Vedi come…, Esci); menu Impostazioni (Da sistemare, Persone e accessi, Eccezioni, Da controllare, Esporta e importa, Team inerte, Registro); online la rotellina si apre per tutti e a chi non è superadmin né Admin mostra solo «Esporta e importa» e la voce della posta |
 | Password e accesso | `hex`, `unhex`, `impronta`, `nuovaPw`, `controllaPw`, `apriLogin`, `apriPw`, `esci`, `cambia`, `vediCome` |
 | Esporta dati | `esporta` (offline: file `crm_esportazione_<data>_<ora>.json` con tutte le chiavi `crm_…`); online la voce è quella di `esporta.js` |
+| Chiavi API e MCP | `CRM_CHIAVI.apri` (`chiavi.js`, solo online, solo con D7 o per il superadmin; anche nel menu ridotto di chi non è amministratore) |
 | Finestre | `apriUt`/`disegnaUt` (`#utD`), `apriReg`/`disegnaReg`/`nomeRif` (`#regD`), `apriCest`/`disegnaCest` (`#cesD`) |
 
 ### 4.3 `accessi.js` (solo online)

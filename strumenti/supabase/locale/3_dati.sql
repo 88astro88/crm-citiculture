@@ -1,0 +1,28 @@
+set search_path to prova;
+select set_config('crm.registro','no',false);
+insert into utente (codice, nome, sigla, ruolo) values ('U-PA','Paolo Astrua','PA','superadmin'),('U-LB','Luca Balbiano','LB','utente'),('U-CM','Caterina Massa','CM','utente');
+insert into utenza (persona_id, email, preset, superadmin, auth_id) select id, lower(sigla)||'@x.it', case sigla when 'PA' then 'superadmin' else 'utente' end, sigla='PA', gen_random_uuid() from utente;
+select crm_applica_preset(id, preset) from utenza;
+insert into utenza_persona (utenza_id, persona_id) select id, persona_id from utenza on conflict do nothing;
+set search_path to prova;
+select set_config('crm.registro','no',false);
+begin;
+insert into pipeline (nome, speciale, ordine) values ('Non assegnati', true, 99);
+insert into pipeline (nome, ordine) values ('PIACENZA', 1), ('SAN LUIGI', 2);
+insert into pipeline_stato (pipeline_id, nome, ordine, tipo, ruolo) select p.id, s.n, s.o, s.t, s.r from pipeline p,
+  (values ('Prospect',1,'aperto','prospect'),('Attivati',2,'aperto','attivati'),('Vinto',3,'vinto','win'),('Perso',4,'perso','fail')) s(n,o,t,r);
+commit;
+begin;
+insert into azienda (codice, nome, domini) values ('AZ-000001','Rossi Vini Srl','{rossivini.it}'),('AZ-000002','Torinese Spa','{}');
+insert into contatto (codice, nome, cognome) values ('CT-000001','Mario','Rossi'),('CT-000002','Anna','Bianchi');
+insert into azienda_contatto (azienda_id, contatto_id, principale, ruolo) select a.id, c.id, true, 'Direttore' from azienda a, contatto c where a.codice='AZ-000001' and c.codice='CT-000001';
+insert into recapito (contatto_id, tipo, valore, principale) select id, 'email', 'mario@rossivini.it', true from contatto where codice='CT-000001';
+insert into deal (codice, titolo, pipeline_id, stato_id, responsabile_id) select 'DL-000001','Rossi Vini · Cavallerizza', p.id, s.id, (select id from utente where sigla='PA') from pipeline p join pipeline_stato s on s.pipeline_id=p.id and s.ruolo='prospect' where p.nome='PIACENZA';
+insert into deal (codice, titolo, pipeline_id, stato_id, responsabile_id) select 'DL-000002','Torinese', p.id, s.id, (select id from utente where sigla='CM') from pipeline p join pipeline_stato s on s.pipeline_id=p.id and s.ruolo='prospect' where p.nome='SAN LUIGI';
+insert into deal_azienda (deal_id, azienda_id, ordine) select d.id, a.id, 0 from deal d, azienda a where (d.codice,a.codice) in (('DL-000001','AZ-000001'),('DL-000002','AZ-000002'));
+insert into deal_contatto (deal_id, contatto_id, principale, ordine) select d.id, c.id, true, 0 from deal d, contatto c where d.codice='DL-000001' and c.codice='CT-000001';
+insert into deal_collaboratore (deal_id, utente_id, ruolo) select d.id, u.id, 'supporto' from deal d, utente u where d.codice='DL-000001' and u.sigla='LB';
+insert into azione (codice, tipo, direzione, quando, deal_id, stato, oggetto, autore, assegnata_a, completata_il) select 'AC-000001','email','uscita', now() - interval '3 day', d.id, 'completata', 'Invito', u.id, u.id, now() - interval '3 day' from deal d, utente u where d.codice='DL-000001' and u.sigla='PA';
+commit;
+select setval('crm_seq_deal', 10); select setval('crm_seq_azione', 10); select setval('crm_seq_azienda', 10); select setval('crm_seq_contatto', 10);
+update utenza set d7_api = true where persona_id = (select id from utente where sigla='LB');

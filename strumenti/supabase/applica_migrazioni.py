@@ -60,6 +60,8 @@ try:
         c.execute_simple("do $$ begin if to_regprocedure('crm_accesso_impostato(text, uuid, uuid, boolean)') is not null then "
                          "revoke execute on function crm_accesso_impostato(text, uuid, uuid, boolean) from public, anon, authenticated; "
                          "grant execute on function crm_accesso_impostato(text, uuid, uuid, boolean) to service_role; end if; end $$;")
+        c.execute_simple("do $$ begin if to_regprocedure('crm_api_accesso(text)') is not null then "   # 21/12 (029): la chiama solo crm-api
+                         "revoke execute on function crm_api_accesso(text) from public, anon, authenticated; end if; end $$;")
     tab = c.run("select tablename, rowsecurity from pg_tables where schemaname = :s order by 1", s=SCHEMA)
     righe += ["", "Tabelle nello schema " + SCHEMA + ": " + str(len(tab)),
               "Senza protezione RLS: " + (", ".join(t[0] for t in tab if not t[1]) or "nessuna")]
